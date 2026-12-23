@@ -59,10 +59,10 @@ export function ears(head, skin) {
   }
 }
 
-const shade = 0x99602a,
-  honey = 0xda9737,
-  straw = 0xe8ad47,
-  ochre = 0xc38431;
+const shade = 0xb38141,
+  honey = 0xe8ae54,
+  straw = 0xf4c469,
+  ochre = 0xd59d4d;
 
 // A single crown, with a high hairline above the eyebrows and a low nape.
 function crown(head) {
@@ -92,15 +92,21 @@ function crown(head) {
   facets(head, ochre, vertices);
 }
 
-// Each lock has a broad root, a folded ridge and one tapered tip.
+// Cut across the corners of each lock to soften the tips but keep the
+// broad, flat planes on either side of the ridge.
 function lock(parent, tint, outward, ridge, outline) {
   const n = new T.Vector3(...outward).normalize();
   const front = new T.Vector3(...ridge);
   const back = front.clone().addScaledVector(n, -0.205).toArray();
   const vertices = [];
-  for (let i = 0; i < outline.length; i++) {
-    const a = outline[i],
-      b = outline[(i + 1) % outline.length];
+  const edge = outline.flatMap((point, i) => {
+    const a = new T.Vector3(...point);
+    const b = new T.Vector3(...outline[(i + 1) % outline.length]);
+    return [a.clone().lerp(b, 0.15).toArray(), b.lerp(a, 0.15).toArray()];
+  });
+  for (let i = 0; i < edge.length; i++) {
+    const a = edge[i],
+      b = edge[(i + 1) % edge.length];
     const u = new T.Vector3(...a).sub(front),
       v = new T.Vector3(...b).sub(front);
     if (u.cross(v).dot(n) > 0)
@@ -123,32 +129,32 @@ function backLocks(head) {
     };
     const out = [Math.sin(a), 0.2, Math.cos(a)];
     const y = -0.238 + 0.019 * Math.abs(i) + 0.023 * Math.sin(i * 4);
-    lock(head, i % 2 ? 0xb7752b : 0xb0702b, out, at(0.027, -0.016, 0.486), [
+    lock(head, i % 2 ? 0xcd9347 : 0xc68c45, out, at(0.027, -0.016, 0.478), [
       at(-0.29, 0.122, 0.427),
       at(0.11, 0.28, 0.412),
       at(0.347, 0.083, 0.429),
-      at(0.263, y + 0.121, 0.444),
+      at(0.263, y + 0.094, 0.444),
       at(0.084, y, 0.387),
-      at(-0.246, y + 0.111, 0.407),
+      at(-0.246, y + 0.085, 0.407),
     ]);
     const direction = i > 0 ? 1 : -1;
     lock(
       head,
-      [honey, 0xd38e35, 0xe1a03e][(i + 3) % 3],
+      [honey, 0xe1a652, 0xeeb85f][(i + 3) % 3],
       out,
-      at(0.041, 0.233, 0.528),
+      at(0.041, 0.233, 0.516),
       [
         at(-0.353, 0.317, 0.421),
         at(-0.23, 0.512, 0.255),
         at(0.197, 0.51, 0.262),
         at(0.357, 0.31, 0.421),
-        at(0.303, 0.134, 0.485),
+        at(0.303, 0.099, 0.485),
         at(
           direction * 0.14,
-          -0.016 + 0.056 * Math.sin(i * 2.58),
-          Math.abs(i) === 3 ? 0.462 : 0.548,
+          -0.008 + 0.043 * Math.sin(i * 2.58),
+          Math.abs(i) === 3 ? 0.462 : 0.508,
         ),
-        at(-0.278, 0.122, 0.467),
+        at(-0.278, 0.093, 0.467),
       ],
     );
   }
@@ -174,26 +180,26 @@ export function hair(head) {
       ],
     );
     side(
-      0xbb792a,
-      [0.501, 0.095, -0.181],
+      0xcf9646,
+      [0.487, 0.095, -0.181],
       [
         [0.423, 0.243, 0.057],
         [0.455, 0.26, -0.221],
-        [0.512, 0.071, -0.331],
-        [0.558, -0.058, -0.341],
+        [0.483, 0.071, -0.312],
+        [0.509, -0.052, -0.305],
         [0.459, 0.012, -0.169],
         [0.438, 0.05, -0.038],
       ],
     );
     side(
       ochre,
-      [0.533, 0.168, -0.114],
+      [0.509, 0.168, -0.114],
       [
         [0.341, 0.371, 0.166],
         [0.406, 0.404, -0.121],
         [0.467, 0.246, -0.265],
-        [0.59, 0.071, -0.375],
-        [0.505, 0.087, -0.171],
+        [0.548, 0.058, -0.33],
+        [0.492, 0.074, -0.171],
         [0.445, 0.1, 0.046],
         [0.385, 0.125, 0.198],
       ],
@@ -205,7 +211,7 @@ export function hair(head) {
         [0.222, 0.51, 0.166],
         [0.339, 0.473, -0.127],
         [0.485, 0.335, -0.173],
-        [0.553, 0.236, -0.28],
+        [0.519, 0.217, -0.248],
         [0.487, 0.201, -0.063],
         [0.395, 0.212, 0.172],
         [0.312, 0.28, 0.277],
@@ -216,14 +222,14 @@ export function hair(head) {
   const forward = [0, 0.34, 1];
   lock(
     head,
-    0xd79535,
+    honey,
     forward,
     [-0.328, 0.348, 0.323],
     [
       [-0.058, 0.519, 0.128],
       [-0.254, 0.47, 0.086],
       [-0.453, 0.357, 0.155],
-      [-0.53, 0.169, 0.172],
+      [-0.503, 0.169, 0.172],
       [-0.318, 0.163, 0.288],
       [-0.205, 0.282, 0.354],
     ],
@@ -260,7 +266,7 @@ export function hair(head) {
   );
   lock(
     head,
-    0xe6a138,
+    0xf1b755,
     forward,
     [0.107, 0.349, 0.504],
     [
@@ -268,7 +274,7 @@ export function hair(head) {
       [0.1, 0.538, 0.156],
       [0.235, 0.453, 0.309],
       [0.194, 0.334, 0.424],
-      [0.078, 0.187, 0.427],
+      [0.081, 0.16, 0.427],
       [-0.072, 0.071, 0.375],
       [-0.082, 0.228, 0.453],
     ],
@@ -276,13 +282,13 @@ export function hair(head) {
   // Upturned side tuft and the little bent cowlick.
   lock(
     head,
-    0xd99532,
+    honey,
     [-0.45, 0.7, 0.5],
     [-0.342, 0.425, 0.176],
     [
       [-0.097, 0.533, -0.056],
       [-0.318, 0.418, -0.108],
-      [-0.55, 0.466, 0.065],
+      [-0.52, 0.453, 0.065],
       [-0.456, 0.32, 0.169],
       [-0.286, 0.302, 0.252],
       [-0.165, 0.392, 0.273],
