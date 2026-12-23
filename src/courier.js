@@ -1,5 +1,6 @@
 import * as T from "three";
-import { bake, box, form, group, oval, rock, soft, piece } from "./model.js";
+import { bake, box, form, group, oval, soft, piece } from "./model.js";
+import { hair, ears } from "./head.js";
 import { makeFace } from "./face.js";
 
 const skin = 0xffb578,
@@ -13,10 +14,7 @@ const skin = 0xffb578,
 
 function makeHead(torso) {
   const head = group(torso, 0, 0.674, 0.02);
-  for (const s of [-1, 1]) {
-    oval(head, skin, 0.407 * s, -0.071, 0.005, 0.089, 0.112, 0.069);
-    oval(head, 0xec835d, 0.434 * s, -0.073, 0.051, 0.046, 0.067, 0.019);
-  }
+  ears(head, skin);
   piece(
     head,
     new T.OctahedronGeometry(1),
@@ -29,34 +27,7 @@ function makeHead(torso) {
     0.038,
   );
 
-  // Restore the first courier's chunky, faceted cap and little cowlick.
-  const shades = [0xc69347, 0xeab957, 0xd8a453, 0xf3cb77];
-  rock(head, shades[0], 0, 0.18, -0.11, 0.485, 0.49, 0.424);
-  for (let i = 0; i < 15; i++) {
-    const a = (i * 2 * Math.PI) / 15;
-    const front = Math.cos(a);
-    const y =
-      0.215 +
-      front * 0.145 +
-      0.046 * Math.sin(a * 4) +
-      (front > 0.6 ? 0.061 : 0);
-    rock(
-      head,
-      shades[i % 4],
-      0.36 * Math.sin(a),
-      y,
-      -0.045 + 0.37 * front,
-      0.193,
-      0.259,
-      0.16,
-    ).rotation.z = -0.42;
-  }
-  rock(head, 0xe4ad57, 0.06, 0.6, 0.015, 0.09, 0.2, 0.08).rotation.z = -0.87;
-  // Broad swept fringe, high enough to leave the brows visible.
-  rock(head, 0xdca243, -0.115, 0.374, 0.302, 0.138, 0.289, 0.141).rotation.z =
-    -0.74;
-  rock(head, 0xe8b04e, 0.143, 0.354, 0.32, 0.129, 0.257, 0.13).rotation.z =
-    0.77;
+  hair(head);
   return head;
 }
 function outfit(torso) {

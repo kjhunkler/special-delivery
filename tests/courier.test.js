@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Group, PerspectiveCamera, Vector3, Box3 } from "three";
+import { Group, PerspectiveCamera, Vector3, Box3, Raycaster } from "three";
 import { followCamera, views } from "../src/camera.js";
 import { makeMotion } from "../src/motion.js";
 import { makeCourier } from "../src/courier.js";
@@ -93,6 +93,24 @@ test("walk through an opening or jump the fence and land", () => {
     close(p.y, 0);
   }
 });
+test("each ear faces sideways with the center recessed behind the rim", () => {
+  const { head } = makeCourier(new Group());
+  head.updateWorldMatrix(true, true);
+  for (const side of [-1, 1]) {
+    // Probe the finished head in profile so a new lock covering the ear fails too.
+    const sample = (z) => {
+      const from = head.localToWorld(new Vector3(side, -0.057, z));
+      const ray = new Raycaster(from, new Vector3(-side, 0, 0));
+      return ray.intersectObject(head)[0];
+    };
+    const center = sample(-0.03);
+    const rim = sample(-0.083);
+    assert.ok(center.normal.x * side > 0.95, "ear opening faces outward");
+    assert.ok(center.distance > rim.distance + 0.015, "inner ear is concave");
+    assert.ok(rim.distance > 0.54, "ear stays close to the cheek");
+  }
+});
+
 test("tucked head clears the ground throughout the roll", () => {
   const rig = makeCourier(new Group());
   const m = makeMotion(rig.hero.position);
