@@ -23,4 +23,5 @@ Single-player third-person fantasy adventure for an iPad player who cannot read 
 - [ ] Stream paths outward to farmland and open fields, giant-tree dark forest, mountain caves and misty swamp. Give each a distinct skyline, soundscape and return landmark. Test memory and traversal at region boundaries.
 
 ## Handoff
-Start with foundation and sandbox. Keep later quests and full zones out of the first build.
+Implemented the Actions workflow, standalone cache, original meadow and articulated courier, touch controls and position saves. Registered a dedicated web client in the Fruit Wars project and published special-delivery-kjhunkler. Three unit checks, TypeScript and local production build pass. Next verify deployed behavior and iPad controls. Keep later quests and full zones out of the first build.
+

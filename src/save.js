@@ -1,0 +1,146 @@
+import { UserManager, WebStorageStateStore } from "oidc-client-ts";
+const home = "https://kjhunkler.github.io/special-delivery/";
+const account = document.querySelector("#account"),
+  status = document.querySelector("#status");
+const store = new WebStorageStateStore({
+  store: localStorage,
+  prefix: "delivery.",
+});
+const auth = new UserManager({
+  authority: "https://auth.spacetimedb.com/oidc",
+  client_id: "client_035Joa68IhcorNlcoKOsnm",
+  redirect_uri: home,
+  response_type: "code",
+  scope: "openid email offline_access",
+  stateStore: store,
+  userStore: store,
+  automaticSilentRenew: false,
+  loadUserInfo: false,
+});
+let key = "delivery.guest",
+  db,
+  rev = 0,
+  ready = false,
+  busy = false,
+  last = "",
+  player;
+const show = (s) => (status.textContent = s);
+export function save() {
+  if (!player) return;
+  const { x, z } = player,
+    point = JSON.stringify({ x, z });
+  if (point === last) return;
+  try {
+    localStorage.setItem(key, point);
+  } catch {
+    show("Device storage unavailable");
+  }
+  if (!ready || busy) return;
+  busy = true;
+  db.reducers
+    .checkpoint({ x, z, revision: rev })
+    .then(() => {
+      rev++;
+      last = point;
+      show("Saved online");
+    })
+    .catch(() => {
+      ready = false;
+      show("Sync stopped. Reload to check online save.");
+    })
+    .finally(() => (busy = false));
+}
+export async function start(p) {
+  account.disabled = true;
+  let failed = false;
+  const query = new URLSearchParams(location.search);
+  if (query.has("state") && (query.has("error") || query.has("code"))) {
+    try {
+      await auth.signinRedirectCallback();
+    } catch {
+      failed = true;
+    } finally {
+      history.replaceState({}, "", location.pathname);
+    }
+  }
+  let user = await auth.getUser();
+  if (
+    user?.refresh_token &&
+    user.profile.exp * 1000 < Date.now() + 60000 &&
+    navigator.onLine
+  ) {
+    try {
+      user = await auth.signinSilent();
+    } catch {
+      failed = true;
+    }
+  }
+  if (user) key = "delivery.user." + user.profile.sub;
+  let local;
+  try {
+    local = JSON.parse(localStorage.getItem(key));
+  } catch {}
+  const restore = (row) => {
+    if (row && Math.hypot(row.x, row.z) <= 18.001) {
+      p.x = row.x;
+      p.z = row.z;
+    }
+  };
+  restore(local);
+  player = p;
+  account.disabled = false;
+  account.textContent = user ? "Sign out" : "Email sign-in";
+  account.onclick = async () => {
+    save();
+    if (user) {
+      await auth.removeUser();
+      location.replace(location.pathname);
+    } else if (location.origin + location.pathname === home)
+      auth
+        .signinRedirect({ prompt: "login" })
+        .catch(() => show("Check your connection and retry"));
+    else show("Sign-in is available on GitHub Pages");
+  };
+  if (failed) document.querySelector("dialog").showModal();
+  if (!user)
+    return show(
+      failed
+        ? "Try a fresh link in this browser"
+        : "Guest · saved on this device",
+    );
+  if (user.profile.exp * 1000 <= Date.now())
+    return show("Session expired. Sign out and back in.");
+  show("Connecting…");
+  const initial = [p.x, p.z];
+  const { DbConnection } = await import("./bindings/index.ts");
+  const offline = () => {
+    ready = false;
+    show("Device only · reload to reconnect");
+  };
+  db = DbConnection.builder()
+    .withUri("wss://maincloud.spacetimedb.com")
+    .withDatabaseName("special-delivery-kjhunkler")
+    .withToken(user.id_token)
+    .onConnect((conn) => {
+      conn
+        .subscriptionBuilder()
+        .onError(offline)
+        .onApplied(() => {
+          const row = [...conn.db.mySave.iter()][0];
+          if (row) {
+            if (p.x !== initial[0] || p.z !== initial[1])
+              return show("Online save found. Reload and wait to restore.");
+            restore(row);
+            rev = row.revision;
+            last = JSON.stringify({ x: p.x, z: p.z });
+          }
+          ready = true;
+          show("Connected");
+          save();
+        })
+        .subscribe("SELECT * FROM my_save");
+    })
+    .onConnectError(offline)
+    .onDisconnect(offline)
+    .build();
+}
