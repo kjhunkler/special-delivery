@@ -14,7 +14,10 @@ Single-player third-person fantasy adventure for an iPad player who cannot read 
 ## 2 · First playable sandbox
 
 - [x] Build a sunny practice meadow, third-person orbit camera and original dirty-blond boy. Check hair silhouette, satchel strap, clasp, boots and face from all angles.
-- [ ] Test idle, run, jump, roll and practice swings on iPad. Add fence collision and camera occlusion handling before the quest.
+- [x] Give the courier an articulated stride, bending elbows and knees, layered hair, blinking eyes, a swinging satchel and scarf, and a wooden practice sword. Check jumps, landing, rolling and attack poses in the browser.
+- [x] Set the outdoor camera farther back and higher, smooth orbit and follow, and retain the former distances for interiors. The standing courier fills about 26% of landscape height and 24% in portrait. Camera presets live in src/camera.js.
+- [x] Model the castle gate, cottages, layered roofs, snow ridges and wildflowers. Add soft shadows and jumpable fences with two gaps on each side. Test rolls against rails at 20, 30, 60 and 120 fps.
+- [ ] Test idle, run, jump, roll and practice swings on physical iPad hardware. Check camera occlusion against walls when adding walkable buildings. Trees currently stand beyond the camera's reach.
 - [ ] Left thumb creates a stick at contact. Right thumb taps jump or attack, drags attack to aim and releases to strike. Smaller roll and pack buttons stay within reach. Check cancellation and simultaneous inputs.
 - [ ] Art review before expansion. Compare a custom rigged GLB against licensed free scenery at actual camera distance. Prioritize the hero, use instancing and LOD for surroundings. Track license, transfer size, draw calls and iPad frame cost.
 
@@ -31,4 +34,6 @@ Single-player third-person fantasy adventure for an iPad player who cannot read 
 
 ## Handoff
 
-Implemented the Actions workflow, standalone cache, original meadow and articulated courier, touch controls and position saves. Registered a dedicated web client in the Fruit Wars project and published special-delivery-kjhunkler. Five automated checks, TypeScript and local production build pass. Next verify email return and iPad controls. Castle is scenery only. No quest or enemy logic yet. Keep later quests and full zones out of the first build.
+The sandbox uses original procedural meshes. The courier has 21 rigid batches including the training sword. The meadow, backdrop and courier total about 180k triangles before culling, effects and the shadow pass. Browser checks covered portrait and landscape, movement, camera orbit, roll, attack and jump. Concurrent pointer events, cancellation and visibility reset were simulated. Eleven automated tests and the production build pass.
+
+Next verify email return and iPad controls and frame time. The dedicated client in the Fruit Wars project uses special-delivery-kjhunkler. The castle and cottages are scenery only. Use the indoor preset when the post office opens. Keep quests and full zones for subsequent milestones.

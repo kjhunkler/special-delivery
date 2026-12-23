@@ -1,22 +1,20 @@
 import * as T from "three";
-import {
-  scene,
-  hero,
-  body,
-  head,
-  arms,
-  legs,
-  shade,
-  aim,
-  swing,
-} from "./world.js";
-import { direction, move } from "./motion.js";
+import { scene } from "./world.js";
+import { makeCourier } from "./courier.js";
+import { makeEffects } from "./effects.js";
+import { pose } from "./pose.js";
+import { direction, makeMotion } from "./motion.js";
+import { followCamera } from "./camera.js";
 import { save, start } from "./save.js";
 const $ = (q) => document.querySelector(q),
   canvas = $("canvas"),
   dialog = $("dialog"),
   stick = $("#stick");
 const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFShadowMap;
+const rig = makeCourier(scene);
+const effects = makeEffects(scene, rig.hero);
 const camera = new T.PerspectiveCamera(57, 1, 0.07, 125);
 function resize() {
   renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
@@ -26,26 +24,18 @@ function resize() {
 }
 resize();
 addEventListener("resize", resize);
-const p = hero.position,
+const orbit = followCamera(camera);
+const p = rig.hero.position,
   keys = new Set(),
   pointers = new Map();
-let yaw = 0,
-  pitch = 0.15,
-  dx = 0,
-  dy = 0,
-  facing = Math.PI,
-  roll = 0,
-  hit = 0,
-  vy = 0,
-  phase = 0,
-  aiming = false,
-  combo = 0,
-  chain = 0;
+const motion = makeMotion(p);
+let dx = 0,
+  dy = 0;
 function reset() {
   keys.clear();
   pointers.clear();
   dx = dy = 0;
-  aiming = false;
+  motion.aim(null);
   stick.removeAttribute("style");
   stick.firstElementChild.removeAttribute("style");
   $("#attack").classList.remove("held");
@@ -57,17 +47,7 @@ function action(type) {
     dialog.showModal();
     return;
   }
-  if (roll > 0) return;
-  if (type === "jump" && p.y === 0) vy = 6.6;
-  if (type === "roll" && p.y === 0) {
-    roll = 0.48;
-    hit = 0;
-  }
-  if (type === "attack" && hit < 0.14) {
-    combo = chain > 0 ? (combo + 1) % 3 : 0;
-    chain = 0.72;
-    hit = 0.34;
-  }
+  motion.action(type);
 }
 $("#close").onclick = () => dialog.close();
 $("#bag").onclick = () => action("bag");
@@ -97,8 +77,7 @@ window.onpointermove = (e) => {
   const x = e.clientX - v.x,
     y = e.clientY - v.y;
   if (v.type === "camera") {
-    yaw -= x * 0.008;
-    pitch = T.MathUtils.clamp(pitch + y * 0.005, 0.03, 0.92);
+    orbit.orbit(x, y);
     v.x = e.clientX;
     v.y = e.clientY;
   }
@@ -109,8 +88,7 @@ window.onpointermove = (e) => {
       "translate(" + dx * r + "px," + dy * r + "px)";
   }
   if (v.type === "attack") {
-    aiming = Math.hypot(x, y) > 12;
-    if (aiming) facing = yaw + Math.atan2(x, y);
+    motion.aim(Math.hypot(x, y) > 12 ? orbit.yaw + Math.atan2(x, y) : null);
   }
 };
 window.onpointerup = window.onpointercancel = (e) => {
@@ -123,7 +101,7 @@ window.onpointerup = window.onpointercancel = (e) => {
     stick.firstElementChild.removeAttribute("style");
   }
   if (v.type === "attack") {
-    aiming = false;
+    motion.aim(null);
     $("#attack").classList.remove("held");
     if (e.type === "pointerup") action("attack");
   }
@@ -157,53 +135,15 @@ let last = performance.now();
 function frame(t) {
   const dt = dialog.open ? 0 : Math.min(0.05, (t - last) / 1000);
   last = t;
-  let [x, z] = direction(
+  motion.advance(
+    dt,
     dx + keys.has("KeyD") - keys.has("KeyA"),
     dy + keys.has("KeyS") - keys.has("KeyW"),
-    yaw,
+    orbit.yaw,
   );
-  const speed = Math.hypot(x, z);
-  if (roll > 0) {
-    x = 2 * Math.sin(facing);
-    z = 2 * Math.cos(facing);
-  } else if (speed > 0.06 && !aiming && hit <= 0) facing = Math.atan2(x, z);
-  move(p, x * dt * 4.6, z * dt * 4.6);
-  vy -= 18 * dt;
-  p.y = Math.max(0, p.y + dt * vy);
-  if (!p.y) vy = 0;
-  hero.rotation.y = facing;
-  shade.position.set(p.x, 0.064, p.z);
-  phase += dt * speed * 13;
-  const stride = p.y ? 0.52 : Math.sin(phase) * speed * 0.75;
-  body.position.y =
-    0.88 + Math.abs(stride) * 0.09 + Math.sin(t * 0.003) * 0.015;
-  head.rotation.y = 0.065 * Math.sin(t * 0.002);
-  legs[0].rotation.x = stride;
-  legs[1].rotation.x = -stride;
-  arms[0].rotation.x = -stride;
-  arms[1].rotation.x = stride;
-  body.rotation.x = roll > 0 ? Math.PI * 2 * (1 - roll / 0.48) : 0;
-  if (roll > 0) body.position.y += 0.24;
-  aim.visible = aiming;
-  swing.visible = hit > 0;
-  if (hit > 0) {
-    const arc = Math.sin((hit / 0.34) * Math.PI);
-    arms[1].rotation.x = -arc * 1.65;
-    body.rotation.y = (combo === 1 ? -1 : 1) * arc * 1.25;
-    swing.rotation.z = (hit / 0.34 - 0.5) * 2.8;
-    swing.scale.setScalar(arc * (combo === 2 ? 1.3 : 1));
-  } else body.rotation.y = 0;
-  roll -= dt;
-  hit -= dt;
-  chain -= dt;
-  const distance = camera.aspect < 1 ? 5.5 : 5.05,
-    d = distance * Math.cos(pitch);
-  camera.position.set(
-    p.x + d * Math.sin(yaw),
-    1.43 + distance * Math.sin(pitch) + p.y * 0.5,
-    p.z + d * Math.cos(yaw),
-  );
-  camera.lookAt(p.x, 1.87 + p.y * 0.5, p.z);
+  pose(rig, motion.state);
+  effects(motion.state, dt);
+  orbit.update(p, dt);
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(frame);
