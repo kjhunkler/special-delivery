@@ -2,6 +2,8 @@
 
 [Play the meadow](https://kjhunkler.github.io/special-delivery/) · [Development plan](PLAN.md) · [Agent guide](AGENTS.md)
 
+Tap the courier while he's standing still to make him turn, grin and wave. He turns back on his own. Moving or starting an action interrupts the greeting.
+
 Drag anywhere on the left to walk. Drag empty space on the right to orbit. Jump with the arrow, roll with the loop, tap the sword to practice swings or pull and release to aim. Open the satchel for optional email login. On desktop use WASD, Space, left Shift, J and B. In iPad Safari choose Share → Add to Home Screen for the standalone view.
 
 This prototype saves meadow position. Guest and signed-in slots are separate. On reconnect an existing cloud checkpoint wins over local changes. Wait for Connected in the satchel before moving to restore a remote checkpoint. Offline conflict resolution and real device testing remain open.

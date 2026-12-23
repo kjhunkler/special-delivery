@@ -17,6 +17,7 @@ export function move(p, x, z) {
 }
 
 const runSpeed = 4.6,
+  greetingDuration = 2.35,
   rollTime = 0.48,
   hitTime = 0.36;
 export function makeMotion(p) {
@@ -32,7 +33,10 @@ export function makeMotion(p) {
     turn: 0,
     facing: Math.PI,
     aiming: false,
+    wave: 0,
+    waveTurn: 0,
   };
+  let greetingEnd = 0;
   let vx = 0,
     vz = 0,
     vy = 0,
@@ -49,6 +53,21 @@ export function makeMotion(p) {
   }
   return {
     state,
+    greet(yaw) {
+      if (
+        roll ||
+        hit ||
+        vy ||
+        p.y ||
+        state.aiming ||
+        state.wave ||
+        state.speed > 0.07
+      )
+        return;
+      const angle = yaw - state.facing;
+      state.waveTurn = Math.atan2(Math.sin(angle), Math.cos(angle));
+      greetingEnd = state.time + greetingDuration;
+    },
     aim(angle) {
       state.aiming = angle !== null && roll <= 0;
       if (state.aiming) state.facing = desired = angle;
@@ -72,6 +91,13 @@ export function makeMotion(p) {
       const [x, z] = direction(inputX, inputY, yaw);
       const moving = Math.hypot(x, z) > 0.07;
       state.time += dt;
+      if (moving || state.aiming || roll || hit || vy) greetingEnd = 0;
+      const remaining = greetingEnd - state.time;
+      state.wave = MathUtils.smoothstep(
+        Math.min(remaining, greetingDuration - remaining),
+        0,
+        0.32,
+      );
       state.landing = Math.max(0, state.landing - 5 * dt);
       if (moving && !roll && !hit && !state.aiming) desired = Math.atan2(x, z);
       const diff = desired - state.facing;

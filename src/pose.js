@@ -1,4 +1,5 @@
 import { MathUtils } from "three";
+import { expressionFor } from "./face.js";
 
 const { clamp, lerp, smoothstep } = MathUtils;
 const sine = Math.sin;
@@ -20,7 +21,7 @@ function step(limb, forward, down, pitch) {
 }
 
 export function pose(rig, state) {
-  const { hero, root, torso, head, eyes, limbs, bag, tails, sword } = rig;
+  const { hero, root, torso, head, face, limbs, bag, tails, sword } = rig;
   const {
     time,
     phase,
@@ -33,6 +34,8 @@ export function pose(rig, state) {
     turn,
     facing,
     aiming,
+    wave,
+    waveTurn,
   } = state;
   const gait = speed * (1 - air);
   const sway = sine(phase) * gait;
@@ -45,7 +48,8 @@ export function pose(rig, state) {
   const bounce = (1 - Math.cos(phase * 2)) * 0.035 * gait;
   const rest = 0.909 + breath * 0.009 * (1 - speed);
   const height = rest + bounce - 0.068 * gait - 0.125 * landing;
-  hero.rotation.y = facing;
+  // Greeting changes only the visual pose, preserving the player's heading.
+  hero.rotation.y = facing + waveTurn * wave;
   root.rotation.x = spin * tau;
   // Lift the hips around the tucked shoulders as the head passes under
   // the body. Spinning around a fixed waist would drive the hair underground.
@@ -57,16 +61,18 @@ export function pose(rig, state) {
     -0.118 * turn - 0.042 * sway,
   );
   head.rotation.set(
-    -0.104 * speed - 0.092 * landing + 0.32 * curl + breath * 0.018,
+    -0.104 * speed -
+      0.092 * landing +
+      0.32 * curl +
+      breath * 0.018 -
+      0.14 * wave,
     0.115 * sine(time * 1.64) * (1 - speed) -
       0.109 * sway +
       0.23 * turn -
       0.69 * swing,
-    0.032 * sway + 0.047 * turn,
+    0.032 * sway + 0.047 * turn + 0.115 * wave,
   );
-  const blink =
-    1 - 0.97 * Math.max(0, 1 - Math.abs((time % 3.83) - 3.61) / 0.083);
-  for (const eye of eyes) eye.scale.y = blink;
+  face.show(expressionFor(state));
   bag.rotation.set(
     0.021 + 0.079 * gait * sine(phase * 2 - 0.6) + 0.16 * air,
     -0.147 + 0.111 * sway,
@@ -118,6 +124,13 @@ export function pose(rig, state) {
       curl,
     );
   }
+  const wavingArm = limbs[1];
+  wavingArm.shoulder.rotation.z = lerp(
+    wavingArm.shoulder.rotation.z,
+    1.72,
+    wave,
+  );
+  wavingArm.elbow.rotation.z = wave * (1.32 + 0.5 * sine(time * 13));
   sword.visible = hit > 0 || aiming;
   if (sword.visible) {
     const arm = limbs[0],

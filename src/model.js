@@ -72,24 +72,6 @@ export function form(parent, color, profile, sides = 20) {
   });
   return piece(parent, geo, color);
 }
-// Taper a lock of hair, seam or branch along a 3D spline.
-export function sweep(parent, color, points, radii, segments = 9, sides = 8) {
-  const curve = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
-  const { normals, binormals } = curve.computeFrenetFrames(segments, false);
-  const geo = rings(segments + 1, sides, (i, a) => {
-    const t = i / segments,
-      u = t * (radii.length - 1),
-      k = Math.floor(u);
-    const r = T.MathUtils.lerp(radii[k], radii[k + 1] ?? radii[k], u - k);
-    return curve
-      .getPointAt(t)
-      .addScaledVector(normals[i], r * Math.cos(a))
-      .addScaledVector(binormals[i], r * Math.sin(a))
-      .toArray();
-  });
-  return piece(parent, geo, color);
-}
-
 export function bake(joint, { cast = true, receive = true } = {}) {
   const parts = joint.children.filter((m) => m.isMesh);
   if (!parts.length) return;

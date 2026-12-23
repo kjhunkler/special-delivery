@@ -17,6 +17,7 @@ Single-player third-person fantasy adventure for an iPad player who cannot read 
 - [x] Give the courier an articulated stride, bending elbows and knees, layered hair, blinking eyes, a swinging satchel and scarf, and a wooden practice sword. Check jumps, landing, rolling and attack poses in the browser.
 - [x] Set the outdoor camera farther back and higher, smooth orbit and follow, and retain the former distances for interiors. The standing courier fills about 26% of landscape height and 24% in portrait. Camera presets live in src/camera.js.
 - [x] Model the castle gate, cottages, layered roofs, snow ridges and wildflowers. Add soft shadows and jumpable fences with two gaps on each side. Test rolls against rails at 20, 30, 60 and 120 fps.
+- [x] Restore the earlier faceted blond hair. Paint the face directly on the head with a gentle open-eyed smile (A), happy grin (C), blink, focused expression and scrunch during rolls and landings. Tap the stationary courier to greet the player. Checked profile, front and tap-to-wave in browser previews.
 - [ ] Test idle, run, jump, roll and practice swings on physical iPad hardware. Check camera occlusion against walls when adding walkable buildings. Trees currently stand beyond the camera's reach.
 - [ ] Left thumb creates a stick at contact. Right thumb taps jump or attack, drags attack to aim and releases to strike. Smaller roll and pack buttons stay within reach. Check cancellation and simultaneous inputs.
 - [ ] Art review before expansion. Compare a custom rigged GLB against licensed free scenery at actual camera distance. Prioritize the hero, use instancing and LOD for surroundings. Track license, transfer size, draw calls and iPad frame cost.
@@ -34,6 +35,6 @@ Single-player third-person fantasy adventure for an iPad player who cannot read 
 
 ## Handoff
 
-The sandbox uses original procedural meshes. The courier has 21 rigid batches including the training sword. The meadow, backdrop and courier total about 180k triangles before culling, effects and the shadow pass. Browser checks covered portrait and landscape, movement, camera orbit, roll, attack and jump. Concurrent pointer events, cancellation and visibility reset were simulated. Eleven automated tests and the production build pass.
+The sandbox uses original procedural meshes. The courier has 20 meshes including the training sword. The meadow, backdrop and courier total about 166k triangles before culling, effects and the shadow pass. Browser checks covered portrait and landscape, movement, camera orbit, roll, attack and jump. Concurrent pointer events, cancellation and visibility reset were simulated. Thirteen automated tests and the production build pass.
 
 Next verify email return and iPad controls and frame time. The dedicated client in the Fruit Wars project uses special-delivery-kjhunkler. The castle and cottages are scenery only. Use the indoor preset when the post office opens. Keep quests and full zones for subsequent milestones.

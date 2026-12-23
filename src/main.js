@@ -29,6 +29,22 @@ const p = rig.hero.position,
   keys = new Set(),
   pointers = new Map();
 const motion = makeMotion(p);
+const picker = new T.Raycaster();
+function greetIfTouched(e) {
+  picker.setFromCamera(
+    {
+      x: (e.clientX / innerWidth) * 2 - 1,
+      y: 1 - (e.clientY / innerHeight) * 2,
+    },
+    camera,
+  );
+  if (
+    picker
+      .intersectObject(rig.hero)
+      .some(({ object }) => object.visible && object.parent.visible)
+  )
+    motion.greet(orbit.yaw);
+}
 let dx = 0,
   dy = 0;
 function reset() {
@@ -61,7 +77,7 @@ window.onpointerdown = (e) => {
   if (type === "bag" || [...pointers.values()].some((v) => v.type === type))
     return;
   e.target.setPointerCapture(e.pointerId);
-  pointers.set(e.pointerId, { x, y, type });
+  pointers.set(e.pointerId, { x, y, type, start: e.timeStamp, distance: 0 });
   if (type === "move")
     Object.assign(stick.style, {
       left: x + "px",
@@ -76,12 +92,15 @@ window.onpointermove = (e) => {
   if (!v) return;
   const x = e.clientX - v.x,
     y = e.clientY - v.y;
+  v.distance = Math.max(v.distance, Math.hypot(x, y));
   if (v.type === "camera") {
+    if (v.distance < 6) return;
     orbit.orbit(x, y);
     v.x = e.clientX;
     v.y = e.clientY;
   }
   if (v.type === "move") {
+    if (v.distance < 6) return;
     const r = stick.clientWidth * 0.37;
     [dx, dy] = direction(x / r, y / r, 0);
     stick.firstElementChild.style.transform =
@@ -95,6 +114,14 @@ window.onpointerup = window.onpointercancel = (e) => {
   const v = pointers.get(e.pointerId);
   if (!v) return;
   pointers.delete(e.pointerId);
+  if (
+    (v.type === "move" || v.type === "camera") &&
+    e.type === "pointerup" &&
+    !pointers.size &&
+    v.distance < 6 &&
+    e.timeStamp - v.start < 450
+  )
+    greetIfTouched(e);
   if (v.type === "move") {
     dx = dy = 0;
     stick.removeAttribute("style");

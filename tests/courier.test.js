@@ -109,3 +109,68 @@ test("tucked head clears the ground throughout the roll", () => {
     );
   }
 });
+
+test("the courier greets the camera with a grin, then resumes his original pose", () => {
+  const rig = makeCourier(new Group());
+  const p = rig.hero.position;
+  const m = makeMotion(p);
+  const heading = m.state.facing;
+  const { surface } = rig.face;
+  const mood = () => surface.userData.mood;
+  assert.equal(mood(), "smile");
+  const geometry = surface.geometry;
+  m.greet(0.28);
+  for (let i = 0; i < 30; i++) m.advance(1 / 60, 0, 0, 0.28);
+  pose(rig, m.state);
+  assert.equal(mood(), "joy");
+  close(rig.hero.rotation.y, 0.28);
+  assert.equal(m.state.facing, heading);
+  assert.equal(p.length(), 0);
+  m.advance(0, 1, 0, 0.28);
+  assert.equal(m.state.wave, 1);
+  for (let i = 0; i < 130; i++) m.advance(1 / 60, 0, 0, 0.28);
+  pose(rig, m.state);
+  close(rig.hero.rotation.y, heading);
+  assert.equal(mood(), "smile");
+  assert.equal(surface.geometry, geometry);
+  assert.equal(
+    geometry.attributes.position.count,
+    geometry.attributes.uv.count,
+  );
+});
+
+test("actions take precedence over a greeting and blinking", () => {
+  const rig = makeCourier(new Group());
+  const m = makeMotion(rig.hero.position);
+  const frame = (x = 0) => {
+    m.advance(1 / 60, x, 0, 0);
+    pose(rig, m.state);
+    return rig.face.surface.userData.mood;
+  };
+  m.greet(0);
+  for (let i = 0; i < 25; i++) frame();
+  assert.equal(frame(1), "smile");
+  assert.equal(m.state.wave, 0);
+  for (let i = 0; i < 30; i++) frame();
+  m.greet(0);
+  for (let i = 0; i < 25; i++) frame();
+  m.action("attack");
+  assert.equal(frame(), "focus");
+  assert.equal(m.state.wave, 0);
+  for (let i = 0; i < 30; i++) frame();
+  m.state.time = 3.72;
+  assert.equal(frame(), "blink");
+  m.aim(1);
+  assert.equal(frame(), "focus");
+  m.aim(null);
+  m.action("jump");
+  assert.equal(frame(), "joy");
+  for (let i = 0; i < 44; i++) frame();
+  assert.equal(frame(), "tuck");
+  for (let i = 0; i < 20; i++) frame();
+  assert.equal(frame(), "smile");
+  m.action("roll");
+  m.greet(0.2);
+  assert.equal(frame(), "tuck");
+  assert.equal(m.state.wave, 0);
+});

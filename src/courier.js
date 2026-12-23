@@ -1,9 +1,8 @@
 import * as T from "three";
-import { bake, box, form, group, oval, soft, sweep } from "./model.js";
+import { bake, box, form, group, oval, rock, soft, piece } from "./model.js";
+import { makeFace } from "./face.js";
 
 const skin = 0xffb578,
-  blush = 0xec835d,
-  hair = 0xb47732,
   leather = 0x693528,
   edging = 0x49232a,
   brass = 0xffbb44,
@@ -11,169 +10,55 @@ const skin = 0xffb578,
   scarf = 0xce2931,
   teal = 0x147880,
   deep = 0x144e61;
-const colors = [0xc68e3d, 0xe4ad51, 0xd39b48, 0xecbd64, 0xd59d48];
 
 function makeHead(torso) {
   const head = group(torso, 0, 0.674, 0.02);
-  form(
-    head,
-    skin,
-    [
-      [-0.341, 0, 0, 0.087],
-      [-0.32, 0.15, 0.165, 0.074],
-      [-0.268, 0.277, 0.264, 0.052],
-      [-0.17, 0.361, 0.32, 0.027],
-      [-0.036, 0.39, 0.354, 0.011],
-      [0.13, 0.388, 0.365],
-      [0.305, 0.32, 0.303],
-      [0.39, 0.13, 0.16],
-      [0.4, 0, 0],
-    ],
-    28,
-  );
-  const eyes = [];
   for (const s of [-1, 1]) {
-    oval(head, skin, 0.386 * s, -0.061, 0.002, 0.086, 0.111, 0.069);
-    oval(head, blush, 0.418 * s, -0.065, 0.053, 0.045, 0.069, 0.018);
-    const eye = group(head, 0.155 * s, -0.032, 0.332);
-    eye.rotation.y = 0.36 * s;
-    eyes.push(eye);
-    oval(eye, 0x44242b, 0, 0.007, 0, 0.083, 0.114, 0.03);
-    oval(eye, 0xfff8e1, 0, -0.004, 0.006, 0.079, 0.103, 0.031);
-    oval(eye, 0x29202a, -0.004 * s, 0.001, 0.03, 0.059, 0.091, 0.022);
-    oval(eye, 0x317677, -0.004 * s, -0.009, 0.038, 0.052, 0.076, 0.019);
-    oval(eye, 0x1d1e2c, -0.004 * s, 0.012, 0.05, 0.042, 0.062, 0.014);
-    oval(eye, 0xffffff, -0.022, 0.047, 0.063, 0.018, 0.022, 0.009);
-    oval(eye, 0xffefcf, 0.022, -0.032, 0.058, 0.008, 0.008, 0.005);
-    sweep(
-      head,
-      0x915327,
-      [
-        [0.073 * s, 0.11, 0.353],
-        [0.151 * s, 0.139, 0.333],
-        [0.228 * s, 0.123, 0.297],
-      ],
-      [0.008, 0.023, 0.003],
-    );
-    const cheek = oval(
-      head,
-      0xf98d69,
-      0.237 * s,
-      -0.15,
-      0.275,
-      0.068,
-      0.03,
-      0.014,
-    );
-    cheek.rotation.y = s * 0.65;
-    for (let i = 0; i < 3; i++)
-      oval(
-        head,
-        0xb96036,
-        s * (0.208 + 0.034 * i),
-        -0.13 + 0.019 * (i % 2),
-        0.302 - 0.024 * i,
-        0.009,
-        0.009,
-        0.01,
-      );
+    oval(head, skin, 0.407 * s, -0.071, 0.005, 0.089, 0.112, 0.069);
+    oval(head, 0xec835d, 0.434 * s, -0.073, 0.051, 0.046, 0.067, 0.019);
   }
-  oval(head, 0xf8a06b, 0, -0.124, 0.355, 0.041, 0.033, 0.036);
-  sweep(
+  piece(
     head,
-    0x743832,
-    [
-      [-0.084, -0.197, 0.329],
-      [-0.03, -0.217, 0.329],
-      [0.04, -0.216, 0.327],
-      [0.097, -0.188, 0.323],
-    ],
-    [0.004, 0.012, 0.011, 0.004],
+    new T.OctahedronGeometry(1),
+    0xf49b59,
+    0,
+    -0.092,
+    0.373,
+    0.04,
+    0.033,
+    0.038,
   );
-  // A darker undercut shows between the two overlapping layers of swept locks.
-  oval(head, hair, 0, 0.139, -0.102, 0.44, 0.424, 0.397);
-  oval(head, 0xd29a43, 0, 0.269, -0.04, 0.423, 0.33, 0.427);
-  const at = (a, y, r) => [r * Math.sin(a), y, r * Math.cos(a) - 0.047];
-  for (let i = 0; i < 17; i++) {
-    const a = (i * 2 * Math.PI) / 17,
-      front = Math.cos(a);
-    const y =
-      front > 0.62
-        ? 0.125 + 0.065 * Math.sin(a * 5)
-        : -0.17 + 0.092 * front + 0.045 * Math.sin(7 * a);
-    const lock = [
-      at(a - 0.8, 0.497, 0.145),
-      at(a - 0.42, 0.354, 0.323),
-      at(a - 0.12, 0.205 + y * 0.32, 0.399),
-      at(a + 0.12, y + 0.065, 0.419),
-      at(a + 0.19, y, 0.443),
-    ];
-    sweep(
-      head,
-      front < 0 ? [0xb37831, 0xc88c3a, 0xd39e49][i % 3] : colors[i % 5],
-      lock,
-      [0.086, 0.128, 0.137, 0.084, 0.001],
-      12,
-      10,
-    );
-  }
-  for (let i = 0; i < 14; i++) {
-    const a = (i * 2 * Math.PI) / 14 + 0.1;
-    const tip = 0.148 + 0.12 * Math.cos(a) + 0.056 * Math.sin(5 * a);
-    const curl = [
-      [-0.111, 0.532, -0.054],
-      at(a - 0.79, 0.524, 0.18),
-      at(a - 0.43, 0.42, 0.363),
-      at(a - 0.15, tip + 0.103, 0.432),
-      at(a + 0.08, tip, 0.473),
-    ];
-    sweep(
-      head,
-      colors[(i + 2) % 5],
-      curl,
-      [0.062, 0.118, 0.128, 0.085, 0],
-      12,
-      10,
-    );
-  }
-  // Off-centre fringe and cowlick.
-  sweep(
-    head,
-    0xe9b654,
-    [
-      [-0.26, 0.405, 0.191],
-      [-0.161, 0.403, 0.352],
-      [0.011, 0.283, 0.443],
-      [0.075, 0.132, 0.436],
-    ],
-    [0.063, 0.146, 0.099, 0],
-    14,
-    10,
-  );
-  sweep(
-    head,
-    0xf1c46d,
-    [
-      [-0.042, 0.483, -0.04],
-      [-0.095, 0.629, -0.081],
-      [0.011, 0.703, -0.114],
-      [0.166, 0.691, -0.126],
-    ],
-    [0.067, 0.082, 0.047, 0],
-  );
-  sweep(
-    head,
-    0xd29a43,
-    [
-      [-0.043, 0.466, 0],
-      [-0.137, 0.598, -0.06],
-      [-0.257, 0.637, -0.084],
-    ],
-    [0.082, 0.066, 0],
-  );
-  return { head, eyes };
-}
 
+  // Restore the first courier's chunky, faceted cap and little cowlick.
+  const shades = [0xc69347, 0xeab957, 0xd8a453, 0xf3cb77];
+  rock(head, shades[0], 0, 0.18, -0.11, 0.485, 0.49, 0.424);
+  for (let i = 0; i < 15; i++) {
+    const a = (i * 2 * Math.PI) / 15;
+    const front = Math.cos(a);
+    const y =
+      0.215 +
+      front * 0.145 +
+      0.046 * Math.sin(a * 4) +
+      (front > 0.6 ? 0.061 : 0);
+    rock(
+      head,
+      shades[i % 4],
+      0.36 * Math.sin(a),
+      y,
+      -0.045 + 0.37 * front,
+      0.193,
+      0.259,
+      0.16,
+    ).rotation.z = -0.42;
+  }
+  rock(head, 0xe4ad57, 0.06, 0.6, 0.015, 0.09, 0.2, 0.08).rotation.z = -0.87;
+  // Broad swept fringe, high enough to leave the brows visible.
+  rock(head, 0xdca243, -0.115, 0.374, 0.302, 0.138, 0.289, 0.141).rotation.z =
+    -0.74;
+  rock(head, 0xe8b04e, 0.143, 0.354, 0.32, 0.129, 0.257, 0.13).rotation.z =
+    0.77;
+  return head;
+}
 function outfit(torso) {
   form(torso, teal, [
     [-0.294, 0],
@@ -351,7 +236,7 @@ export function makeCourier(scene) {
   const hero = group(scene),
     root = group(hero, 0, 0.94),
     torso = group(root);
-  const { head, eyes } = makeHead(torso);
+  const head = makeHead(torso);
   const { bag, tails } = outfit(torso);
   const limbs = [-1, 1].map((s) => limbPair(root, torso, s));
   const sword = group(limbs[0].hand, 0, 0, 0.096);
@@ -366,6 +251,8 @@ export function makeCourier(scene) {
     if (m.isGroup) joints.push(m);
   });
   for (const joint of joints) bake(joint);
+  const face = makeFace(head, skin);
+  face.show("smile");
   sword.visible = false;
-  return { hero, root, torso, head, eyes, limbs, bag, tails, sword };
+  return { hero, root, torso, head, face, limbs, bag, tails, sword };
 }
