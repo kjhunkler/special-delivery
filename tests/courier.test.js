@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Group, PerspectiveCamera, Vector3, Box3, Raycaster } from "three";
 import { followCamera, views } from "../src/camera.js";
-import { makeMotion } from "../src/motion.js";
+import { makeMotion, strideRate } from "../src/motion.js";
 import { makeCourier } from "../src/courier.js";
 import { pose } from "../src/pose.js";
 
@@ -111,20 +111,84 @@ test("each ear faces sideways with the center recessed behind the rim", () => {
   }
 });
 
-test("tucked head clears the ground throughout the roll", () => {
+test("each boot stays planted through mid-stance while the opposite knee lifts", () => {
   const rig = makeCourier(new Group());
   const m = makeMotion(rig.hero.position);
-  m.action("roll");
+  for (let i = 0; i < 90; i++) m.advance(1 / 120, 0, -1, 0);
+  for (const [i, limb] of rig.limbs.entries()) {
+    const center = (i + 1) * Math.PI;
+    for (const offset of [-0.21, 0, 0.21]) {
+      m.state.phase = center + offset;
+      rig.hero.position.z = -offset / strideRate;
+      pose(rig, m.state);
+      const planted = limb.ankle.getWorldPosition(new Vector3());
+      const rising = rig.limbs[1 - i].ankle.getWorldPosition(new Vector3());
+      close(planted.y, 0.128, 0.001);
+      close(planted.z, 0, 0.001);
+      assert.ok(rising.y > planted.y + 0.15);
+    }
+  }
+});
+
+test("hair tips follow the stride, lag at takeoff and settle after landing", () => {
+  const rig = makeCourier(new Group());
+  const bend = rig.locks.geometry.morphAttributes.position[0];
+  const tips = Array.from({ length: bend.count }, (_, i) => bend.getY(i));
+  assert.equal(Math.min(...tips), 0);
+  assert.ok(Math.max(...tips) > 0.05 && Math.max(...tips) < 0.08);
+  for (const fps of [20, 30, 60, 120]) {
+    const m = makeMotion(rig.hero.position.set(0, 0, 0));
+    const frame = (y = 0) => {
+      m.advance(1 / fps, 0, y, 0);
+      pose(rig, m.state);
+      return rig.locks.morphTargetInfluences[0];
+    };
+    const run = Array.from({ length: fps }, () => frame(-1));
+    assert.ok(Math.min(...run) < -0.35 && Math.max(...run) > 0.35);
+    for (let i = 0; i < fps; i++) frame();
+    close(m.state.hair, 0, 0.001);
+    m.action("jump");
+    assert.ok(frame() < 0);
+    const paused = m.state.hair;
+    m.advance(0, 0, 0, 0);
+    assert.equal(m.state.hair, paused);
+    const jump = [],
+      landing = [];
+    for (let i = 0; i < fps; i++) {
+      const flex = frame();
+      if (m.state.landing) landing.push(flex);
+      else if (rig.hero.position.y > 0) jump.push(flex);
+    }
+    assert.ok(Math.max(...jump) > 0.3);
+    assert.ok(Math.min(...landing) < -0.2);
+    close(frame(), 0, 0.025);
+  }
+});
+
+test("the roll stays near the ground and restores the incoming stride", () => {
+  const rig = makeCourier(new Group());
   const bounds = new Box3();
-  for (let i = 0; i < 60; i++) {
-    m.advance(1 / 120, 0, 0, 0);
-    pose(rig, m.state);
-    rig.hero.updateMatrixWorld();
-    bounds.setFromObject(rig.head, true);
-    assert.ok(
-      bounds.min.y > -0.02,
-      "hair at " + bounds.min.y + " on frame " + i,
-    );
+  for (const input of [0, -1]) {
+    const m = makeMotion(rig.hero.position.set(0, 0, 0));
+    for (let i = 0; i < 90; i++) m.advance(1 / 120, 0, input, 0);
+    const phase = m.state.phase;
+    m.action("roll");
+    do {
+      m.advance(1 / 120, 0, input, 0);
+      pose(rig, m.state);
+      rig.hero.updateMatrixWorld();
+      bounds.makeEmpty();
+      rig.hero.traverseVisible((part) => {
+        if (part.isMesh) bounds.expandByObject(part, true);
+      });
+      assert.ok(
+        bounds.min.y > -0.02 && bounds.min.y < 0.16,
+        "clearance " + bounds.min.y + " at roll " + m.state.roll,
+      );
+    } while (m.state.roll > 0);
+    close(rig.root.rotation.x, 0);
+    close(m.state.phase, phase);
+    close(m.state.speed, Math.abs(input), 0.001);
   }
 });
 

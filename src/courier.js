@@ -27,7 +27,6 @@ function makeHead(torso) {
     0.038,
   );
 
-  hair(head);
   return head;
 }
 function outfit(torso) {
@@ -46,6 +45,8 @@ function outfit(torso) {
     [-0.293, 0.378, 0.255],
     [-0.227, 0.36, 0.241],
   ]);
+  // The rolled-up pose exposes the underside of the tunic between the legs.
+  oval(torso, 0x30314c, 0, -0.272, 0, 0.32, 0.105, 0.181);
   form(torso, 0xefaf46, [
     [-0.261, 0.373, 0.253],
     [-0.24, 0.369, 0.248],
@@ -222,8 +223,9 @@ export function makeCourier(scene) {
     if (m.isGroup) joints.push(m);
   });
   for (const joint of joints) bake(joint);
+  const locks = hair(head);
   const face = makeFace(head, skin);
   face.show("smile");
   sword.visible = false;
-  return { hero, root, torso, head, face, limbs, bag, tails, sword };
+  return { hero, root, torso, head, locks, face, limbs, bag, tails, sword };
 }

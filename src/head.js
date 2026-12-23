@@ -1,6 +1,6 @@
 import * as T from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
-import { piece } from "./model.js";
+import { bake, group, piece } from "./model.js";
 
 // Positions are local to the head. The courier faces +Z.
 function facets(parent, tint, vertices, smooth = false) {
@@ -159,7 +159,8 @@ function backLocks(head) {
     );
   }
 }
-export function hair(head) {
+export function hair(parent) {
+  const head = group(parent);
   crown(head);
   backLocks(head);
   for (const s of [-1, 1]) {
@@ -308,4 +309,29 @@ export function hair(head) {
       [0.017, 0.532, 0.04],
     ],
   );
+  // A relative blend shape keeps the roots in place. The exposed ends
+  // fan out and the cowlick bends farther than the short temple locks.
+  const locks = bake(head);
+  const geometry = locks.geometry;
+  const positions = geometry.attributes.position;
+  const bend = new T.BufferAttribute(new Float32Array(positions.count * 3), 3);
+  const { smoothstep } = T.MathUtils;
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i),
+      y = positions.getY(i),
+      z = positions.getZ(i);
+    const tuft = smoothstep(y, 0.56, 0.7);
+    const tip =
+      smoothstep(Math.hypot(x, z), 0.33, 0.49) * (1 - smoothstep(y, 0.06, 0.5));
+    bend.setXYZ(
+      i,
+      0.045 * x * tip - 0.02 * tuft,
+      0.045 * tip + 0.071 * tuft,
+      0.057 * z * tip - 0.043 * tuft,
+    );
+  }
+  geometry.morphAttributes.position = [bend];
+  geometry.morphTargetsRelative = true;
+  locks.updateMorphTargets();
+  return locks;
 }

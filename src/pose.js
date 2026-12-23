@@ -1,9 +1,30 @@
 import { MathUtils } from "three";
 import { expressionFor } from "./face.js";
+import { strideRate } from "./motion.js";
 
 const { clamp, lerp, smoothstep } = MathUtils;
 const sine = Math.sin;
 const tau = 2 * Math.PI;
+
+// Hip height through one shoulder roll, sampled at 5% intervals. Transfer
+// support from boots to hand, over the tucked head and pack, then to boots.
+const rollHeights = [
+  0.909, 0.896, 0.873, 0.826, 0.781, 0.871, 1.026, 1.16, 1.19, 1.077, 0.807,
+  0.579, 0.569, 0.59, 0.514, 0.59, 0.73, 0.816, 0.875, 0.9, 0.909,
+];
+function rollHeight(roll) {
+  const sample = roll * (rollHeights.length - 1);
+  const index = Math.floor(sample);
+  const t = sample - index;
+  const a = rollHeights[index],
+    b = rollHeights[index + 1] ?? a;
+  const incoming = (b - (rollHeights[index - 1] ?? b)) / 2;
+  const outgoing = ((rollHeights[index + 2] ?? a) - a) / 2;
+  return (
+    lerp(a, b, smoothstep(t, 0, 1)) + t * (1 - t) * lerp(incoming, -outgoing, t)
+  );
+}
+
 // Solve the two leg segments against the desired boot position. During a
 // planted step the foot moves back through local space as the courier advances.
 function step(limb, forward, down, pitch) {
@@ -20,8 +41,67 @@ function step(limb, forward, down, pitch) {
   limb.ankle.rotation.x = pitch - thigh - knee;
 }
 
+// Center each stance at half a turn. The planted boot travels back at
+// ground speed, rocking from heel to toe. The return arc starts and ends
+// at that same speed so the leg can follow through without snapping.
+function stride(limb, phase, speed, height, air, tuck, side) {
+  const size = Math.sqrt(speed);
+  const contact = lerp(1.55, 0.86, speed);
+  const angle = ((phase + Math.PI + contact) % tau) - contact;
+  const swing = tau - 2 * contact;
+  const t = Math.max(0, (angle - contact) / swing);
+  let offset = -angle;
+  let pitch =
+    -0.14 * (1 - smoothstep(angle / contact, -1, -0.42)) +
+    0.51 * smoothstep(angle / contact, 0.32, 1);
+  if (t > 0) {
+    offset =
+      lerp(-contact, contact, smoothstep(t, 0, 1)) -
+      swing * t * (1 - t) * (1 - 2 * t);
+    pitch =
+      lerp(0.51, -0.14, smoothstep(t, 0.27, 0.82)) +
+      0.58 * sine(Math.PI * Math.min(1, t / 0.68)) ** 2;
+  }
+  pitch *= size;
+  const lift =
+    sine(Math.PI * t) ** 2 * (0.176 + 0.044 * Math.cos(Math.PI * t)) * size;
+  // Rotate around the point of contact on the sole, not the ankle.
+  const sole = pitch > 0 ? 0.25 : -0.156;
+  const forward =
+    (offset * size) / strideRate +
+    0.128 * sine(pitch) +
+    sole * (1 - Math.cos(pitch));
+  const down =
+    height - 0.17 - 0.128 * Math.cos(pitch) - sole * sine(pitch) - lift;
+  // Ease into extension on the forward swing so the knee stays soft
+  // instead of locking at the reach limit of the two bones.
+  const reach = Math.hypot(forward, down);
+  const threshold = 0.621 - 0.04 * speed;
+  const slack = 0.03 * speed;
+  const extension =
+    reach > threshold && slack > 0
+      ? (threshold + slack * (1 - Math.exp((threshold - reach) / slack))) /
+        reach
+      : 1;
+  step(
+    limb,
+    lerp(
+      lerp(forward * extension, side * 0.225, air),
+      0.113 + side * 0.077,
+      tuck,
+    ),
+    lerp(
+      lerp(down * extension, side > 0 ? 0.304 : 0.397, air),
+      0.203 + side * 0.044,
+      tuck,
+    ),
+    lerp(lerp(pitch, side > 0 ? 0.24 : 0.89, air), 0.82 - side * 0.25, tuck),
+  );
+}
+
 export function pose(rig, state) {
-  const { hero, root, torso, head, face, limbs, bag, tails, sword } = rig;
+  const { hero, root, torso, head, locks, face, limbs, bag, tails, sword } =
+    rig;
   const {
     time,
     phase,
@@ -31,46 +111,56 @@ export function pose(rig, state) {
     roll,
     hit,
     combo,
-    turn,
     facing,
     aiming,
     wave,
     waveTurn,
   } = state;
-  const gait = speed * (1 - air);
-  const sway = sine(phase) * gait;
+  const curl = smoothstep(roll, 0, 0.26) * (1 - smoothstep(roll, 0.72, 1));
+  const tuck = smoothstep(roll, 0.005, 0.28) * (1 - smoothstep(roll, 0.66, 1));
+  const spin = smoothstep(roll, 0.045, 0.945);
+  const brace = smoothstep(roll, 0, 0.18) * (1 - smoothstep(roll, 0.21, 0.32));
+  const turn = state.turn * (1 - curl);
+  const land =
+    smoothstep(1 - landing, 0, 0.31) *
+    smoothstep(landing, 0, 0.69) *
+    (1 - curl);
+  const flight = landing > 0 ? 0 : air * smoothstep(state.rise, -1, -0.35);
+  const gait = speed * (1 - air) * (1 - curl);
+  const sway = sine(phase + 0.39) * gait;
   const breath = sine(time * 3.4);
-  const curl = smoothstep(Math.min(roll, 1 - roll), 0, 0.3);
-  const spin = smoothstep(roll, 0.02, 0.98);
   const strike = sine(hit * Math.PI);
   const side = combo === 1 ? -1 : 1;
   const swing = side * strike * (smoothstep(hit, 0, 0.7) * 2.35 - 1.04);
-  const bounce = (1 - Math.cos(phase * 2)) * 0.035 * gait;
+  const bounce = (1 - Math.cos(phase * 2)) * 0.045 * gait;
   const rest = 0.909 + breath * 0.009 * (1 - speed);
-  const height = rest + bounce - 0.068 * gait - 0.125 * landing;
+  const height = rest + bounce - 0.105 * gait - 0.117 * land;
   // Greeting changes only the visual pose, preserving the player's heading.
   hero.rotation.y = facing + waveTurn * wave;
-  root.rotation.x = spin * tau;
-  // Lift the hips around the tucked shoulders as the head passes under
-  // the body. Spinning around a fixed waist would drive the hair underground.
-  const shoulderAngle = root.rotation.x + 0.56;
-  root.position.y = lerp(height, 0.979 - 0.438 * Math.cos(shoulderAngle), curl);
+  root.rotation.set(spin * tau, 0, 0.35 * tuck);
+  root.position.x = 0.033 * Math.cos(phase) * gait;
+  root.position.y = roll
+    ? rollHeight(roll) + (height - rollHeights[0]) * (1 - curl)
+    : height;
+  locks.morphTargetInfluences[0] = clamp(state.hair, -1, 1) * (1 - curl);
+  torso.position.y = -0.075 * tuck;
   torso.rotation.set(
-    0.167 * speed + 0.18 * landing + 0.51 * curl + 0.12 * strike,
-    0.153 * sway + swing,
-    -0.118 * turn - 0.042 * sway,
+    lerp(0.19 * speed + 0.21 * land, 1.03, curl) + 0.12 * strike,
+    -0.174 * sway + swing - 0.48 * curl,
+    -0.118 * turn + 0.036 * Math.cos(phase) * gait + 0.25 * tuck,
   );
   head.rotation.set(
-    -0.104 * speed -
-      0.092 * landing +
-      0.32 * curl +
+    -0.127 * speed * (1 - curl) -
+      0.14 * land +
+      0.49 * curl +
       breath * 0.018 -
       0.14 * wave,
-    0.115 * sine(time * 1.64) * (1 - speed) -
-      0.109 * sway +
+    0.115 * sine(time * 1.64) * (1 - speed) * (1 - curl) +
+      0.139 * sway +
+      0.46 * tuck +
       0.23 * turn -
       0.69 * swing,
-    0.032 * sway + 0.047 * turn + 0.115 * wave,
+    -0.028 * Math.cos(phase) * gait + 0.047 * turn + 0.115 * wave,
   );
   face.show(expressionFor(state));
   bag.rotation.set(
@@ -78,49 +168,53 @@ export function pose(rig, state) {
     -0.147 + 0.111 * sway,
     0.091 + 0.104 * gait * sine(phase - 0.5) - 0.13 * turn,
   );
-  bag.position.y = -0.1 + bounce * 0.75 + 0.023 * breath - 0.035 * landing;
+  bag.position.y =
+    -0.1 +
+    0.032 * gait * sine(phase * 2 - 2.3) +
+    0.022 * breath * (1 - speed) -
+    0.035 * land;
+  bag.position.x = 0.184 - 0.045 * gait;
   for (const [i, tail] of tails.entries()) {
     tail.rotation.set(
-      0.42 +
-        0.75 * speed +
-        0.31 * air +
-        0.146 * sine(time * 5 + i) +
-        0.081 * sway,
-      0.27 * turn + 0.1 * sine(time * 6),
-      -0.57 + i * 0.48 + 0.12 * sine(time * 4 + i),
+      lerp(
+        0.42 +
+          0.75 * speed +
+          0.31 * air +
+          0.146 * sine(time * 5 + i) +
+          0.081 * sway,
+        0.21,
+        curl,
+      ),
+      0.27 * turn + 0.1 * sine(time * 6) * (1 - curl),
+      lerp(
+        -0.57 + i * 0.48 + 0.12 * sine(time * 4 + i),
+        -0.08 + i * 0.19,
+        curl,
+      ),
     );
   }
   for (const [i, limb] of limbs.entries()) {
     const s = i ? 1 : -1,
       travel = phase + i * Math.PI;
-    const lift = Math.max(0, Math.cos(travel));
-    const stepSize = Math.sqrt(gait);
-    const reach = 0.305 * stepSize * sine(travel);
-    const drop = height - 0.298 - 0.171 * lift * stepSize;
-    step(
-      limb,
-      lerp(lerp(reach, s * 0.245, air), 0.085, curl),
-      lerp(lerp(drop, i ? 0.319 : 0.418, air), 0.185, curl),
-      lerp(
-        lerp(
-          Math.max(0, -sine(travel)) * 0.68 * lift * stepSize,
-          i ? 0.28 : 0.87,
-          air,
-        ),
-        0.79,
-        curl,
-      ),
-    );
-    const wind = sine(travel) * gait;
-    const arm = wind * 0.847 + 0.088 - 0.39 * air;
+    limb.hip.position.z = -0.16 * tuck;
+    stride(limb, travel, gait, height, flight, tuck, s);
+    const wind = sine(travel + 0.39) * gait;
+    const clearBag = i ? 0.29 * smoothstep(wind, 0.08, 0.82) : 0;
+    const arm =
+      wind * 0.89 + 0.088 + 0.17 * gait - 0.39 * air - 0.26 * state.rise * air;
     limb.shoulder.rotation.set(
-      lerp(arm, -1.32, curl),
-      0,
-      s * (0.154 + 0.63 * air + 0.11 * speed + 0.037 * breath),
+      lerp(arm, -1.36 + s * 0.32, curl) - 0.52 * brace,
+      -s * (0.15 * gait + 0.27 * tuck),
+      s *
+        lerp(
+          0.154 + 0.63 * air + 0.08 * gait + 0.037 * breath + clearBag,
+          0.12,
+          curl,
+        ),
     );
     limb.elbow.rotation.x = lerp(
-      -0.23 - 0.63 * speed - 0.24 * wind,
-      -1.3,
+      -0.23 - 0.78 * gait + 0.23 * wind - 0.28 * air,
+      -1.25 + s * 0.21 + 0.78 * brace,
       curl,
     );
   }

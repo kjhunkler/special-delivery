@@ -16,7 +16,10 @@ export function move(p, x, z) {
   p.z = b / k;
 }
 
+// Radians of the leg cycle per unit travelled at full speed.
+export const strideRate = 2.94;
 const runSpeed = 4.6,
+  jumpSpeed = 6.6,
   greetingDuration = 2.35,
   rollTime = 0.48,
   hitTime = 0.36;
@@ -26,6 +29,8 @@ export function makeMotion(p) {
     phase: 0,
     speed: 0,
     air: 0,
+    rise: 0,
+    hair: 0,
     landing: 0,
     roll: 0,
     hit: 0,
@@ -40,6 +45,7 @@ export function makeMotion(p) {
   let vx = 0,
     vz = 0,
     vy = 0,
+    hairVelocity = 0,
     roll = 0,
     hit = 0,
     chain = 0,
@@ -74,7 +80,11 @@ export function makeMotion(p) {
     },
     action(name) {
       if (roll > 0) return;
-      if (name === "jump" && p.y === 0) vy = 6.6;
+      if (name === "jump" && p.y === 0) {
+        vy = jumpSpeed;
+        state.landing = 0;
+        hairVelocity = -28;
+      }
       if (name === "roll" && p.y === 0) {
         roll = rollTime;
         state.facing = desired;
@@ -113,8 +123,9 @@ export function makeMotion(p) {
       vx = MathUtils.damp(vx, moving ? x * runSpeed : 0, rate, dt);
       vz = MathUtils.damp(vz, moving ? z * runSpeed : 0, rate, dt);
       const oldX = p.x,
-        oldZ = p.z;
-      if (roll > 0) {
+        oldZ = p.z,
+        rolling = roll > 0;
+      if (rolling) {
         // Integrate the easing curve over this frame to make travel independent of FPS.
         const a = roll / rollTime;
         roll = Math.max(0, roll - dt);
@@ -135,15 +146,37 @@ export function makeMotion(p) {
       const airborne = p.y > 0;
       p.y = Math.max(0, p.y + vy * dt - 9 * dt * dt);
       vy = p.y === 0 ? 0 : vy - 18 * dt;
-      if (airborne && p.y === 0) state.landing = 1;
+      state.rise = vy / jumpSpeed;
+      if (airborne && p.y === 0) {
+        state.landing = 1;
+        hairVelocity = -43;
+      }
       state.air = MathUtils.damp(state.air, p.y > 0 ? 1 : 0, 20, dt);
       clearRails(p);
       move(p, 0, 0);
-      const travel = Math.hypot(p.x - oldX, p.z - oldZ);
-      const speed = roll ? 0 : Math.min(1, travel / (runSpeed * dt));
+      // Keep the underlying stride ready for the exit. A dodge's extra
+      // distance should never trigger a footstep on its last frame.
+      const travel = rolling
+        ? Math.hypot(vx, vz) * dt
+        : Math.hypot(p.x - oldX, p.z - oldZ);
+      const speed = Math.min(1, travel / (runSpeed * dt));
       state.speed = MathUtils.damp(state.speed, speed, 20, dt);
-      if (!roll && p.y === 0)
-        state.phase += (travel * 2.94) / Math.sqrt(Math.max(0.15, speed));
+      if (!rolling && p.y === 0)
+        state.phase += (travel * strideRate) / Math.sqrt(Math.max(0.15, speed));
+
+      // Spring the tips just behind the stride. Short integration steps keep
+      // the same restrained response on lower frame rates and on landing.
+      const target = rolling
+        ? 0
+        : p.y > 0
+          ? 0.26 - 0.32 * state.rise
+          : -0.56 * state.speed * Math.cos(2 * state.phase);
+      const steps = Math.ceil(dt * 120);
+      const h = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        hairVelocity += (1000 * (target - state.hair) - 28 * hairVelocity) * h;
+        state.hair += hairVelocity * h;
+      }
       hit = Math.max(0, hit - dt);
       chain = Math.max(0, chain - dt);
       if (hit === 0 && buffered) attack();
