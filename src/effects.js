@@ -1,5 +1,6 @@
 import * as T from "three";
 import { group } from "./model.js";
+import { ground } from "./meadow.js";
 
 function arc() {
   const geometry = new T.BufferGeometry(),
@@ -106,11 +107,9 @@ export function makeEffects(scene, hero) {
         continue;
       }
       const d = 0.71 - m.life;
-      dummy.position.set(
-        m.x + Math.sin(m.a) * d,
-        d * 0.51 - 0.064,
-        m.z + Math.cos(m.a) * d,
-      );
+      const px = m.x + Math.sin(m.a) * d,
+        pz = m.z + Math.cos(m.a) * d;
+      dummy.position.set(px, ground(px, pz) + d * 0.51 - 0.064, pz);
       dummy.scale.setScalar(m.life * 2.45);
       dummy.updateMatrix();
       if (dust.count < 16) dust.setMatrixAt(dust.count++, dummy.matrix);

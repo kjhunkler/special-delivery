@@ -1,4 +1,4 @@
-import { MathUtils } from "three";
+import { MathUtils, Vector3 } from "three";
 import { expressionFor } from "./face.js";
 import { strideRate } from "./motion.js";
 
@@ -44,10 +44,12 @@ function step(limb, forward, down, pitch) {
 // Center each stance at half a turn. The planted boot travels back at
 // ground speed, rocking from heel to toe. The return arc starts and ends
 // at that same speed so the leg can follow through without snapping.
-function stride(limb, phase, speed, height, air, tuck, side) {
-  const size = Math.sqrt(speed);
-  const contact = lerp(1.55, 0.86, speed);
-  const angle = ((phase + Math.PI + contact) % tau) - contact;
+function stride(limb, phase, speed, height, air, tuck, side, state) {
+  const { pull, incline, bank } = state;
+  const size = Math.sqrt(speed) / (1 + 0.18 * pull);
+  const contact = lerp(1.55, 0.86 + 0.42 * pull, speed);
+  const angle =
+    MathUtils.euclideanModulo(phase + Math.PI + contact, tau) - contact;
   const swing = tau - 2 * contact;
   const t = Math.max(0, (angle - contact) / swing);
   let offset = -angle;
@@ -62,9 +64,12 @@ function stride(limb, phase, speed, height, air, tuck, side) {
       lerp(0.51, -0.14, smoothstep(t, 0.27, 0.82)) +
       0.58 * sine(Math.PI * Math.min(1, t / 0.68)) ** 2;
   }
-  pitch *= size;
+  pitch *= size * (1 - 0.44 * pull);
   const lift =
-    sine(Math.PI * t) ** 2 * (0.176 + 0.044 * Math.cos(Math.PI * t)) * size;
+    sine(Math.PI * t) ** 2 *
+    (0.176 + 0.044 * Math.cos(Math.PI * t)) *
+    size *
+    (1 - 0.38 * pull);
   // Rotate around the point of contact on the sole, not the ankle.
   const sole = pitch > 0 ? 0.25 : -0.156;
   const forward =
@@ -72,7 +77,14 @@ function stride(limb, phase, speed, height, air, tuck, side) {
     0.128 * sine(pitch) +
     sole * (1 - Math.cos(pitch));
   const down =
-    height - 0.17 - 0.128 * Math.cos(pitch) - sole * sine(pitch) - lift;
+    height -
+    0.17 -
+    0.128 * Math.cos(pitch) -
+    sole * sine(pitch) -
+    lift -
+    (incline * forward + side * 0.158 * bank) * (1 - tuck);
+  pitch -= Math.atan(incline);
+  limb.ankle.rotation.z = Math.atan(bank) * (1 - tuck) * (1 - air);
   // Ease into extension on the forward swing so the knee stays soft
   // instead of locking at the reach limit of the two bones.
   const reach = Math.hypot(forward, down);
@@ -99,12 +111,35 @@ function stride(limb, phase, speed, height, air, tuck, side) {
   );
 }
 
-export function pose(rig, state) {
+// Aim the two arm segments at the actual grips as the cart pitches over the hill.
+const localGrip = new Vector3();
+function grasp(limb, torso, grip, pull) {
+  const shoulder = limb.shoulder;
+  const point = torso.worldToLocal(localGrip.copy(grip)).sub(shoulder.position);
+  const a = 0.284,
+    b = 0.252;
+  const elbow = -Math.acos(
+    clamp((point.lengthSq() - a * a - b * b) / (2 * a * b), -1, 1),
+  );
+  const arm =
+    -Math.atan2(point.z, Math.hypot(point.x, point.y)) -
+    Math.atan2(b * sine(elbow), a + b * Math.cos(elbow));
+  shoulder.rotation.set(
+    lerp(shoulder.rotation.x, arm, pull),
+    shoulder.rotation.y * (1 - pull),
+    lerp(shoulder.rotation.z, Math.atan2(point.x, -point.y), pull),
+    "ZXY",
+  );
+  limb.elbow.rotation.x = lerp(limb.elbow.rotation.x, elbow, pull);
+}
+
+export function pose(rig, state, grips) {
   const { hero, root, torso, head, locks, face, limbs, bag, tails, sword } =
     rig;
   const {
     time,
-    phase,
+    pull,
+    effort,
     speed,
     air,
     landing,
@@ -116,6 +151,7 @@ export function pose(rig, state) {
     wave,
     waveTurn,
   } = state;
+  const phase = state.phase;
   const curl = smoothstep(roll, 0, 0.26) * (1 - smoothstep(roll, 0.72, 1));
   const tuck = smoothstep(roll, 0.005, 0.28) * (1 - smoothstep(roll, 0.66, 1));
   const spin = smoothstep(roll, 0.045, 0.945);
@@ -127,30 +163,47 @@ export function pose(rig, state) {
     (1 - curl);
   const flight = landing > 0 ? 0 : air * smoothstep(state.rise, -1, -0.35);
   const gait = speed * (1 - air) * (1 - curl);
-  const sway = sine(phase + 0.39) * gait;
+  const sway = sine(phase + 0.39) * gait * (1 - 0.52 * pull);
   const breath = sine(time * 3.4);
   const strike = sine(hit * Math.PI);
   const side = combo === 1 ? -1 : 1;
   const swing = side * strike * (smoothstep(hit, 0, 0.7) * 2.35 - 1.04);
-  const bounce = (1 - Math.cos(phase * 2)) * 0.045 * gait;
+  const bounce = (1 - Math.cos(phase * 2)) * 0.045 * gait * (1 - 0.42 * pull);
   const rest = 0.909 + breath * 0.009 * (1 - speed);
-  const height = rest + bounce - 0.105 * gait - 0.117 * land;
+  const height =
+    rest +
+    bounce -
+    0.105 * gait -
+    0.117 * land -
+    0.12 * Math.hypot(state.bank, state.incline) * (1 - curl);
   // Greeting changes only the visual pose, preserving the player's heading.
   hero.rotation.y = facing + waveTurn * wave;
-  root.rotation.set(spin * tau, 0, 0.35 * tuck);
+  root.rotation.set(
+    spin * tau - Math.atan(state.incline) * tuck,
+    0,
+    0.35 * tuck,
+  );
   root.position.x = 0.033 * Math.cos(phase) * gait;
   root.position.y = roll
-    ? rollHeight(roll) + (height - rollHeights[0]) * (1 - curl)
+    ? rollHeight(roll) *
+        (1 + 0.5 * tuck * (state.incline ** 2 + state.bank ** 2)) +
+      (height - rollHeights[0]) * (1 - curl)
     : height;
   locks.morphTargetInfluences[0] = clamp(state.hair, -1, 1) * (1 - curl);
   torso.position.y = -0.075 * tuck;
+  torso.position.z = -0.052 * pull;
+  const strain = lerp(
+    0.19 * speed,
+    0.075 + (state.reverse ? -0.14 : 0.2) * speed + 0.13 * effort,
+    pull,
+  );
   torso.rotation.set(
-    lerp(0.19 * speed + 0.21 * land, 1.03, curl) + 0.12 * strike,
+    lerp(strain + 0.21 * land, 1.03, curl) + 0.12 * strike,
     -0.174 * sway + swing - 0.48 * curl,
     -0.118 * turn + 0.036 * Math.cos(phase) * gait + 0.25 * tuck,
   );
   head.rotation.set(
-    -0.127 * speed * (1 - curl) -
+    -0.67 * strain * (1 - curl) -
       0.14 * land +
       0.49 * curl +
       breath * 0.018 -
@@ -197,7 +250,7 @@ export function pose(rig, state) {
     const s = i ? 1 : -1,
       travel = phase + i * Math.PI;
     limb.hip.position.z = -0.16 * tuck;
-    stride(limb, travel, gait, height, flight, tuck, s);
+    stride(limb, travel, gait, height, flight, tuck, s, state);
     const wind = sine(travel + 0.39) * gait;
     const clearBag = i ? 0.29 * smoothstep(wind, 0.08, 0.82) : 0;
     const arm =
@@ -211,6 +264,7 @@ export function pose(rig, state) {
           0.12,
           curl,
         ),
+      "XYZ",
     );
     limb.elbow.rotation.x = lerp(
       -0.23 - 0.78 * gait + 0.23 * wind - 0.28 * air,
@@ -225,6 +279,9 @@ export function pose(rig, state) {
     wave,
   );
   wavingArm.elbow.rotation.z = wave * (1.32 + 0.5 * sine(time * 13));
+  if (pull && grips) {
+    for (const [i, limb] of limbs.entries()) grasp(limb, torso, grips[i], pull);
+  }
   sword.visible = hit > 0 || aiming;
   if (sword.visible) {
     const arm = limbs[0],

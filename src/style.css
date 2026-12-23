@@ -94,6 +94,34 @@ button {
   height: calc(var(--u) * 1.14);
   padding: 9%;
 }
+#attack .hand,
+#attack[data-mode] .sword {
+  display: none;
+}
+#attack[data-mode] .hand {
+  display: block;
+}
+#pad #attack[data-mode="pickup"] {
+  background: #098558;
+  box-shadow:
+    0 0 0 5px #ffdc6288,
+    0 4px 0 #35222488,
+    inset 0 0 0 3px #0002;
+}
+#pad #attack[data-mode="drop"] {
+  background: #ad5812;
+}
+.liftArrow {
+  stroke: #087554;
+}
+#attack[data-mode="drop"] .liftArrow {
+  stroke: #a04413;
+  transform-origin: 23px 33.5px;
+  transform: rotate(180deg);
+}
+#pad button:disabled {
+  opacity: 0.38;
+}
 #pad #jump {
   right: 49%;
   bottom: 0;

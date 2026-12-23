@@ -1,7 +1,7 @@
 import * as T from "three";
 import { bake, box, cone, group, piece, rock } from "./model.js";
 import { makeCastle } from "./castle.js";
-import { rails } from "./meadow.js";
+import { ground, rails } from "./meadow.js";
 
 export const scene = new T.Scene();
 scene.background = new T.Color(0x96dffa);
@@ -209,6 +209,16 @@ function woods() {
     bake(grove);
   }
 }
+// Shape each static batch once so grass, fence rails and road stones all
+// follow the same surface as the wheels and the courier.
+function drape(mesh) {
+  const geo = mesh.geometry;
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    pos.setY(i, pos.getY(i) + ground(pos.getX(i), pos.getZ(i)));
+  }
+  geo.computeVertexNormals();
+}
 function fences() {
   const fence = group(scene);
   const posts = new Set();
@@ -237,14 +247,19 @@ function fences() {
       ).rotation.y = Math.atan2(a.x - b.x, 2);
     }
   }
-  bake(fence);
+  drape(bake(fence));
 }
 const bend = (z) => Math.sin(z * 0.31) * 0.68;
 const pebble = new T.OctahedronGeometry(1);
 const meadowSpot = new T.CircleGeometry(1, 7).rotateX(-Math.PI / 2);
 function road() {
   const land = group(scene);
-  box(land, 0x91bc44, 0, -0.14, 0, 122, 0.28, 122);
+  box(land, 0x91bc44, 0, -0.154, 0, 122, 0.28, 122);
+  piece(
+    land,
+    new T.PlaneGeometry(42, 42, 56, 84).rotateX(-Math.PI / 2),
+    0x91bc44,
+  );
   const pos = [],
     index = [];
   for (let i = 0; i < 100; i++) {
@@ -293,7 +308,7 @@ function road() {
       1,
     );
   }
-  bake(land);
+  drape(bake(land));
 }
 
 function grass() {
@@ -350,7 +365,7 @@ function grass() {
         }
         piece(patch, pebble, 0xff9b09, x, y + 0.03, z, 0.056, 0.047, 0.056);
       }
-      bake(patch, { cast: false });
+      drape(bake(patch, { cast: false }));
     }
 }
 sky();

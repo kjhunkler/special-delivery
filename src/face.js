@@ -87,9 +87,18 @@ function paintFace(mood, skin) {
   return map;
 }
 
-export function expressionFor({ roll, landing, air, hit, aiming, time, wave }) {
+export function expressionFor({
+  roll,
+  landing,
+  air,
+  hit,
+  aiming,
+  time,
+  wave,
+  effort,
+}) {
   if (roll > 0 || landing > 0.45) return "tuck";
-  if (hit > 0 || aiming) return "focus";
+  if (hit > 0 || aiming || effort > 0.58) return "focus";
   if (air > 0.08 || wave > 0.06) return "joy";
   if (time % 3.83 > 3.69) return "blink";
   return "smile";

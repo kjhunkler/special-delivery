@@ -6,6 +6,9 @@ import { pose } from "./pose.js";
 import { direction, makeMotion } from "./motion.js";
 import { followCamera } from "./camera.js";
 import { save, start } from "./save.js";
+import { ground } from "./meadow.js";
+import { makeCart } from "./cart.js";
+import { makeHandcart } from "./handcart.js";
 const $ = (q) => document.querySelector(q),
   canvas = $("canvas"),
   dialog = $("dialog"),
@@ -14,6 +17,8 @@ const renderer = new T.WebGLRenderer({ canvas, antialias: true });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 const rig = makeCourier(scene);
+const cart = makeCart();
+const drawCart = makeHandcart(scene);
 const effects = makeEffects(scene, rig.hero);
 const camera = new T.PerspectiveCamera(57, 1, 0.07, 125);
 function resize() {
@@ -25,10 +30,25 @@ function resize() {
 resize();
 addEventListener("resize", resize);
 const orbit = followCamera(camera);
-const p = rig.hero.position,
+// Motion keeps jump height relative to the ground, even on the hill.
+const p = new T.Vector3(),
   keys = new Set(),
   pointers = new Map();
-const motion = makeMotion(p);
+const motion = makeMotion(p, cart);
+let lastMode;
+function updatePrimary() {
+  const mode = motion.primary;
+  if (mode === lastMode) return;
+  lastMode = mode;
+  const button = $("#attack");
+  if (mode === "attack") delete button.dataset.mode;
+  else button.dataset.mode = mode;
+  button.setAttribute(
+    "aria-label",
+    { attack: "Attack", pickup: "Pick up cart", drop: "Drop cart" }[mode],
+  );
+  $("#jump").disabled = $("#roll").disabled = mode === "drop";
+}
 const picker = new T.Raycaster();
 function greetIfTouched(e) {
   picker.setFromCamera(
@@ -63,7 +83,7 @@ function action(type) {
     dialog.showModal();
     return;
   }
-  motion.action(type);
+  motion.action(type === "attack" ? motion.primary : type);
 }
 $("#close").onclick = () => dialog.close();
 $("#bag").onclick = () => action("bag");
@@ -77,7 +97,14 @@ window.onpointerdown = (e) => {
   if (type === "bag" || [...pointers.values()].some((v) => v.type === type))
     return;
   e.target.setPointerCapture(e.pointerId);
-  pointers.set(e.pointerId, { x, y, type, start: e.timeStamp, distance: 0 });
+  pointers.set(e.pointerId, {
+    x,
+    y,
+    type,
+    start: e.timeStamp,
+    distance: 0,
+    primary: motion.primary,
+  });
   if (type === "move")
     Object.assign(stick.style, {
       left: x + "px",
@@ -106,7 +133,7 @@ window.onpointermove = (e) => {
     stick.firstElementChild.style.transform =
       "translate(" + dx * r + "px," + dy * r + "px)";
   }
-  if (v.type === "attack") {
+  if (v.type === "attack" && v.primary === "attack") {
     motion.aim(Math.hypot(x, y) > 12 ? orbit.yaw + Math.atan2(x, y) : null);
   }
 };
@@ -130,7 +157,8 @@ window.onpointerup = window.onpointercancel = (e) => {
   if (v.type === "attack") {
     motion.aim(null);
     $("#attack").classList.remove("held");
-    if (e.type === "pointerup") action("attack");
+    // A drag that started with the sword must never pick up a cart in passing.
+    if (e.type === "pointerup") motion.action(v.primary);
   }
 };
 onkeydown = (e) => {
@@ -154,7 +182,7 @@ onblur = () => {
 };
 document.onvisibilitychange = onblur;
 addEventListener("pagehide", save);
-start(p).catch(() => ($("#status").textContent = "Playing locally"));
+start(p, cart).catch(() => ($("#status").textContent = "Playing locally"));
 setInterval(save, 2500);
 if (import.meta.env.PROD && "serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js");
@@ -168,9 +196,19 @@ function frame(t) {
     dy + keys.has("KeyS") - keys.has("KeyW"),
     orbit.yaw,
   );
-  pose(rig, motion.state);
+  updatePrimary();
+  const elevation = ground(p.x, p.z);
+  rig.hero.position.set(p.x, elevation + p.y, p.z);
+  orbit.update(p, dt, elevation, cart.lift);
+  const grips = drawCart(
+    cart,
+    p,
+    motion.state.time,
+    camera,
+    motion.primary === "pickup",
+  );
+  pose(rig, motion.state, grips);
   effects(motion.state, dt);
-  orbit.update(p, dt);
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(frame);

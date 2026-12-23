@@ -1,5 +1,5 @@
 import { MathUtils } from "three";
-import { clearRails } from "./meadow.js";
+import { clearRails, ground } from "./meadow.js";
 
 export function direction(x, y, yaw) {
   const m = Math.max(1, Math.hypot(x, y));
@@ -23,7 +23,7 @@ const runSpeed = 4.6,
   greetingDuration = 2.35,
   rollTime = 0.48,
   hitTime = 0.36;
-export function makeMotion(p) {
+export function makeMotion(p, cart) {
   const state = {
     time: 0,
     phase: 0,
@@ -31,6 +31,11 @@ export function makeMotion(p) {
     air: 0,
     rise: 0,
     hair: 0,
+    pull: 0,
+    effort: 0,
+    reverse: false,
+    incline: 0,
+    bank: 0,
     landing: 0,
     roll: 0,
     hit: 0,
@@ -59,8 +64,15 @@ export function makeMotion(p) {
   }
   return {
     state,
+    get primary() {
+      if (cart?.held) return "drop";
+      if (cart && !roll && !hit && !vy && !p.y && !state.aiming && cart.near(p))
+        return "pickup";
+      return "attack";
+    },
     greet(yaw) {
       if (
+        cart?.held ||
         roll ||
         hit ||
         vy ||
@@ -75,11 +87,22 @@ export function makeMotion(p) {
       greetingEnd = state.time + greetingDuration;
     },
     aim(angle) {
-      state.aiming = angle !== null && roll <= 0;
+      state.aiming = angle !== null && roll <= 0 && !cart?.held;
       if (state.aiming) state.facing = desired = angle;
     },
     action(name) {
       if (roll > 0) return;
+      if (cart?.held) {
+        if (name === "drop") cart.drop();
+        return;
+      }
+      if (name === "pickup" && cart && !vy && !p.y && !hit && cart.near(p)) {
+        cart.pickup(p, state.facing);
+        vx = vz = 0;
+        greetingEnd = chain = 0;
+        state.aiming = buffered = false;
+        return;
+      }
       if (name === "jump" && p.y === 0) {
         vy = jumpSpeed;
         state.landing = 0;
@@ -109,7 +132,9 @@ export function makeMotion(p) {
         0.32,
       );
       state.landing = Math.max(0, state.landing - 5 * dt);
-      if (moving && !roll && !hit && !state.aiming) desired = Math.atan2(x, z);
+      const pulling = cart?.held;
+      if (moving && !roll && !hit && !state.aiming && !pulling)
+        desired = Math.atan2(x, z);
       const diff = desired - state.facing;
       const angle = Math.atan2(Math.sin(diff), Math.cos(diff));
       state.facing += angle * (1 - Math.exp(-19 * dt));
@@ -120,12 +145,14 @@ export function makeMotion(p) {
         dt,
       );
       const rate = moving ? 16 : 26;
-      vx = MathUtils.damp(vx, moving ? x * runSpeed : 0, rate, dt);
-      vz = MathUtils.damp(vz, moving ? z * runSpeed : 0, rate, dt);
+      vx = MathUtils.damp(vx, moving && !pulling ? x * runSpeed : 0, rate, dt);
+      vz = MathUtils.damp(vz, moving && !pulling ? z * runSpeed : 0, rate, dt);
       const oldX = p.x,
         oldZ = p.z,
         rolling = roll > 0;
-      if (rolling) {
+      if (pulling) {
+        desired = state.facing = cart.advance(p, dt, x, z);
+      } else if (rolling) {
         // Integrate the easing curve over this frame to make travel independent of FPS.
         const a = roll / rollTime;
         roll = Math.max(0, roll - dt);
@@ -152,8 +179,21 @@ export function makeMotion(p) {
         hairVelocity = -43;
       }
       state.air = MathUtils.damp(state.air, p.y > 0 ? 1 : 0, 20, dt);
+      if (cart) {
+        if (!pulling) {
+          cart.advance(p, dt, x, z);
+          cart.avoid(p);
+        }
+        state.pull = cart.lift;
+        state.effort = cart.effort;
+        state.reverse = cart.reversing;
+      }
       clearRails(p);
       move(p, 0, 0);
+      const gx = (ground(p.x + 0.1, p.z) - ground(p.x - 0.1, p.z)) * 5;
+      const gz = (ground(p.x, p.z + 0.1) - ground(p.x, p.z - 0.1)) * 5;
+      state.incline = gx * Math.sin(state.facing) + gz * Math.cos(state.facing);
+      state.bank = gx * Math.cos(state.facing) - gz * Math.sin(state.facing);
       // Keep the underlying stride ready for the exit. A dodge's extra
       // distance should never trigger a footstep on its last frame.
       const travel = rolling
@@ -162,7 +202,12 @@ export function makeMotion(p) {
       const speed = Math.min(1, travel / (runSpeed * dt));
       state.speed = MathUtils.damp(state.speed, speed, 20, dt);
       if (!rolling && p.y === 0)
-        state.phase += (travel * strideRate) / Math.sqrt(Math.max(0.15, speed));
+        state.phase +=
+          ((state.reverse ? -1 : 1) *
+            travel *
+            strideRate *
+            (1 + 0.18 * state.pull)) /
+          Math.sqrt(Math.max(0.15, speed));
 
       // Spring the tips just behind the stride. Short integration steps keep
       // the same restrained response on lower frame rates and on landing.

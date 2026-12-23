@@ -113,6 +113,8 @@ test("each ear faces sideways with the center recessed behind the rim", () => {
 
 test("each boot stays planted through mid-stance while the opposite knee lifts", () => {
   const rig = makeCourier(new Group());
+  // Build up speed on the level stretch so the ankle height is measured on flat ground.
+  rig.hero.position.z = 10;
   const m = makeMotion(rig.hero.position);
   for (let i = 0; i < 90; i++) m.advance(1 / 120, 0, -1, 0);
   for (const [i, limb] of rig.limbs.entries()) {
@@ -169,7 +171,7 @@ test("the roll stays near the ground and restores the incoming stride", () => {
   const rig = makeCourier(new Group());
   const bounds = new Box3();
   for (const input of [0, -1]) {
-    const m = makeMotion(rig.hero.position.set(0, 0, 0));
+    const m = makeMotion(rig.hero.position.set(0, 0, 10));
     for (let i = 0; i < 90; i++) m.advance(1 / 120, 0, input, 0);
     const phase = m.state.phase;
     m.action("roll");
