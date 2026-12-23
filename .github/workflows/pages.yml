@@ -30,7 +30,7 @@ jobs:
           if ! git diff --quiet "$BASE"...HEAD -- src server public index.html; then
             git diff --name-only "$BASE"...HEAD | grep -Fx PLAN.md || { echo 'Update PLAN.md'; exit 1; }
           fi
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'
         with:
           path: dist
@@ -46,6 +46,7 @@ jobs:
       url: ${{ steps.publish.outputs.page_url }}
     concurrency: pages
     steps:
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - id: publish
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+

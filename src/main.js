@@ -17,7 +17,7 @@ const $ = (q) => document.querySelector(q),
   dialog = $("dialog"),
   stick = $("#stick");
 const renderer = new T.WebGLRenderer({ canvas, antialias: true });
-const camera = new T.PerspectiveCamera(51, 1, 0.07, 125);
+const camera = new T.PerspectiveCamera(57, 1, 0.07, 125);
 function resize() {
   renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
   renderer.setSize(innerWidth, innerHeight, false);
@@ -30,7 +30,7 @@ const p = hero.position,
   keys = new Set(),
   pointers = new Map();
 let yaw = 0,
-  pitch = 0.26,
+  pitch = 0.15,
   dx = 0,
   dy = 0,
   facing = Math.PI,
@@ -190,20 +190,20 @@ function frame(t) {
     const arc = Math.sin((hit / 0.34) * Math.PI);
     arms[1].rotation.x = -arc * 1.65;
     body.rotation.y = (combo === 1 ? -1 : 1) * arc * 1.25;
-    swing.rotation.z = (hit / 0.34 - 0.5) * 2.8 - 0.99 * 0.5;
+    swing.rotation.z = (hit / 0.34 - 0.5) * 2.8;
     swing.scale.setScalar(arc * (combo === 2 ? 1.3 : 1));
   } else body.rotation.y = 0;
   roll -= dt;
   hit -= dt;
   chain -= dt;
-  const distance = camera.aspect < 1 ? 5.5 : 4.7,
+  const distance = camera.aspect < 1 ? 5.5 : 5.05,
     d = distance * Math.cos(pitch);
   camera.position.set(
     p.x + d * Math.sin(yaw),
     1.43 + distance * Math.sin(pitch) + p.y * 0.5,
     p.z + d * Math.cos(yaw),
   );
-  camera.lookAt(p.x, 1.29 + p.y * 0.5, p.z);
+  camera.lookAt(p.x, 1.87 + p.y * 0.5, p.z);
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(frame);

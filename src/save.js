@@ -29,13 +29,13 @@ export function save() {
   if (!player) return;
   const { x, z } = player,
     point = JSON.stringify({ x, z });
-  if (point === last) return;
+
   try {
     localStorage.setItem(key, point);
   } catch {
     show("Device storage unavailable");
   }
-  if (!ready || busy) return;
+  if (point === last || !ready || busy) return;
   busy = true;
   db.reducers
     .checkpoint({ x, z, revision: rev })
@@ -81,7 +81,12 @@ export async function start(p) {
     local = JSON.parse(localStorage.getItem(key));
   } catch {}
   const restore = (row) => {
-    if (row && Math.hypot(row.x, row.z) <= 18.001) {
+    if (
+      row &&
+      Number.isFinite(row.x) &&
+      Number.isFinite(row.z) &&
+      Math.hypot(row.x, row.z) <= 18.001
+    ) {
       p.x = row.x;
       p.z = row.z;
     }

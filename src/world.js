@@ -111,7 +111,7 @@ function tower(x, z, h, r) {
   box(meadow, 0xe94b32, x + 0.72, h + r * 2.3 + 0.6, z, 1.5, 0.78, 0.08);
 }
 box(meadow, 0xe5d6b5, 0, 4, -29, 13, 8, 6);
-for (let i = -1; i <= 1; i++) tower(i * 5, -28, i ? 10 : 14, 2.35);
+for (let i = -1; i <= 1; i++) tower(i * 5, -28, i ? 8.8 : 11, 2.35);
 box(meadow, stone, 0, 2.5, -23, 24, 5, 2);
 for (let i = -11; i <= 11; i++) box(meadow, stone, i, 5.34, -23, 0.64, 0.7, 2);
 for (let s of [-1, 1]) {
@@ -222,7 +222,7 @@ export const hero = group(scene),
   legs = [],
   arms = [];
 const skin = 0xffb17b,
-  hair = 0xb47b38,
+  hair = 0xc69347,
   boot = 0x623525,
   shirt = 0x177e83,
   gold = 0xffbd42;
@@ -231,16 +231,16 @@ soft(body, boot, 0, -0.2, 0, 0.69, 0.11, 0.45);
 soft(body, gold, 0, -0.2, 0.23, 0.14, 0.115, 0.04);
 soft(body, 0xc75825, 0, 0.05, 0, 0.1, 0.83, 0.47).rotation.z = 0.76;
 soft(head, skin, 0, 0.02, 0, 0.79, 0.72, 0.72);
-ball(head, hair, 0, 0.18, -0.11, 0.52, 0.51, 0.46);
+ball(head, hair, 0, 0.18, -0.11, 0.485, 0.49, 0.424);
 for (let j = 0; j < 15; j++) {
   const a = (j * 2 * Math.PI) / 15;
   ball(
     head,
-    [hair, 0xd59a47, 0xc48939, 0xdeaa58][j % 4],
+    [hair, 0xeab957, 0xd8a453, 0xf3cb77][j % 4],
     0.36 * Math.sin(a),
-    0.2 + Math.cos(a) * 0.16,
-    -0.04 + 0.34 * Math.cos(a),
-    0.182,
+    0.215 + Math.cos(a) * 0.145 + 0.046 * Math.sin(a * 4),
+    -0.045 + 0.37 * Math.cos(a),
+    0.193,
     0.259,
     0.16,
   ).rotation.z = -0.42;
