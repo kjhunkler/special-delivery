@@ -31,3 +31,35 @@ test("offline launch resolves to the shell and excludes third party or sibling a
   assert.equal(request("https://auth.spacetimedb.com/oidc"), undefined);
   assert.equal(request("https://kjhunkler.github.io/"), undefined);
 });
+test("install refreshes all assets, including unversioned HTML", async () => {
+  let install, done;
+  const scope = "https://kjhunkler.github.io/special-delivery/";
+  const self = {
+    registration: { scope },
+    addEventListener(name, fn) {
+      if (name === "install") install = fn;
+    },
+  };
+  const caches = {
+    open: async () => ({
+      addAll: async (requests) => {
+        assert.equal(requests[0].url, scope + "index.html");
+        assert.equal(requests[0].cache, "reload");
+      },
+    }),
+  };
+  vm.runInNewContext(readFileSync("worker.js", "utf8"), {
+    URL,
+    Request,
+    self,
+    caches,
+    cacheName: "delivery-test",
+    files: ["index.html"],
+  });
+  install({
+    waitUntil(promise) {
+      done = promise;
+    },
+  });
+  await done;
+});

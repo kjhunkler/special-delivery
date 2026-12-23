@@ -6,7 +6,7 @@ Single-player third-person fantasy adventure for an iPad player who cannot read 
 
 - [x] Connect kjhunkler/special-delivery and identify the Fruit Wars SpacetimeAuth account.
 - [x] Deploy the subpath PWA over HTTPS via GitHub Actions. Verified the live meadow, camera orbit and satchel in the browser.
-- [ ] Verify Home Screen installation and cold offline reload. Cache routing passes a simulated test.
+- [ ] Verify Home Screen installation and cold offline reload. Cache routing and forced asset refresh pass simulated tests. Close all older tabs before checking a fresh release.
 - [x] Register the callback, publish the private slot and identity view. The live app reached the Fruit Wars magic-link form. A write without game login was rejected.
 - [ ] Test an actual link, cancellation, expiry, logout and second device restore. Shared sign-in branding says Fruit Wars.
 - [ ] On iPad Safari and Home Screen verify Mail round trip, relaunch, no scrolling, rotation, safe areas, background/resume and 10 minutes sustained play. Record device and frame time. Aim for 60 fps, floor 30.
@@ -31,4 +31,4 @@ Single-player third-person fantasy adventure for an iPad player who cannot read 
 
 ## Handoff
 
-Implemented the Actions workflow, standalone cache, original meadow and articulated courier, touch controls and position saves. Registered a dedicated web client in the Fruit Wars project and published special-delivery-kjhunkler. Four automated checks, TypeScript and local production build pass. Next verify email return and iPad controls. Castle is scenery only. No quest or enemy logic yet. Keep later quests and full zones out of the first build.
+Implemented the Actions workflow, standalone cache, original meadow and articulated courier, touch controls and position saves. Registered a dedicated web client in the Fruit Wars project and published special-delivery-kjhunkler. Five automated checks, TypeScript and local production build pass. Next verify email return and iPad controls. Castle is scenery only. No quest or enemy logic yet. Keep later quests and full zones out of the first build.
