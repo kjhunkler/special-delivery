@@ -13,7 +13,7 @@ import {
 } from "../src/village/layout.js";
 import { makeRamparts } from "../src/village/ramparts.js";
 
-test("the enclosing walls have a passage at the wheat and pine gates and cut away for the camera", () => {
+test("the enclosing walls have a passage at all three gates and cut away for the camera", () => {
   const scene = new Group(),
     update = makeRamparts(scene);
   scene.updateMatrixWorld();
@@ -23,8 +23,8 @@ test("the enclosing walls have a passage at the wheat and pine gates and cut awa
       normal = new Vector3(Math.sin(a), 0, Math.cos(a));
     const ray = new Raycaster(center, normal);
     const hit = ray.intersectObject(scene)[0];
-    if (Math.abs(i - 90) <= 3 || Math.abs(i - 270) <= 3) {
-      assert.equal(hit, undefined, "side gate obstructed at " + i);
+    if ([0, 90, 270, 360].some((gate) => Math.abs(i - gate) <= 3)) {
+      assert.equal(hit, undefined, "gate obstructed at " + i);
       continue;
     }
     assert.ok(hit, "gap at " + i);
@@ -70,44 +70,74 @@ test("the cart can take the straight route from the market to the castle door", 
   }
 });
 
-test("only the south gate stays closed", () => {
-  const p = new Vector3(0, 0, 27),
-    m = makeMotion(p);
-  for (let i = 0; i < 240; i++) m.advance(0.05, 0, 1, 0);
-  assert.ok(Math.abs(p.z - 41.6) < 0.001);
+test("the walls stay solid beside the gates and behind the castle", () => {
+  for (const [x, z, dx, dz] of [
+    [0, -41, 0, -1],
+    [9, 38, 0, 1],
+    [-17, 38, 0, 1],
+    [38, 9, 1, 0],
+    [-38, -9, -1, 0],
+    [30, 30, 1, 1],
+    [-30, 30, -1, 1],
+  ])
+    for (const action of [null, "roll", "jump"]) {
+      const p = new Vector3(x, 0, z),
+        m = makeMotion(p);
+      if (action) m.action(action);
+      for (let i = 0; i < 80; i++) {
+        m.advance(0.05, dx, dz, 0);
+        assert.ok(Math.abs(p.x) <= 41.601 && Math.abs(p.z) <= 41.601);
+        assert.ok(Math.abs(p.x) + Math.abs(p.z) < 65.5);
+      }
+    }
 });
 
-test("the courier and the cart pass through both side gates and back", () => {
+// The three gates, as directions out of town.
+const gates = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+];
+test("the courier and the cart pass through all three gates and back", () => {
   for (const fps of [20, 30, 60, 120])
-    for (const side of [-1, 1])
+    for (const [gx, gz] of gates)
       for (const out of [1, -1])
         for (const hauling of [false, true]) {
-          const dir = side * out;
-          const p = new Vector3(side * (out > 0 ? 38 : 49), 0, 0.1),
+          const from = out > 0 ? 38 : 49,
+            dx = gx * out,
+            dz = gz * out;
+          const p = new Vector3(
+              gx * from + 0.1 * gz,
+              0,
+              gz * from + 0.1 * Math.abs(gx),
+            ),
             cart = makeCart();
           if (hauling)
-            cart.restore({ x: p.x, z: p.z, yaw: (dir * Math.PI) / 2 });
+            cart.restore({ x: p.x, z: p.z, yaw: Math.atan2(dx, dz) });
           const m = makeMotion(p, cart);
           if (hauling) {
-            p.x += dir * 1.7;
+            p.x += dx * 1.7;
+            p.z += dz * 1.7;
             m.action("pickup");
           }
-          for (let i = 0; i < fps * 4; i++) m.advance(1 / fps, dir, 0, 0);
+          for (let i = 0; i < fps * 4; i++) m.advance(1 / fps, dx, dz, 0);
           assert.equal(cart.held, hauling);
+          const reached = p.x * gx + p.z * gz;
           assert.ok(
-            out > 0 ? p.x * side > 47 : p.x * side < 40,
-            JSON.stringify({ fps, side, out, hauling, x: p.x }),
+            out > 0 ? reached > 47 : reached < 40,
+            JSON.stringify({ fps, gx, gz, out, hauling, reached }),
           );
         }
 });
 
 test("the walls slide a traveller along either side of an open gate", () => {
-  for (const side of [-1, 1])
+  for (const [gx, gz] of gates)
     for (const radius of [0.4, 1.13]) {
-      const at = (x, z) => {
-        const p = { x: side * x, z };
+      // Distances out of town and along the wall.
+      const at = (out, along) => {
+        const p = gz ? { x: along, z: out } : { x: gx * out, z: along };
         constrainWalls(p, radius);
-        return [p.x * side, p.z];
+        return gz ? [p.z, p.x] : [p.x * gx, p.z];
       };
       assert.deepEqual(at(43.5, 0), [43.5, 0]);
       assert.deepEqual(at(41.9, 9), [42 - radius, 9]);
@@ -115,7 +145,6 @@ test("the walls slide a traveller along either side of an open gate", () => {
       assert.deepEqual(at(43.6, 2.5), [43.6, 2.45 - radius]);
     }
 });
-
 test("local and online saves round trip across town within the deployed reducer's range", () => {
   let count = 0;
   for (let x = -42; x <= 42; x += 2)

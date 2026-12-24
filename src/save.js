@@ -27,7 +27,8 @@ let key = "delivery.guest",
   player,
   delivery,
   handcart,
-  orders;
+  orders,
+  hunts;
 const show = (s) => (status.textContent = s);
 export function save() {
   if (!player) return;
@@ -48,6 +49,7 @@ export function save() {
         cart,
         delivery: delivery?.stage,
         orders: orders?.snapshot(),
+        hunts: hunts?.snapshot(),
       }),
     );
   } catch {
@@ -68,7 +70,7 @@ export function save() {
     })
     .finally(() => (busy = false));
 }
-export async function start(p, cart, quest, jobs) {
+export async function start(p, cart, quest, jobs, requests) {
   account.disabled = true;
   let failed = false;
   const query = new URLSearchParams(location.search);
@@ -105,6 +107,8 @@ export async function start(p, cart, quest, jobs) {
   handcart = cart;
   orders = jobs;
   orders?.restore(local?.orders);
+  hunts = requests;
+  hunts?.restore(local?.hunts);
   player = p;
   account.disabled = false;
   account.textContent = user ? "Sign out" : "Email sign-in";

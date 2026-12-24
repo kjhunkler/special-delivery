@@ -2,13 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PerspectiveCamera } from "three";
 import { makeMotion, minCharge } from "../src/motion.js";
-import { makeCombat } from "../src/combat/combat.js";
+import { makeCombat, camps } from "../src/combat/combat.js";
 import { makePurse } from "../src/combat/coins.js";
 import { kinds } from "../src/combat/foes.js";
 import { followCamera } from "../src/camera.js";
 import { makeCart } from "../src/cart.js";
 import { makeReactions } from "../src/combat/reactions.js";
-import { camps, havens } from "../src/forest/trails.js";
+import { havens } from "../src/forest/trails.js";
 
 const away = { x: 0, z: 0 };
 // An open field with a single goblin, facing the courier from the north.
@@ -46,6 +46,8 @@ test("four swings fell a slinger and sixteen a brute at tablet frame rates", () 
       ["slinger", 4],
       ["scrapper", 6],
       ["brute", 16],
+      ["roller", 5],
+      ["colossus", 20],
     ]) {
       const d = duel(kind);
       let n = 0;
@@ -264,4 +266,35 @@ test("a blow while hauling sets the cart down and knocks the courier back", () =
   assert.equal(cart.held, false);
   assert.ok(p.x > x + 0.6);
   assert.ok(played.includes("ouch"));
+});
+
+test("a crystal golem shrugs off swings from every side until it cracks", () => {
+  const d = duel("crystal");
+  const swing = () => {
+    if (!d.foe.cracked) Object.assign(d.foe, { act: "chase", shieldUp: true });
+    d.foe.cool = 9;
+    d.place(1);
+    d.foe.yaw = Math.PI;
+    d.motion.action("attack");
+    for (let i = 0; i < 24; i++) d.step(1 / 60);
+  };
+  swing();
+  swing();
+  assert.equal(d.foe.health, 9);
+  swing();
+  assert.equal(d.count("break"), 1);
+  assert.ok(d.foe.cracked && !d.foe.shieldUp);
+  swing();
+  assert.equal(d.foe.health, 7);
+});
+
+test("a rolling golem bowls down its marked lane and can be sidestepped", () => {
+  const d = duel("roller", 4);
+  for (let i = 0; i < 600 && d.foe.act !== "strike"; i++) d.step(1 / 60);
+  const { x, z } = d.foe;
+  assert.ok(d.count("roll"));
+  d.p.x += 2.5;
+  for (let i = 0; i < 60; i++) d.step(1 / 60);
+  assert.ok(Math.hypot(d.foe.x - x, d.foe.z - z) > 6);
+  assert.equal(d.count("ouch"), 0);
 });

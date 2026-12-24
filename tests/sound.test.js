@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { makeSound, soundNames } from "../src/sound.js";
 
 const kinds = "chicken cow sheep pig horse duck dog cat pigeon".split(" ");
-const foes = "slinger scrapper guard bomber brute".split(" ");
+const foes =
+  "slinger scrapper guard bomber brute roller hurler crystal colossus".split(
+    " ",
+  );
 const moods = "idle alert attack hurt stunned fall".split(" ");
 const idle = { phase: 0, speed: 0, rise: 0, landing: 0, roll: 0, hit: 0 };
 
@@ -231,6 +234,44 @@ test("cart wheels and ambience follow the place and stop on pause", () => {
   assert.ok(levels()[2] > 0);
   sound.update(0.01, { state, x: 60, z: 0, inside: true });
   assert.deepEqual(levels(), [0, 0, 0, 0]);
+});
+
+test("quests and golems have sounds of their own", () => {
+  for (const name of "roll hit-stone crack crumble crash quest-accept quest-tick quest-done quest-cancel quest-reward".split(
+    " ",
+  ))
+    assert.ok(soundNames.includes(name), name);
+});
+
+test("mountain wind and calls replace those of the other regions", () => {
+  const { sound, log } = setup();
+  const state = { ...idle };
+  const levels = (x, z, extra) => {
+    sound.update(0.01, { state, x, z, ...extra });
+    return [0, 1, 2, 3, 4].map((i) => log.gains[2 + i].gain.target ?? 0);
+  };
+  const town = levels(0, 13),
+    edge = levels(0, 45),
+    high = levels(0, 70);
+  assert.equal(town[4], 0);
+  assert.ok(edge[4] > 0 && edge[4] < high[4]);
+  assert.ok(high[1] > 0 && high[1] < town[1]);
+  // Beyond the forest or farm, far enough south is still only mountain.
+  assert.deepEqual(levels(-60, 70), high);
+  assert.deepEqual(levels(60, 70), high);
+  assert.equal(levels(-60, 0)[4], 0);
+  assert.ok(levels(0, 70)[4] > 0);
+  assert.deepEqual(levels(0, 70, { inside: true }), [0, 0, 0, 0, 0]);
+  const before = log.played();
+  for (let i = 0; i < 60; i++) {
+    sound.update(0.5, { state, z: 70 });
+    log.finish();
+  }
+  assert.ok(log.played() > before);
+  const steps = log.played();
+  state.phase = 4;
+  sound.update(0.0001, { state, z: 70 });
+  assert.equal(log.played() - steps, 4);
 });
 
 test("mute persists, silences the master and blocks new voices", () => {

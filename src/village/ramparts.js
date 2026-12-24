@@ -9,8 +9,8 @@ const ink = 0x30283d,
   slate = 0x233d67,
   gold = 0xffb932;
 const sides = [-1, 1];
-// The wheat and pine gates stand open. The sun gate is still shut.
-const passes = new Set(["wheat", "pine"]);
+// All three gates stand open.
+const passes = new Set(["wheat", "sun", "pine"]);
 const flat = new PlaneGeometry();
 const blues = [0x244579, 0x315c93, 0x3f71ab];
 
@@ -293,7 +293,7 @@ function passage(o) {
         3.46,
       );
   }
-  // From the farm or the forest, the crown on the return arch points home.
+  // From the farm, the forest or the mountains, the crown on the return arch points home.
   mount(o, 0, 0, -3.1, Math.PI, (outer) => {
     for (const s of sides) towerFace(outer, s * 4.186, 0xb3253c);
     crest(outer, "crown", slate);
@@ -370,16 +370,18 @@ function gate(o, emblem, color) {
 
 // Clip the player-to-camera line against the wall thickness. The arch
 // is convex, so the view is clear if both ends fit inside its opening.
-// `side` is 1 for the wheat gate in the east, -1 for the pine in the west.
-function passVisible(p, camera, side) {
+// `side` is 1 for the wheat gate in the east and the sun gate in the south,
+// -1 for the pine in the west. The road runs along the x or the z axis.
+function passVisible(p, camera, side, along = "x") {
+  const across = along === "x" ? "z" : "x";
   const inner = 41.65,
     outer = 45.52;
-  const from = p.x * side,
-    to = camera.x * side;
+  const from = p[along] * side,
+    to = camera[along] * side;
   if (Math.max(from, to) < inner || Math.min(from, to) > outer) return true;
   const dx = to - from;
   function clear(t) {
-    const z = p.z + t * (camera.z - p.z);
+    const z = p[across] + t * (camera[across] - p[across]);
     if (Math.abs(z) > 2.35) return false;
     const y = (2.32 + (p.y || 0)) * (1 - t) + camera.y * t;
     return y < 3.48 + 1.21 * Math.sqrt(1 - (z / 2.45) ** 2);
@@ -415,13 +417,15 @@ export function makeRamparts(scene) {
     walls.push({ wall, nx, nz, offset });
   }
   return (p, camera) => {
-    // The farm and the forest lie outside the convex ring. A camera there
+    // The farm, forest and mountains lie outside the convex ring. A camera there
     // can cross the extended corner planes, but only the wall with the
     // gate on that side can be in the way.
     const { x, z } = camera.position;
     for (const { wall, nx, nz, offset } of walls)
       wall.visible = passes.has(wall.name)
-        ? passVisible(p, camera.position, -nx)
-        : Math.abs(p.x) > 42 || nx * x + nz * z + offset > 0.349;
+        ? wall.name === "sun"
+          ? passVisible(p, camera.position, 1, "z")
+          : passVisible(p, camera.position, -nx)
+        : Math.abs(p.x) > 42 || p.z > 42 || nx * x + nz * z + offset > 0.349;
   };
 }

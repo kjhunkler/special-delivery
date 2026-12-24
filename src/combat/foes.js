@@ -1,60 +1,56 @@
-// Goblin kinds. An ordinary swing of the sword takes one point of health.
-// `reach` is how close they come before attacking, `windup` the warning
-// before a blow in seconds, `area` the radius of the ground it covers.
+// The kinds of foe. An ordinary swing of the sword takes one point of
+// health. `reach` is how close they come before attacking, `windup` the
+// warning before a blow in seconds, `area` the radius of the ground it
+// covers. `far` foes keep their distance, `heavy` ones shrug off blows.
+// `guard` says from where a shield stops ordinary swings.
+const foe = (
+  family,
+  health,
+  radius,
+  speed,
+  reach,
+  windup,
+  area,
+  coins,
+  rest,
+) => ({
+  family,
+  health,
+  radius,
+  speed,
+  reach,
+  windup,
+  area,
+  coins,
+  ...rest,
+});
 export const kinds = {
   // Small, nervous, slings acorns from a distance.
-  slinger: {
-    health: 4,
-    radius: 0.42,
-    speed: 2.9,
-    reach: 8,
-    windup: 0.85,
-    area: 0.5,
-    coins: 4,
-  },
+  slinger: foe("goblin", 4, 0.42, 2.9, 8, 0.85, 0.5, 4, { far: true }),
   // Small, quick, with a wooden club.
-  scrapper: {
-    health: 6,
-    radius: 0.45,
-    speed: 3.5,
-    reach: 1.75,
-    windup: 0.6,
-    area: 1.15,
-    coins: 5,
-  },
+  scrapper: foe("goblin", 6, 0.45, 3.5, 1.75, 0.6, 1.15, 5),
   // Middling. A pot-lid shield stops swings from the front.
-  guard: {
-    health: 8,
-    radius: 0.55,
-    speed: 2.5,
-    reach: 1.9,
-    windup: 0.75,
-    area: 1.25,
-    coins: 8,
-  },
+  guard: foe("goblin", 8, 0.55, 2.5, 1.9, 0.75, 1.25, 8, { guard: "front" }),
   // Small and round, lobs fizzing mushrooms.
-  bomber: {
-    health: 5,
-    radius: 0.48,
-    speed: 2.4,
-    reach: 7,
-    windup: 1,
-    area: 2,
-    coins: 7,
-  },
+  bomber: foe("goblin", 5, 0.48, 2.4, 7, 1, 2, 7, { far: true }),
   // Twice the courier's width, with a tree trunk for a club.
-  brute: {
-    health: 16,
-    radius: 1,
-    speed: 2,
-    reach: 2.6,
-    windup: 1.15,
-    area: 2.5,
-    coins: 20,
-  },
+  brute: foe("goblin", 16, 1, 2, 2.6, 1.15, 2.5, 20, { heavy: true }),
+  // A knee-high stone that curls up and bowls down a lane. Its strike is
+  // the roll itself, `dash` units long.
+  roller: foe("golem", 5, 0.5, 2.6, 6, 0.85, 0.75, 6, {
+    dash: 7.5,
+    strike: 0.6,
+  }),
+  // Pulls a rock from the ground and lobs it. It bursts where it lands.
+  hurler: foe("golem", 8, 0.62, 1.9, 8.5, 1.1, 1.7, 9, { far: true }),
+  // Crusted all over in crystal until a heavy blow cracks it open.
+  crystal: foe("golem", 9, 0.65, 2.3, 2, 0.8, 1.5, 12, { guard: "all" }),
+  // A walking boulder pile twice the courier's height.
+  colossus: foe("golem", 20, 1.25, 1.6, 3, 1.35, 3.3, 28, { heavy: true }),
 };
+export const families = { goblin: "slinger", golem: "roller" };
 
-// What a goblin can be doing. `t` runs from 0 to 1 through every act that
+// What a foe can be doing. `t` runs from 0 to 1 through every act that
 // has a length, and is seconds elapsed for the others.
 export const acts = {
   idle: 0,

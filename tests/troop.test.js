@@ -8,7 +8,9 @@ import {
   makeAcorn,
   makeBomb,
 } from "../src/combat/goblin-models.js";
+import { makeRock } from "../src/combat/golem-models.js";
 
+const heights = { roller: 0.95, hurler: 1.6, crystal: 1.75, colossus: 3.8 };
 const player = { x: 0, z: 0 };
 const goblin = (kind, extra) => ({
   id: 1,
@@ -35,7 +37,6 @@ function stage(goblins) {
   camera.position.set(0, 3.5, 7.8);
   camera.lookAt(0, 1.5, 0);
   const troop = makeTroop(scene, goblins);
-  const heroes = scene.children.filter((o) => o.name.startsWith("Goblin "));
   const bodies = [];
   scene.traverse((o) => o.isSkinnedMesh && bodies.push(o));
   const draw = (dt = 0) => {
@@ -54,10 +55,10 @@ function stage(goblins) {
     });
     return out;
   };
-  return { troop, scene, heroes, bodies, draw, snapshot };
+  return { troop, scene, bodies, draw, snapshot };
 }
 
-test("every goblin holds a finite pose through every act, and dt=0 is still", () => {
+test("every foe holds a finite pose through every act, and dt=0 is still", () => {
   for (const kind of Object.keys(kinds)) {
     const g = goblin(kind);
     const s = stage([g]);
@@ -86,16 +87,19 @@ test("every goblin holds a finite pose through every act, and dt=0 is still", ()
   }
 });
 
-test("a goblin stays light and shares its shape with its kind", () => {
+test("a foe stays light and shares its shape with its kind", () => {
   for (const kind of Object.keys(kinds)) {
     const { bodies, troop } = stage([goblin(kind), goblin(kind, { id: 2 })]);
     assert.equal(bodies.length, 2);
     assert.equal(bodies[0].geometry, bodies[1].geometry);
     assert.notEqual(bodies[0].material, bodies[1].material);
-    const limit = kind === "brute" ? 2800 : 1800;
+    const large = kind === "brute" || kind === "colossus";
+    const limit = large ? 2800 : 1800;
     assert.ok(bodies[0].geometry.index.count / 3 <= limit, kind);
     const crown = troop.crown(kind);
-    assert.ok(kind === "brute" ? crown > 2.6 : crown > 1 && crown < 1.7);
+    if (kind in heights)
+      assert.ok(Math.abs(crown - heights[kind]) < 0.12, `${kind} ${crown}`);
+    else assert.ok(large ? crown > 2.6 : crown > 1 && crown < 1.7);
   }
 });
 
@@ -140,7 +144,7 @@ test("a blow lights up only the goblin it hits", () => {
 
 test("projectiles share geometry and coins face outward on both sides", () => {
   const scene = new T.Scene();
-  for (const make of [makeAcorn, makeBomb])
+  for (const make of [makeAcorn, makeBomb, makeRock])
     assert.equal(
       make(scene).children[0].geometry,
       make(scene).children[0].geometry,
@@ -153,5 +157,46 @@ test("projectiles share geometry and coins face outward on both sides", () => {
       position.getY(i) * normal.getY(i) +
       position.getZ(i) * normal.getZ(i);
     assert.ok(out > 0, "coin facet " + i);
+  }
+});
+
+// The outline a foe has after its joints have moved.
+function outline({ bodies, draw }) {
+  draw();
+  bodies[0].computeBoundingBox();
+  return bodies[0].boundingBox.clone();
+}
+test("a crystal golem is visibly larger behind its crystals", () => {
+  const g = goblin("crystal", { act: "chase", aggro: true, shieldUp: true });
+  const s = stage([g]);
+  const { bones } = s.bodies[0].skeleton;
+  const core = bones.find((b) => b.name === "core");
+  const covered = outline(s);
+  assert.ok(core.scale.x < 0.01);
+  g.shieldUp = false;
+  const bare = outline(s);
+  assert.ok(core.scale.x > 0.9);
+  assert.ok(covered.max.y > bare.max.y + 0.1);
+  assert.ok(covered.min.z < bare.min.z - 0.2);
+});
+
+test("golems stand on the ground and end as rubble on it", () => {
+  for (const kind in heights) {
+    const g = goblin(kind, { id: 1, act: "chase", aggro: true });
+    const s = stage([g]);
+    for (const [act, t] of [
+      ["chase", 0],
+      ["windup", 0.95],
+      ["strike", 0.99],
+      ["fall", 0.6],
+    ]) {
+      Object.assign(g, { act, t });
+      const { min, max } = outline(s);
+      if (kind !== "roller" || act !== "strike")
+        assert.ok(min.y > -0.16 * heights[kind], `${kind} ${act} ${min.y}`);
+      assert.ok(min.y < 0.08, `${kind} ${act} floats ${min.y}`);
+      if (act === "fall" && kind !== "roller")
+        assert.ok(max.y < heights[kind] * 0.7, `${kind} ${max.y}`);
+    }
   }
 });

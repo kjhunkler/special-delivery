@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Group, PerspectiveCamera, Vector3, Box3 } from "three";
 import { goodIds, cartSize } from "../src/goods.js";
-import { icons, iconUrl } from "../src/goods-icons.js";
-import { makeGood, goodBadge } from "../src/goods-models.js";
+import { icons, iconUrl, installIcons } from "../src/goods-icons.js";
+import { makeGood, goodBadge, huntBadge } from "../src/goods-models.js";
+import { kinds, families } from "../src/combat/foes.js";
 import { makeCart } from "../src/cart.js";
 import { makeHandcart } from "../src/handcart.js";
 
@@ -31,6 +32,33 @@ test("every good has a picture and a small model that shares its geometry", () =
     assert.ok(Math.min(...size) > 0.05, id);
   }
   assert.equal(goodBadge("letter", "want"), null);
+});
+
+test("every foe has a picture, named by its own symbol", () => {
+  const ids = [...Object.keys(kinds), ...Object.keys(families)];
+  for (const id of ids) {
+    const svg = decodeURIComponent(iconUrl("foe-" + id));
+    assert.doesNotMatch(svg, /undefined|NaN/);
+    for (const mode of ["offer", "done"])
+      assert.equal(huntBadge(id, 3, mode), null);
+  }
+  assert.equal(new Set(ids.map((id) => icons["foe-" + id])).size, ids.length);
+  const holder = {};
+  globalThis.document = { createElement: () => holder };
+  try {
+    installIcons({ append() {} });
+  } finally {
+    delete globalThis.document;
+  }
+  const symbols = [...holder.innerHTML.matchAll(/<symbol id="([^"]+)"/g)].map(
+    (m) => m[1],
+  );
+  assert.equal(new Set(symbols).size, Object.keys(icons).length);
+  for (const id of [
+    ...ids.map((id) => "foe-" + id),
+    ...[...goodIds, "coin", "goblin", "cancel"].map((id) => "good-" + id),
+  ])
+    assert.ok(symbols.includes(id), id);
 });
 
 test("the cart shows exactly the goods on board and follows changes", () => {

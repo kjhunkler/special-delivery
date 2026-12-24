@@ -1,4 +1,5 @@
 import { MathUtils } from "three";
+import { ground } from "./terrain.js";
 
 export const views = {
   outdoor: {
@@ -101,6 +102,9 @@ export function followCamera(camera, view = views.outdoor, heading = 0) {
         view.height + distance * Math.sin(pitch) + rise + cy,
         cz + d * Math.cos(yaw),
       );
+      // Skim over a slope behind the courier instead of dipping into it.
+      const { position } = camera;
+      position.y = Math.max(position.y, ground(position.x, position.z) + 0.7);
       camera.lookAt(cx, view.focus + rise - 0.37 * pull + cy, cz);
     },
   };

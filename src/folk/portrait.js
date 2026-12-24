@@ -82,6 +82,9 @@ function hairline(head, { style, hair }) {
     "bycocket",
     "lumber",
     "toadstool",
+    "goggles",
+    "headlamp",
+    "edelweiss",
   ].includes(style);
   const sweep = [
     "bun",
@@ -237,6 +240,65 @@ function hairStyles(head, { style, hair, cloth, trim, accent }) {
         );
       }
       curl(head, 0x3a2431, side * 0.27, 0.44, 0.21, 0.045, 0.045, 0.035);
+    }
+  }
+  if (style === "goggles") {
+    // A short, wind-blown beard.
+    form(
+      head,
+      dark,
+      [
+        [-0.42, 0, 0, 0.26],
+        [-0.36, 0.17, 0.1, 0.25],
+        [-0.27, 0.31, 0.2, 0.13],
+        [-0.2, 0.33, 0.2, 0.05],
+      ],
+      12,
+    );
+    for (let i = -2; i <= 2; i++)
+      curl(
+        head,
+        i % 2 ? light : hair,
+        i * 0.12 + 0.02,
+        -0.33 + Math.abs(i) * 0.045,
+        0.3 - Math.abs(i) * 0.04,
+        0.1,
+        0.1,
+        0.08,
+      ).rotation.z = 0.3;
+  }
+  if (style === "headlamp") {
+    // Two thick copper plaits, tied with gold.
+    for (const side of sides) {
+      for (let i = 0; i < 4; i++)
+        curl(
+          head,
+          i % 2 ? light : hair,
+          side * (0.42 + 0.03 * i),
+          -0.1 - i * 0.125,
+          0.05 + 0.035 * i,
+          0.13 - i * 0.008,
+          0.12,
+          0.12,
+        ).rotation.z = i % 2 ? 0.4 : -0.4;
+      curl(head, accent, side * 0.53, -0.56, 0.17, 0.09, 0.055, 0.09);
+      curl(head, hair, side * 0.54, -0.65, 0.18, 0.08, 0.1, 0.08);
+    }
+  }
+  if (style === "edelweiss") {
+    // One golden plait goes all the way round the head.
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      curl(
+        head,
+        i % 2 ? hair : light,
+        0.41 * Math.sin(a),
+        0.31 + 0.07 * Math.cos(a),
+        0.385 * Math.cos(a) - 0.01,
+        0.115,
+        0.095,
+        0.105,
+      ).rotation.z = i % 2 ? 0.5 : -0.5;
     }
   }
   if (style === "hen" || style === "bough") {
@@ -835,6 +897,134 @@ function headwear(head, { style, cloth, trim, accent }) {
       0.05,
       0.06,
     ).rotation.z = 0.4;
+  } else if (style === "goggles") {
+    // A woollen hat with a pointed crown, and snow goggles pushed up on it.
+    hat(trim, [
+      [0.19, 0.475, 0.445],
+      [0.4, 0.44, 0.41],
+      [0.6, 0.27, 0.26, -0.03],
+      [0.74, 0.1, 0.1, -0.09],
+      [0.76, 0, 0, -0.1],
+    ]);
+    band(head, accent, 0.43, 0.075, 0.44, 0.41);
+    band(head, cloth, 0.52, 0.05, 0.37, 0.345);
+    band(head, 0x3a2f3c, 0.29, 0.075, 0.49, 0.462);
+    for (const side of sides) {
+      curl(head, 0x3a2f3c, side * 0.17, 0.31, 0.425, 0.175, 0.13, 0.09);
+      rock(head, accent, side * 0.17, 0.31, 0.46, 0.145, 0.105, 0.075);
+      rock(head, 0x62e0ff, side * 0.17, 0.31, 0.49, 0.115, 0.08, 0.065);
+      piece(
+        head,
+        point,
+        ivory,
+        side * 0.17 - 0.035,
+        0.335,
+        0.553,
+        0.03,
+        0.018,
+        0.012,
+      );
+      rock(head, trim, side * 0.44, 0.04, -0.03, 0.07, 0.2, 0.15);
+    }
+    for (let i = 0; i < 4; i++)
+      curl(
+        head,
+        i % 2 ? ivory : accent,
+        0.07 * Math.sin(i * 1.57),
+        0.8,
+        -0.1 + 0.07 * Math.cos(i * 1.57),
+        0.1,
+        0.11,
+        0.1,
+      );
+  } else if (style === "headlamp") {
+    // A ridged golden helmet with a lamp on the front.
+    hat(accent, [
+      [0.21, 0.49, 0.455],
+      [0.38, 0.45, 0.42],
+      [0.52, 0.3, 0.29],
+      [0.6, 0],
+    ]);
+    hat(0xe59a2c, [
+      [0.18, 0.4],
+      [0.2, 0.56, 0.57, 0.03],
+      [0.245, 0.55, 0.56, 0.03],
+      [0.26, 0.44],
+    ]);
+    for (const x of [-0.16, 0, 0.16])
+      rock(
+        head,
+        0xe59a2c,
+        x,
+        0.5 - Math.abs(x) * 0.3,
+        -0.02,
+        0.035,
+        0.11,
+        0.33,
+      );
+    band(head, trim, 0.3, 0.065, 0.485, 0.45);
+    for (const [color, z, r, depth] of [
+      [0x4a4254, 0.4, 0.15, 0.13],
+      [0xfff0b4, 0.45, 0.115, 0.1],
+      [0xffffff, 0.47, 0.065, 0.095],
+    ]) {
+      const lamp = form(
+        head,
+        color,
+        [
+          [0, 0],
+          [0, r],
+          [depth, r],
+          [depth, 0],
+        ],
+        10,
+      );
+      lamp.position.set(0, 0.37, z);
+      lamp.rotation.x = Math.PI / 2;
+    }
+    curl(head, 0xff6fcf, 0.36, 0.42, 0.26, 0.055, 0.07, 0.045);
+  } else if (style === "edelweiss") {
+    // A small green felt hat, tilted, with three white mountain stars.
+    const felt = [
+      hat(0x3f7d56, [
+        [0.36, 0.3],
+        [0.38, 0.47, 0.46],
+        [0.42, 0.46, 0.45],
+        [0.44, 0.3],
+      ]),
+      hat(0x4f9668, [
+        [0.4, 0.33],
+        [0.6, 0.25, 0.27],
+        [0.7, 0.13, 0.2],
+        [0.67, 0],
+      ]),
+      band(head, trim, 0.46, 0.07, 0.325, 0.325),
+    ];
+    for (const part of felt) {
+      part.position.set(-0.03, -0.03, -0.04);
+      part.rotation.z = 0.1;
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = -0.35 + i * 0.6,
+        x = 0.36 * Math.sin(a) - 0.05,
+        z = 0.36 * Math.cos(a) - 0.05,
+        y = 0.44 + 0.03 * (i % 2);
+      for (let k = 0; k < 5; k++) {
+        const b = k * Math.PI * 0.4;
+        piece(
+          head,
+          point,
+          0xffffff,
+          x + 0.07 * Math.sin(b) * Math.cos(a),
+          y + 0.07 * Math.cos(b),
+          z - 0.07 * Math.sin(b) * Math.sin(a),
+          0.045,
+          0.06,
+          0.03,
+        );
+      }
+      curl(head, gold, x * 1.08, y, z + 0.035, 0.04, 0.04, 0.035);
+    }
   } else if (style === "veil") {
     // The net hangs behind the ears and leaves the whole face open.
     const net = hat(ivory, [

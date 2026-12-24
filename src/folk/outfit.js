@@ -23,12 +23,18 @@ function limbPair(
   { role, skin, trim, cloth, accent, style },
 ) {
   const guard = role === "guard",
-    smith = role === "smith",
+    smith = role === "smith" || role === "miner",
     child = role === "child",
     puff =
-      ["elder", "florist", "tailor", "baker", "bard", "herbalist"].includes(
-        role,
-      ) || style === "buns";
+      [
+        "elder",
+        "florist",
+        "tailor",
+        "baker",
+        "bard",
+        "herbalist",
+        "cheesemaker",
+      ].includes(role) || style === "buns";
   const hip = group(root, side * 0.158, -0.17, 0);
   const knee = group(hip, 0, -0.326, 0);
   const ankle = group(knee, 0, -0.297, 0);
@@ -553,8 +559,9 @@ function lute(o) {
 function wardrobe(o, person) {
   const { role, style, cloth, trim, accent } = person;
   const skirt =
-    ["florist", "elder", "mage", "tailor", "herbalist"].includes(role) ||
-    ["buns", "kerchief", "topknot", "veil"].includes(style);
+    ["florist", "elder", "mage", "tailor", "herbalist", "cheesemaker"].includes(
+      role,
+    ) || ["buns", "kerchief", "topknot", "veil"].includes(style);
   // Leave room for the knees as the walking foot lifts under the hem.
   const hem = skirt ? -0.371 : -0.272;
   const w = skirt ? 0.433 : 0.367;
@@ -593,7 +600,8 @@ function wardrobe(o, person) {
   );
 
   const apron =
-    ["baker", "smith", "potter", "farmer"].includes(role) || style === "bob";
+    ["baker", "smith", "potter", "farmer", "cheesemaker"].includes(role) ||
+    style === "bob";
   if (!apron) {
     form(
       o,
@@ -912,6 +920,132 @@ function wardrobe(o, person) {
         bead(o, 0xb0713f, s * 0.23, -0.17, 0.23, 0.09, 0.1, 0.075);
         gem(o, 0x86c96b, s * 0.23, -0.07, 0.24, 0.05, 0.075, 0.04);
       }
+      break;
+    case "guide":
+      // A puffy quilted jacket, a coil of rope and a tall pack with a
+      // rolled mat, an ice axe and a little flag that shows above the crowd.
+      for (const y of [-0.11, 0.09])
+        form(
+          o,
+          0xff7a45,
+          [
+            [y - 0.045, 0.32 + y * 0.12, 0.215],
+            [y, 0.35 + y * 0.12, 0.246],
+            [y + 0.045, 0.32 + y * 0.12, 0.215],
+          ],
+          12,
+        );
+      box(o, trim, 0, 0.05, 0.25, 0.05, 0.42, 0.03);
+      for (let i = 0; i < 7; i++) {
+        const t = i / 6;
+        gem(
+          o,
+          i % 2 ? 0xffe2a0 : 0x3fb4c4,
+          -0.27 + 0.54 * t,
+          0.25 - 0.4 * t,
+          0.255 + 0.05 * Math.sin(Math.PI * t),
+          0.06,
+          0.05,
+          0.05,
+        );
+      }
+      box(o, trim, 0, 0.05, -0.33, 0.46, 0.6, 0.24);
+      box(o, accent, 0, 0.27, -0.34, 0.5, 0.16, 0.28);
+      box(o, 0x3f6aa0, 0, -0.06, -0.47, 0.32, 0.26, 0.08);
+      cone(o, 0x46b29a, 0, 0.44, -0.33, 0.12, 0.62, 1, 8).rotation.z =
+        Math.PI / 2;
+      for (const s of sides)
+        cone(o, cream, s * 0.2, 0.44, -0.33, 0.125, 0.05, 1, 8).rotation.z =
+          Math.PI / 2;
+      box(o, brown, 0.31, 0.08, -0.36, 0.045, 0.88, 0.045);
+      gem(o, steel, 0.31, 0.53, -0.36, 0.05, 0.06, 0.24);
+      box(o, hide, -0.27, 0.5, -0.36, 0.028, 0.95, 0.028);
+      panel(
+        o,
+        accent,
+        [
+          [-0.27, 0.97],
+          [-0.27, 0.72],
+          [-0.62, 0.84],
+        ],
+        -0.37,
+        0.025,
+      );
+      break;
+    case "miner":
+      // A leather apron, a crossed pickaxe and a basket of bright gems.
+      bib(o, brown, accent);
+      form(
+        o,
+        hide,
+        [
+          [-0.15, 0.355, 0.282],
+          [-0.04, 0.322, 0.262],
+        ],
+        10,
+      );
+      box(o, brass, 0, -0.095, 0.275, 0.16, 0.095, 0.03);
+      gem(o, 0x54e0ff, 0, 0.06, 0.225, 0.07, 0.09, 0.035);
+      basket(o, iron);
+      for (let i = 0; i < 6; i++)
+        gem(
+          o,
+          [0x54e0ff, 0xff6fcf, 0xffc53c, 0x8ff0c0][i % 4],
+          (i - 3) * 0.07,
+          0.12 + 0.07 * (i % 2),
+          -0.31 - 0.05 * (i % 3),
+          0.075,
+          0.13,
+          0.075,
+        ).rotation.z = (3 - i) * 0.2;
+      box(o, 0xe0aa62, 0.02, 0.05, -0.53, 0.065, 1.02, 0.06).rotation.z = -0.62;
+      for (const s of sides)
+        gem(
+          o,
+          s > 0 ? steel : 0xc5dbe8,
+          0.3 + s * 0.15,
+          0.44 - s * 0.19,
+          -0.53,
+          0.22,
+          0.065,
+          0.06,
+        ).rotation.z = -0.62 - s * 0.35;
+      break;
+    case "cheesemaker":
+      // An embroidered apron, a laced bodice and a whole cheese on a frame.
+      bib(o, cream, trim);
+      for (let i = -1; i <= 1; i++) {
+        for (const s of sides)
+          gem(
+            o,
+            trim,
+            i * 0.12 + s * 0.028,
+            -0.2,
+            0.285 - Math.abs(i) * 0.02,
+            0.034,
+            0.05,
+            0.02,
+          ).rotation.z = s * 0.6;
+        gem(o, 0xffc93f, i * 0.12, -0.16, 0.28, 0.03, 0.03, 0.02);
+      }
+      bow(o, trim, 0, 0.21, 0.25);
+      for (const s of sides)
+        box(o, brown, s * 0.23, 0.05, -0.26, 0.05, 0.72, 0.05);
+      box(o, brown, 0, -0.22, -0.34, 0.52, 0.05, 0.24);
+      cone(o, 0xffc23a, 0, 0.04, -0.36, 0.25, 0.2, 1, 12).rotation.x =
+        Math.PI / 2;
+      cone(o, 0xffdf7e, 0, 0.04, -0.375, 0.2, 0.2, 1, 12).rotation.x =
+        Math.PI / 2;
+      for (const [x, y, r] of [
+        [-0.09, 0.1, 0.045],
+        [0.08, 0.13, 0.032],
+        [0.04, -0.03, 0.05],
+        [-0.06, -0.06, 0.028],
+      ])
+        gem(o, 0xd98d1f, x, y, -0.47, r, r, 0.015);
+      // A goat's bell at the hip.
+      cone(o, brass, 0.3, -0.19, 0.16, 0.085, 0.14, 0.55, 8);
+      gem(o, hide, 0.3, -0.27, 0.16, 0.03, 0.03, 0.03);
       break;
     case "potter":
       bib(o, cream, brown);

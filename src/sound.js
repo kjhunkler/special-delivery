@@ -62,6 +62,29 @@ const lid = (s, note, at, gain) =>
     }),
   );
 
+// A handful of small stones, spread over a stretch of time.
+function pebbles(s, at, dur, count, gain, note = 900) {
+  for (let i = 0; i < count; i++)
+    knock(
+      s,
+      note * between(0.75, 1.4),
+      at + (dur * (i + between(0, 0.7))) / count,
+      gain * between(0.6, 1),
+      0.045,
+    );
+}
+// A hollow horn, for the big moments.
+function horn(s, note, at, dur, gain) {
+  s.throat([note, note], {
+    at,
+    dur,
+    gain,
+    attack: 0.02,
+    vowels: [[note * 1.1, 1500]],
+  });
+  pluck(s, note, at, gain * 0.6, dur);
+}
+
 const sounds = {
   pickup(s) {
     s.hiss(700, { to: 1200, dur: 0.12, gain: 0.08 });
@@ -338,23 +361,100 @@ const sounds = {
       });
   },
   victory(s) {
-    const horn = (note, at, dur, gain) => {
-      s.throat([note, note], {
-        at,
-        dur,
-        gain,
-        attack: 0.02,
-        vowels: [[note * 1.1, 1500]],
-      });
-      pluck(s, note, at, gain * 0.6, dur);
-    };
-    [392, 523, 659].forEach((note, i) => horn(note, i * 0.12, 0.13, 0.17));
-    horn(784, 0.36, 0.24, 0.2);
-    horn(659, 0.62, 0.13, 0.17);
-    [523, 659, 784, 1047].forEach((note) => horn(note, 0.76, 0.74, 0.1));
+    [392, 523, 659].forEach((note, i) => horn(s, note, i * 0.12, 0.13, 0.17));
+    horn(s, 784, 0.36, 0.24, 0.2);
+    horn(s, 659, 0.62, 0.13, 0.17);
+    [523, 659, 784, 1047].forEach((note) => horn(s, note, 0.76, 0.74, 0.1));
     for (const at of [0, 0.36, 0.76]) drum(s, at, 0.26);
     for (let i = 0; i < 4; i++)
       s.tone(2093 + i * 350, { at: 0.86 + i * 0.09, dur: 0.24, gain: 0.018 });
+  },
+  roll(s) {
+    // Swells as the stone passes, with a knock for every turn.
+    s.hiss(240, { to: 520, dur: 0.62, gain: 0.5, attack: 0.24, q: 0.7 });
+    s.hiss(900, { to: 600, dur: 0.58, gain: 0.12, attack: 0.22 });
+    [0.02, 0.13, 0.23, 0.32, 0.42, 0.53].forEach((at, i) =>
+      s.tone(between(150, 190), {
+        at,
+        to: 95,
+        dur: 0.09,
+        gain: [0.14, 0.22, 0.32, 0.32, 0.2, 0.12][i],
+      }),
+    );
+  },
+  "hit-stone"(s) {
+    crack(s, 3300, 0, 0.3, 0.035);
+    knock(s, 1240, 0, 0.26, 0.06);
+    knock(s, 1870, 0.003, 0.12, 0.05);
+    s.tone(2480, { dur: 0.16, gain: 0.04, attack: 0.002 });
+    thump(s, 0.004, 1.15, 0.3);
+    pebbles(s, 0.07, 0.16, 3, 0.1, 1500);
+  },
+  crack(s) {
+    crack(s, 3600, 0, 0.36, 0.06);
+    crack(s, 2400, 0.045, 0.28, 0.08);
+    thump(s, 0, 0.85, 0.36);
+    [2093, 2794, 3520, 2489, 3136, 4186].forEach((note, i) =>
+      s.tone(note * between(0.98, 1.02), {
+        at: 0.02 + i * 0.05,
+        dur: 0.4 - i * 0.03,
+        gain: 0.075 - i * 0.008,
+        attack: 0.002,
+      }),
+    );
+  },
+  crumble(s) {
+    s.hiss(700, {
+      to: 190,
+      dur: 0.75,
+      gain: 0.36,
+      attack: 0.04,
+      type: "lowpass",
+    });
+    [0, 0.12, 0.21, 0.36, 0.48].forEach((at, i) =>
+      thump(s, at, between(0.65, 1), 0.36 - i * 0.05),
+    );
+    pebbles(s, 0.15, 0.75, 8, 0.12, 760);
+  },
+  crash(s) {
+    crack(s, 1700, 0, 0.4, 0.09);
+    s.tone(170, { to: 55, dur: 0.36, gain: 0.5 });
+    knock(s, 330, 0, 0.32, 0.14);
+    s.hiss(1100, { to: 220, dur: 0.4, gain: 0.42, type: "lowpass" });
+    pebbles(s, 0.12, 0.4, 5, 0.13, 820);
+  },
+  "quest-accept"(s) {
+    drum(s, 0, 0.3);
+    drum(s, 0.3, 0.34);
+    horn(s, 392, 0, 0.14, 0.17);
+    horn(s, 392, 0.16, 0.11, 0.15);
+    horn(s, 587, 0.3, 0.42, 0.19);
+  },
+  "quest-tick"(s) {
+    knock(s, 700, 0, 0.18, 0.05);
+    pluck(s, 659, 0, 0.17, 0.22);
+    pluck(s, 988, 0.07, 0.15, 0.32);
+  },
+  "quest-done"(s) {
+    melody(s, [659, 784, 988], 0.09, 0.15, 0.35);
+    for (const note of [659, 988, 1319]) pluck(s, note, 0.28, 0.12, 0.9);
+    for (let i = 0; i < 4; i++)
+      s.tone(2637 + i * 330, { at: 0.36 + i * 0.07, dur: 0.26, gain: 0.02 });
+  },
+  "quest-cancel"(s) {
+    s.hiss(1100, { to: 480, dur: 0.24, gain: 0.07, attack: 0.05 });
+    melody(s, [587, 494, 392], 0.11, 0.12, 0.26);
+  },
+  "quest-reward"(s) {
+    [523, 659].forEach((note, i) => horn(s, note, i * 0.11, 0.12, 0.16));
+    horn(s, 784, 0.22, 0.2, 0.18);
+    for (const note of [523, 784, 1047]) horn(s, note, 0.46, 0.7, 0.11);
+    for (const at of [0, 0.46]) drum(s, at, 0.26);
+    for (let i = 0; i < 9; i++) {
+      const note = [1319, 1568, 2093][i % 3] * (i > 5 ? 1.26 : 1);
+      s.tone(note, { at: 0.56 + i * 0.07, dur: 0.22, gain: 0.06 });
+      s.tone(note * 2.76, { at: 0.56 + i * 0.07, dur: 0.06, gain: 0.012 });
+    }
   },
 };
 export const soundNames = Object.keys(sounds);
@@ -380,6 +480,16 @@ const traits = {
   poof: { gain: 1.6, cap: 3 },
   ouch: { cap: 1 },
   scare: { gain: 0.8, cap: 1 },
+  roll: { gain: 1.4, cap: 2 },
+  "hit-stone": { gain: 2.1, cap: 3 },
+  crack: { gain: 1.6, cap: 2 },
+  crumble: { gain: 1.6, cap: 2 },
+  crash: { gain: 1.8, cap: 3 },
+  "quest-accept": { cap: 1 },
+  "quest-tick": { gain: 1.2, cap: 2, steady: true },
+  "quest-done": { cap: 1 },
+  "quest-cancel": { cap: 1 },
+  "quest-reward": { gain: 0.9, cap: 1 },
   "coin-drop": { gain: 1.4, cap: 2 },
   "coin-land": { gain: 2.2, cap: 3, quiet: true },
   "coin-pick": { cap: 4, steady: true },
@@ -458,6 +568,85 @@ function jabber(s, { note, mouth, pace, gain, rasp }, mood) {
       s.hiss(620 * mouth, { at, dur, gain: gain * level * 0.3, attack: 0.03 });
     at += dur * (mood === "idle" ? between(0.9, 1.5) : 0.95);
   }
+}
+
+// Golems have no words. `grind` is the pitch of stone on stone, `hollow`
+// the loudness of the voice inside it.
+const golems = {
+  roller: { note: 210, pace: 0.7, gain: 0.3, grind: 900, chatter: 1050 },
+  hurler: { note: 104, pace: 1.15, gain: 0.44, grind: 520, hollow: 1 },
+  crystal: {
+    note: 147,
+    pace: 1,
+    gain: 0.42,
+    grind: 1300,
+    hollow: 0.45,
+    chime: 1175,
+  },
+  colossus: {
+    note: 62,
+    pace: 1.6,
+    gain: 0.55,
+    grind: 300,
+    hollow: 1.1,
+    quake: true,
+  },
+};
+function grumble(s, voice, mood) {
+  const { note, pace, gain, grind, hollow, chatter, chime, quake } = voice;
+  const lift = between(0.94, 1.07);
+  let at = 0;
+  for (const [length, level, ...contour] of moods[mood]()) {
+    const dur = length * pace * between(0.95, 1.15),
+      loud = gain * level,
+      first = contour[0] * lift,
+      end = contour.at(-1) * lift;
+    s.hiss(grind * first, {
+      at,
+      to: grind * end,
+      dur,
+      gain: loud * (chatter ? 0.35 : 0.6),
+      attack: 0.03,
+      q: 1.4,
+    });
+    if (hollow)
+      s.throat(
+        contour.map((k) => note * k * lift),
+        {
+          at,
+          dur,
+          gain: loud * hollow,
+          vowels: [
+            [note * 2.6 + 60, note * 5 + 120],
+            [note * 3.4 + 60, note * 6 + 120],
+          ],
+          wobble: mood === "stunned" ? 6 : 15,
+        },
+      );
+    if (chatter) pebbles(s, at, dur, 4, loud * 0.75, chatter * first);
+    if (chime)
+      contour.forEach((k, i) => {
+        const start = at + (dur * i) / contour.length;
+        s.tone(chime * k * lift, {
+          at: start,
+          dur: 0.4,
+          gain: loud * 0.24,
+          attack: 0.003,
+        });
+        s.tone(chime * k * lift * 2.76, {
+          at: start,
+          dur: 0.18,
+          gain: loud * 0.07,
+          attack: 0.003,
+        });
+      });
+    if (quake && level > 0.4) {
+      s.tone(125, { at, to: 48, dur: dur + 0.12, gain: loud * 0.75 });
+      s.hiss(260, { at, to: 120, dur, gain: loud * 0.6, type: "lowpass" });
+    }
+    at += dur * (mood === "idle" ? between(1, 1.6) : 0.95);
+  }
+  if (mood === "fall") pebbles(s, at * 0.6, 0.4, 4, gain * 0.4, grind + 300);
 }
 
 const animals = {
@@ -576,6 +765,11 @@ const steps = {
     for (const at of [0.01, between(0.045, 0.08)])
       s.hiss(between(1900, 3000), { at, dur: 0.05, gain: gain * 0.3 });
   },
+  stone(s, gain) {
+    s.tone(240, { to: 140, dur: 0.05, gain: gain * 0.8 });
+    for (const at of [0, between(0.02, 0.04), between(0.055, 0.085)])
+      s.hiss(between(1500, 2600), { at, dur: 0.035, gain: gain * 0.42 });
+  },
   wood(s, gain) {
     s.tone(235, { to: 150, dur: 0.08, gain, type: "triangle" });
     s.hiss(700, { dur: 0.035, gain: gain * 0.4 });
@@ -646,6 +840,27 @@ const twig = (s) => {
   if (Math.random() < 0.5) crack(s, 1500, between(0.05, 0.11), 0.07, 0.03);
 };
 
+const eagle = (s) => {
+  for (const [at, from, to, dur, gain] of [
+    [0, 2050, 2500, 0.16, 0.03],
+    [0.14, 2500, 1650, 0.75, 0.045],
+  ]) {
+    s.tone(from, { at, to, dur, gain, attack: 0.05, wobble: 17 });
+    s.hiss(from, { at, to, dur, gain: gain * 0.8, attack: 0.06, q: 5 });
+  }
+};
+const scree = (s) => {
+  const count = 3 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < count; i++)
+    knock(
+      s,
+      between(700, 1150),
+      i * 0.12 * between(0.8, 1.1),
+      0.09 * 0.8 ** i,
+      0.05,
+    );
+};
+
 function deviceStorage() {
   // Merely reading localStorage throws when a browser blocks site data.
   try {
@@ -683,6 +898,8 @@ export function makeSound({
     nextOwl = 4,
     nextTimber = 7,
     nextTwig = 5,
+    nextEagle = 4,
+    nextScree = 6,
     // Follows `danger`, so that the drum fades rather than stops.
     fear = 0,
     nextBeat = 0;
@@ -715,6 +932,7 @@ export function makeSound({
       water: makeLoop("bandpass", 1000),
       breeze: makeLoop("lowpass", 420),
       leaves: makeLoop("bandpass", 1500),
+      wind: makeLoop("bandpass", 640),
       charge: makeHum(),
     };
   }
@@ -982,20 +1200,28 @@ export function makeSound({
   }
 
   function surround(dt, inside, x, z, time) {
-    const farm = inside ? 0 : clamp((x - 41) / 8, 0, 1),
-      forest = inside ? 0 : clamp((-x - 41) / 8, 0, 1),
-      town = inside ? 0 : 1 - farm - forest;
+    // The four regions always add up to one. South wins at the corners.
+    const outside = inside ? 0 : 1,
+      mountain = outside * clamp((z - 41) / 8, 0, 1),
+      rest = outside - mountain,
+      farm = rest * clamp((x - 41) / 8, 0, 1),
+      forest = rest * clamp((-x - 41) / 8, 0, 1),
+      town = rest - farm - forest;
+    // The fountain, or a waterfall somewhere far below.
     setLevel(
       loops.water,
-      town * 0.075 * near(Math.hypot(x - fountain.x, z - fountain.z)),
+      town * 0.075 * near(Math.hypot(x - fountain.x, z - fountain.z)) +
+        mountain * 0.009,
     );
     const gust = 0.65 + 0.35 * Math.sin(time * 0.43) * Math.sin(time * 0.17);
     setLevel(
       loops.breeze,
-      (farm * 0.085 + town * 0.014 + forest * 0.12) * gust,
+      (farm * 0.085 + town * 0.014 + forest * 0.12 + mountain * 0.05) * gust,
     );
     setLevel(loops.leaves, forest * 0.02 * gust * gust);
+    setLevel(loops.wind, mountain * 0.06 * gust * gust);
     if (inside) return;
+    if (mountain >= 0.5) return soar(dt);
     if (forest >= 0.5) return lurk(dt);
     if ((nextBird -= dt) <= 0) {
       nextBird = between(3, 9) * (1 + farm);
@@ -1013,11 +1239,21 @@ export function makeSound({
     }
   }
 
+  const afar = () => ({
+    distance: between(3, 10),
+    pan: between(-0.8, 0.8),
+  });
+  function soar(dt) {
+    if ((nextEagle -= dt) <= 0) {
+      nextEagle = between(12, 26);
+      quietly(eagle, afar());
+    }
+    if ((nextScree -= dt) <= 0) {
+      nextScree = between(6, 15);
+      quietly(scree, afar());
+    }
+  }
   function lurk(dt) {
-    const afar = () => ({
-      distance: between(3, 10),
-      pan: between(-0.8, 0.8),
-    });
     if ((nextOwl -= dt) <= 0) {
       nextOwl = between(11, 24);
       quietly(owl, afar());
@@ -1072,12 +1308,14 @@ export function makeSound({
         perform(sounds[name], { ...options, ...traits[name], name });
     },
     goblin(kind, mood, distance = 0, pan = 0) {
-      if (!Object.hasOwn(goblins, kind) || !Object.hasOwn(moods, mood)) return;
+      const golem = Object.hasOwn(golems, kind);
+      if (!golem && !Object.hasOwn(goblins, kind)) return;
+      if (!Object.hasOwn(moods, mood)) return;
       const quiet = mood === "idle";
       perform(
-        jabber,
+        golem ? grumble : jabber,
         { distance, pan, name: "goblin-" + mood, cap: quiet ? 2 : 3, quiet },
-        goblins[kind],
+        golem ? golems[kind] : goblins[kind],
         mood,
       );
     },
@@ -1107,11 +1345,13 @@ export function makeSound({
           state,
           inside
             ? indoorsFloor
-            : x > 45
-              ? "dirt"
-              : x < -45
-                ? "leaves"
-                : "cobble",
+            : z > 45
+              ? "stone"
+              : x > 45
+                ? "dirt"
+                : x < -45
+                  ? "leaves"
+                  : "cobble",
           dt,
           pace,
         );

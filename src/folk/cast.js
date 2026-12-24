@@ -1,4 +1,5 @@
 import { stations as woods } from "../forest/trails.js";
+import { stations as peaks } from "../peaks/trails.js";
 import { stations } from "../village/acres.js";
 
 // These names identify residents for future errands. Nothing in the game
@@ -472,5 +473,55 @@ export const cast = [
       [-82.4, 28.6, -1.4, 4],
     ],
     0.94,
+  ),
+
+  // Three neighbours on the lantern-lit terraces of the mountains.
+  resident(
+    "Tor",
+    "guide",
+    "goggles",
+    1.16,
+    1.08,
+    [0xc97a4c, 0x3a2a30, 0xe5542f, 0x2b4a72, 0xffc93f],
+    "wave salute cheer laugh bow",
+    "salute ponder wave",
+    [
+      [...peaks.Tor, 8],
+      [2.2, 50, -2.7, 5],
+      [3.9, 56, 2.2, 4],
+    ],
+    1.28,
+  ),
+  resident(
+    "Garnet",
+    "miner",
+    "headlamp",
+    0.98,
+    1.26,
+    [0x99553a, 0xd8542c, 0x3f9aa6, 0x4c3560, 0xffd04a],
+    "laugh clap wink cheer",
+    "laugh ponder clap",
+    [
+      [...peaks.Garnet, 9],
+      [-29.4, 80.8, 2.8, 5],
+      [-25, 80.6, -2.4, 4],
+    ],
+    1.02,
+  ),
+  resident(
+    "Edel",
+    "cheesemaker",
+    "edelweiss",
+    1.06,
+    1.1,
+    [0xffc79a, 0xf2c25c, 0x3f7fd0, 0x9c2f4a, 0xfff3dc],
+    "bow clap wave shy laugh",
+    "clap doze wave",
+    [
+      [...peaks.Edel, 8],
+      [28.8, 86, -2.8, 5],
+      [24.4, 85.4, 2.4, 4],
+    ],
+    0.98,
   ),
 ];

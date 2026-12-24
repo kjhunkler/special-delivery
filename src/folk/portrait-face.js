@@ -8,7 +8,14 @@ function draw(c, { skin, hair, style, role }, mood) {
   const ink = skin < 0xc00000 ? "#1b1019" : "#301b24";
   const brows =
     "#" + new T.Color(hair).lerp(new T.Color(ink), 0.38).getHexString();
-  const brush = ["guard", "smith", "baker", "woodcutter"].includes(role);
+  const brush = [
+    "guard",
+    "smith",
+    "baker",
+    "woodcutter",
+    "guide",
+    "miner",
+  ].includes(role);
   const round = role === "child" || role === "potter";
   const specs = ["bun", "peaked", "wizard"].includes(style);
   const rosy = mood === "shy" || mood === "joy" || mood === "laugh";
@@ -51,7 +58,11 @@ function draw(c, { skin, hair, style, role }, mood) {
       rosy ? 47 : 35,
       rosy ? "#ff6561aa" : "#ff7b6266",
     );
-    if (["straw", "buns", "feather", "puff"].includes(style)) {
+    if (
+      ["straw", "buns", "feather", "puff", "headlamp", "edelweiss"].includes(
+        style,
+      )
+    ) {
       for (const [x, y] of [
         [199, 117],
         [244, 106],

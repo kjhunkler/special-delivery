@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeOrders, homes, reward } from "../src/orders.js";
+import { makeOrders, homes, reward, offers } from "../src/orders.js";
 import { goods, makers, bagSize, cartSize } from "../src/goods.js";
 import { makeRoute } from "../src/route.js";
 import { makeCart } from "../src/cart.js";
@@ -9,6 +9,17 @@ import { clearVillage } from "../src/village/layout.js";
 
 const at = (name) => homes.get(name);
 const far = { x: 500, z: 500 };
+// Let the residents work until every place on the board is taken.
+const stocked = (accept = () => true) => {
+  for (let n = 0; n < 60; n++) {
+    const orders = makeOrders();
+    for (let i = 0; i < 400; i++) orders.advance(0.5);
+    if (accept(orders)) return orders;
+  }
+  throw Error("no such board");
+};
+const big = (orders) =>
+  [...orders.jobs.values()].find((j) => j.ready?.count > 1)?.ready;
 const singles = (orders) =>
   [...orders.jobs.values()].map((j) => j.ready).filter((o) => o?.count === 1);
 
@@ -24,9 +35,8 @@ test("every good has a maker and known recipients", () => {
 });
 
 test("the satchel holds three, counting the seed pouch, and each parcel pays once", () => {
-  const orders = makeOrders();
+  const orders = stocked((o) => singles(o).length > bagSize);
   const ready = singles(orders);
-  assert.ok(ready.length > bagSize);
   for (const o of ready.slice(0, 2))
     assert.ok(orders.exchange("collect", at(o.from), at, far));
   const third = ready[2];
@@ -48,18 +58,24 @@ test("the satchel holds three, counting the seed pouch, and each parcel pays onc
 
 test("a cartload needs the empty cart beside its maker and pays for all six", () => {
   const orders = makeOrders();
-  const big = [...orders.jobs.values()].find((j) => j.ready?.count > 1).ready;
-  assert.equal(big.count, cartSize);
-  assert.ok(!orders.exchange("load", at(big.from), at, far));
-  assert.ok(orders.exchange("load", at(big.from), at, at(big.from)));
-  assert.equal(orders.load, big);
+  const wheat = orders.jobs.get("Barley");
+  wheat.batch = 2;
+  for (let i = 0; !big(orders) && i < 60; i++) {
+    wheat.active = true;
+    orders.advance(1);
+  }
+  const load = big(orders);
+  assert.equal(load.count, cartSize);
+  assert.ok(!orders.exchange("load", at(load.from), at, far));
+  assert.ok(orders.exchange("load", at(load.from), at, at(load.from)));
+  assert.equal(orders.load, load);
   assert.equal(orders.bag.length, 0);
-  assert.ok(!orders.exchange("unload", at(big.to), at, far));
-  const deal = orders.exchange("unload", at(big.to), at, at(big.to));
-  assert.equal(deal.paid, reward(big));
-  assert.ok(deal.paid >= cartSize * goods[big.good].value);
+  assert.ok(!orders.exchange("unload", at(load.to), at, far));
+  const deal = orders.exchange("unload", at(load.to), at, at(load.to));
+  assert.equal(deal.paid, reward(load));
+  assert.ok(deal.paid >= cartSize * goods[load.good].value);
   assert.equal(orders.load, null);
-  assert.ok(!orders.exchange("unload", at(big.to), at, at(big.to)));
+  assert.ok(!orders.exchange("unload", at(load.to), at, at(load.to)));
 });
 
 test("following the guide keeps earning coins, with cartloads along the way", () => {
@@ -161,4 +177,48 @@ test("the cart can follow the guide to every resident who sends or receives a ca
       name + " " + JSON.stringify(p),
     );
   }
+});
+
+test("only a few residents have an order at once and the turn passes around", () => {
+  const orders = makeOrders();
+  const makersSeen = new Set();
+  let most = 0;
+  for (let i = 0; i < 6000; i++) {
+    orders.advance(0.5);
+    const busy = [...orders.jobs.values()].filter((j) => j.ready || j.active);
+    most = Math.max(most, busy.length);
+    for (const j of busy) {
+      makersSeen.add(j.name);
+      assert.ok(homes.get(j.name).x > -42 && homes.get(j.name).z < 42);
+    }
+    const [next] = singles(orders);
+    if (next && i % 40 === 0) {
+      orders.exchange("collect", at(next.from), at, far);
+      orders.cancel(next.id);
+    }
+  }
+  assert.equal(most, offers);
+  assert.ok(makersSeen.size > 9, String(makersSeen.size));
+  const idle = [...homes.keys()].filter((n) => !orders.badge(n));
+  assert.ok(idle.length >= homes.size - offers);
+});
+
+test("a parcel or a cartload can be cancelled once, without pay, making room", () => {
+  const orders = stocked((o) => singles(o).length > 1);
+  const [first, second] = singles(orders);
+  orders.exchange("collect", at(first.from), at, far);
+  orders.exchange("collect", at(second.from), at, far);
+  orders.track(first.id);
+  assert.equal(orders.cancel(first.id), first);
+  assert.equal(orders.cancel(first.id), null);
+  assert.deepEqual(orders.bag, [second]);
+  assert.equal(orders.tracked, null);
+  assert.equal(orders.coins, 0);
+  assert.equal(orders.badge(first.to)?.mode === "want", second.to === first.to);
+  orders.restore({
+    load: { id: 9, good: "wheat", from: "Barley", to: "Hazel", count: 6 },
+  });
+  assert.ok(orders.load);
+  assert.ok(orders.cancel(9));
+  assert.equal(orders.load, null);
 });

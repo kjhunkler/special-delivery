@@ -692,6 +692,9 @@ export function makeFarm(scene) {
   }
   const farmland = makeFarmland(farm);
   return (p, camera, time = 0) => {
+    // Nothing of the farm shows over the wall from the mountains.
+    farm.visible = p.z < 50;
+    if (!farm.visible) return;
     farmland(p, camera.position);
     rotor.rotation.z = 0.63 - 0.529 * time;
     house.visible = !obscures(barn, p, camera.position);

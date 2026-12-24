@@ -153,7 +153,16 @@ function confetti(scene) {
   };
 }
 
-export function makeErrand(scene, room, rig, quest, townsfolk, orders) {
+export function makeErrand(
+  scene,
+  room,
+  rig,
+  quest,
+  townsfolk,
+  orders,
+  hunts,
+  combat,
+) {
   const { farmer } = townsfolk;
   const garden = farmer.path;
   const bag = pouch(room.scene),
@@ -219,7 +228,9 @@ export function makeErrand(scene, room, rig, quest, townsfolk, orders) {
     // Stay above the buttons, which fill more of a phone held sideways.
     const low = h < 230 ? -0.16 : 0.27;
     if (v > h * low && Math.abs(x) > w * 0.45) v = h * low;
-    if (x < 128 - w && v < 100 - h) v = 100 - h;
+    // Keep clear of the purse and of the requests listed below it.
+    const taken = 100 + 48 * hunts.active.length;
+    if (x < 128 - w && v < taken - h) v = taken - h;
     marker.style.setProperty("--turn", angle + "rad");
     marker.style.transform =
       "translate(-50%,-50%) translate(" +
@@ -272,12 +283,25 @@ export function makeErrand(scene, room, rig, quest, townsfolk, orders) {
     const busy = !!job && (orders.bag.length > 0 || (orders.load && cart.held));
     const seeds = stage === "seeds" && !(orders.tracked && busy);
     const starting = stage === "waiting" && !busy;
+    // Requests to fight come after parcels in hand, or when picked out.
+    const chase =
+      (hunts.tracked || !(busy || seeds || starting)) &&
+      hunts.goal(p, combat.goblins, combat.camps);
     let goal, name, height, person;
     if (inside) {
       const waiting = stage === "waiting" && orders.bag.length < 3;
       goal = waiting ? desk : exit;
       name = waiting ? "seeds" : "exit";
       height = waiting ? 2.36 : 2.68;
+    } else if (chase) {
+      const { hunt, giver, camp } = chase;
+      name = "foe-" + hunt.foe;
+      height = 3.7;
+      if (giver) {
+        goal = homes.get(giver);
+        person = townsfolk.find(giver);
+      } else if (distance(p, camp) > camp.r) goal = camp;
+      else name = null;
     } else if (starting) {
       goal = porch;
       name = "letter";

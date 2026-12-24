@@ -7,6 +7,17 @@ import {
   puffGeometry,
   starGeometry,
 } from "./goblin-models.js";
+import {
+  apply as applyGolem,
+  bump,
+  chipGeometry,
+  golemModel,
+  makeGolem,
+  mix,
+  pose as poseGolem,
+  still,
+} from "./golem-models.js";
+import { kinds } from "./foes.js";
 
 const { PI, sin, cos, abs, max, min, hypot } = Math;
 const { clamp, damp, smoothstep, lerp } = T.MathUtils;
@@ -56,11 +67,8 @@ const rest = {
   dizzy: 0,
   ammo: 1,
 };
-const names = Object.keys(rest);
-function mix(p, target, k) {
-  if (!target || !k) return;
-  for (const key in target) p[key] += (target[key] - p[key]) * k;
-}
+const names = Object.keys(rest),
+  stony = Object.keys(still);
 
 const crouch = { hipR: -0.55, kneeR: 1, hipL: -0.55, kneeL: 1 };
 const lunge = { hipR: 0.45, kneeR: 0.35, hipL: -0.75, kneeL: 0.65 };
@@ -324,15 +332,13 @@ const stances = {
   },
 };
 
-// Zero at both ends of the span and one in the middle of it.
-const bump = (t, from, to, edge = 0.2) => {
-  const q = clamp((t - from) / (to - from), 0, 1);
-  return smoothstep(q, 0, edge) * (1 - smoothstep(q, 1 - edge, 1));
-};
+const golem = (kind) => kinds[kind].family === "golem";
+// How much further than a goblin the large ones reach around themselves.
+const girth = { brute: 0.55, colossus: 0.8, hurler: 0.15, crystal: 0.1 };
 const twirls = 5;
 
-export function makeTroop(scene, goblins) {
-  const rigs = goblins.map((g, i) => build(g, i));
+export function makeTroop(scene, foes) {
+  const rigs = foes.map((g, i) => build(g, i));
   const white = (color, extra) =>
     new T.MeshStandardMaterial({ color, roughness: 0.9, ...extra });
   function flurry(name, geometry, material, count) {
@@ -363,8 +369,10 @@ export function makeTroop(scene, goblins) {
     white(0x86b83a, { side: T.DoubleSide }),
     96,
   );
+  const chips = flurry("Golem chips", chipGeometry(), white(0xffffff), 128);
 
-  const p = { ...rest };
+  const p = { ...rest },
+    q = { ...still };
   const frustum = new T.Frustum(),
     projection = new T.Matrix4(),
     bounds = new T.Sphere(),
@@ -379,15 +387,17 @@ export function makeTroop(scene, goblins) {
   function build(g, i) {
     const shade = 0.94 + ((i * 0.37) % 1) * 0.12,
       warm = 0.95 + ((i * 0.61) % 1) * 0.1;
-    const rig = makeGoblin(
+    const stone = golem(g.kind);
+    const rig = (stone ? makeGolem : makeGoblin)(
       scene,
       g.kind,
       new T.Color(shade * warm, shade, shade * (1.95 - warm) * 0.95),
     );
     rig.hero.visible = false;
     rig.seed = Number.isFinite(g.id) ? g.id : i;
-    rig.last = { ...rest };
-    rig.from = { ...rest };
+    rig.stone = stone;
+    rig.last = { ...(stone ? still : rest) };
+    rig.from = { ...rig.last };
     rig.fade = 1;
     rig.key = "";
     return rig;
@@ -398,6 +408,14 @@ export function makeTroop(scene, goblins) {
     spin.setFromEuler(euler.set(rx, ry, rz, "YXZ"));
     matrix.compose(point.set(x, y, z), spin, size.setScalar(scale));
     mesh.setMatrixAt(mesh.count++, matrix);
+  }
+  const tint = new T.Color();
+  function chip(g, i, ...at) {
+    const { count } = chips,
+      { stone, shine } = rigs[g].model.build;
+    add(chips, ...at);
+    if (chips.count > count)
+      chips.setColorAt(count, tint.set(i % 4 ? stone[i % 3] : shine));
   }
 
   function idle(g, seed, time) {
@@ -741,7 +759,7 @@ export function makeTroop(scene, goblins) {
 
   // Ease between unrelated poses. Blows and flinches stay immediate, and
   // nothing moves unless time does.
-  function settle(g, rig, dt, fresh) {
+  function settle(g, rig, p, dt, fresh) {
     const key = g.act + !!g.aggro + !!g.shieldUp;
     if (key !== rig.key) {
       const sudden = ["strike", "recover", "fall"].includes(g.act);
@@ -753,7 +771,7 @@ export function makeTroop(scene, goblins) {
     if (rig.fade < 1) {
       rig.fade = min(1, rig.fade + dt / rig.pace);
       const k = smoothstep(rig.fade, 0, 1);
-      for (const name of names)
+      for (const name of rig.stone ? stony : names)
         p[name] = rig.from[name] + (p[name] - rig.from[name]) * k;
     }
     Object.assign(rig.last, p);
@@ -945,6 +963,204 @@ export function makeTroop(scene, goblins) {
     }
   }
 
+  // Dust and chips of stone. Everything here follows from the act and `t`.
+  function rubble(g, n, rig, floor, shrink) {
+    const { kind, act } = g,
+      { crown } = rig.model,
+      t = g.t ?? 0,
+      yaw = g.yaw ?? 0,
+      ahead = sin(yaw),
+      along = cos(yaw);
+    const { radius } = kinds[kind],
+      base = floor + (g.y ?? 0);
+    // A place `f` in front of the golem and `s` to its left.
+    const at = (f, s) => [
+      g.x + ahead * f + along * s,
+      g.z + along * f - ahead * s,
+    ];
+    // A ring of dust rolling outward, with `grit` chips hopping out of it.
+    function ring(q, f, from, to, count, scale, grit = 0) {
+      if (q <= 0 || q >= 1) return;
+      const out = from + (to - from) * (1 - (1 - q) ** 3),
+        [cx, cz] = at(f, 0);
+      for (let i = 0; i < count; i++) {
+        const a = (i * 2 * PI) / count + rig.seed,
+          x = cx + sin(a) * out,
+          z = cz + cos(a) * out;
+        add(
+          puffs,
+          x,
+          ground(x, z) + scale * (0.4 + q),
+          z,
+          scale * (0.85 + (i % 3) * 0.2) * sin(PI * q ** 0.5) * shrink,
+          a,
+          a,
+        );
+      }
+      for (let i = 0; i < grit; i++) {
+        const a = i * 2.4 + rig.seed,
+          far = out * (0.5 + (i % 3) * 0.3),
+          x = cx + sin(a) * far,
+          z = cz + cos(a) * far;
+        chip(
+          n,
+          i,
+          x,
+          ground(x, z) + 4 * q * (1 - q) * (0.5 + (i % 4) * 0.25) * to * 0.7,
+          z,
+          scale * (0.3 + (i % 3) * 0.12) * (1 - q ** 4) * shrink,
+          q * 8 + i,
+          a,
+        );
+      }
+    }
+    if (act === "stunned" || (kind === "roller" && act === "recover")) {
+      const k = smoothstep(t, 0, 0.1) * (1 - smoothstep(t, 0.75, 1)) * shrink;
+      const big = kind === "colossus",
+        [x, z] = at(big ? 0.5 : 0.05, 0),
+        r = big ? 0.75 : 0.42;
+      for (let i = 0; i < 4; i++) {
+        const a = t * 11 + (i * PI) / 2;
+        add(
+          stars,
+          x + sin(a) * r,
+          base + crown * (big ? 0.93 : 1) + 0.12 + 0.06 * sin(a * 2 + i),
+          z + cos(a) * r,
+          k * (big ? 0.19 : 0.11),
+          0,
+          a * 0.7,
+          a,
+        );
+      }
+    } else if (act === "hurt" || act === "fall") {
+      // Splinters burst from the chest, then drop.
+      const fall = act === "fall",
+        count = fall ? 12 : 8,
+        u = fall ? t * 1.25 : t;
+      if (u < 1)
+        for (let i = 0; i < count; i++) {
+          const a = i * 2.4 + rig.seed,
+            out = radius * (0.6 + (1.1 + (i % 3) * 0.45) * u),
+            x = g.x + sin(a) * out,
+            z = g.z + cos(a) * out;
+          const y =
+            crown * (0.5 + (i % 4) * 0.09) * (1 - u * u) +
+            u * (1 - u) * (1 + (i % 3)) * (0.4 + 0.25 * crown);
+          chip(
+            n,
+            i,
+            x,
+            base + max(0.04, y),
+            z,
+            (0.05 + 0.055 * radius) *
+              (1 + (i % 3) * 0.4) *
+              (1 - u ** 3) *
+              shrink,
+            u * 9 + i,
+            a,
+          );
+        }
+      if (fall) {
+        ring(
+          (t - 0.28) / 0.6,
+          0,
+          radius * 0.5,
+          radius * 1.7,
+          8,
+          0.3 * radius + 0.1,
+        );
+        ring((t - 0.52) / 0.46, 0, 0.05, radius * 1.1, 5, 0.42 * radius + 0.12);
+      }
+    } else if (act === "alert") {
+      ring(t / 0.8, 0, radius * 0.8, radius * 1.5, 6, 0.12 + radius * 0.1, 5);
+    } else if (act === "windup") {
+      if (kind === "roller")
+        // Sprayed out behind as it revs up.
+        for (let i = 0; i < 6; i++) {
+          const u = (t * 5 + i / 6) % 1,
+            [x, z] = at(-0.25 - u * 0.9, ((i % 3) - 1) * 0.16 * (1 + u));
+          add(
+            puffs,
+            x,
+            floor + 0.1 + 0.35 * u,
+            z,
+            0.15 *
+              sin(PI * u) *
+              smoothstep(t, 0.12, 0.3) *
+              (1 - smoothstep(t, 0.8, 0.93)) *
+              shrink,
+            i,
+            u * 3,
+          );
+        }
+      else if (kind === "hurler")
+        ring((t - 0.36) / 0.34, 0.85, 0.15, 0.7, 6, 0.17, 7);
+    } else if (act === "strike" || act === "recover") {
+      const strike = act === "strike";
+      if (kind === "roller" && strike)
+        for (let i = 0; i < 7; i++) {
+          const u = (t * 4 + i / 7) % 1,
+            [x, z] = at(-0.2 - u * 1.3, ((i % 3) - 1) * 0.2);
+          add(
+            puffs,
+            x,
+            ground(x, z) + 0.1 + 0.25 * u,
+            z,
+            0.2 * sin(PI * u ** 0.6) * smoothstep(t, 0, 0.12) * shrink,
+            i,
+            u * 3,
+          );
+        }
+      else if (kind === "crystal" || kind === "colossus") {
+        const big = kind === "colossus";
+        const q = strike ? (t - 0.16) * 0.42 : 0.3528 + t * 1.2;
+        ring(
+          q,
+          big ? 2.2 : 0.85,
+          big ? 0.5 : 0.2,
+          big ? 3 : 1.4,
+          big ? 12 : 8,
+          big ? 0.36 : 0.18,
+          big ? 10 : 6,
+        );
+        // The fists come free.
+        if (!strike)
+          ring(
+            (t - 0.68) / 0.3,
+            big ? 2 : 0.8,
+            0.1,
+            big ? 0.9 : 0.4,
+            4,
+            0.12,
+            5,
+          );
+      }
+    } else if (kind !== "roller" && g.walk > 0.05) {
+      // A little cloud where the last foot came down.
+      const pace = (g.phase ?? 0) / PI - 0.5,
+        step = Math.floor(pace),
+        u = (pace - step) / 0.7;
+      if (u < 1) {
+        const { stance } = rig.model.build;
+        for (let i = 0; i < 3; i++) {
+          const [x, z] = at(
+            0.1 - u * 0.6 + (i - 1) * radius * 0.35,
+            (step % 2 ? 1 : -1) * (stance + 0.12 + u * 0.2 * i * radius),
+          );
+          add(
+            puffs,
+            x,
+            ground(x, z) + 0.05 + 0.2 * u * radius,
+            z,
+            (0.07 + 0.13 * radius) * sin(PI * u ** 0.5) * g.walk * shrink,
+            i,
+            i * 2,
+          );
+        }
+      }
+    }
+  }
+
   function update(dt, camera, player) {
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(
@@ -953,10 +1169,10 @@ export function makeTroop(scene, goblins) {
         camera.matrixWorldInverse,
       ),
     );
-    stars.count = puffs.count = leaves.count = 0;
+    stars.count = puffs.count = leaves.count = chips.count = 0;
     const cx = camera.position.x - player.x,
       cz = camera.position.z - player.z;
-    goblins.forEach((g, i) => {
+    foes.forEach((g, i) => {
       let rig = rigs[i];
       if (rig.kind !== g.kind) {
         rig.hero.removeFromParent();
@@ -982,7 +1198,7 @@ export function makeTroop(scene, goblins) {
           0,
           1.15,
         ),
-        wide = g.kind === "brute" ? 0.55 : 0;
+        wide = girth[g.kind] ?? 0;
       const off = hypot(x - along * cx, z - along * cz),
         close = hypot(x - cx, z - cz);
       const clear = along
@@ -1002,15 +1218,26 @@ export function makeTroop(scene, goblins) {
       rig.material.transparent = rig.veil < 0.99;
       rig.material.opacity = rig.material.transparent ? rig.veil : 1;
       body.castShadow = d < shadows;
+      if (rig.stone) {
+        poseGolem(q, g, rig, dt, !was);
+        settle(g, rig, q, dt, !was);
+        applyGolem(q, g, rig, floor, clear);
+        rubble(g, i, rig, floor, clear);
+        return;
+      }
       shape(g, rig);
-      settle(g, rig, dt, !was);
+      settle(g, rig, p, dt, !was);
       apply(g, rig, floor, clear);
       trimmings(g, rig, floor, clear);
     });
-    for (const mesh of [stars, puffs, leaves]) {
+    for (const mesh of [stars, puffs, leaves, chips]) {
       mesh.visible = mesh.count > 0;
       if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
     }
+    if (chips.count) chips.instanceColor.needsUpdate = true;
   }
-  return { update, crown: (kind) => goblinModel(kind).crown };
+  return {
+    update,
+    crown: (kind) => (golem(kind) ? golemModel : goblinModel)(kind).crown,
+  };
 }

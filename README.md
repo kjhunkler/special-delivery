@@ -6,15 +6,21 @@ New players start beside the market cart. Follow the gold footprints to the wing
 
 Follow the exit arrow, then look for the straw hat. The wheat gate leads to the farm. Run and jump when the arrow lights up, or take the path around the rail. Give Barley the seeds with the green hand to earn a medal. This first trip is peaceful.
 
-After the first trip, keep delivering for coins. Residents work at their stations and set out what they make. A green bubble means the parcel is ready. Take it with the green hand and follow its picture to whoever has the gold bubble. The satchel holds three parcels, shown by the three dots on its button. Touch a parcel inside to be led to its recipient. Tap the large red cross or anywhere outside to close the satchel.
+After the first trip, keep delivering for coins. At any time a few residents have an order. They work at their stations and set out what they make, while everyone else goes about their day. A green bubble means the parcel is ready. Take it with the green hand and follow its picture to whoever has the gold bubble. The satchel holds three parcels, shown by the three dots on its button. Touch a parcel inside to be led to its recipient. Tap the large red cross or anywhere outside to close the satchel.
 
 A green bubble with a cart means the order fills the handcart. Bring the empty cart beside the maker, load it, and haul it to the recipient. The goods ride in the bed and are pictured on its sides. There is always another delivery.
+
+After three deliveries, guards and mountain or forest folk sometimes ask for help: a red bubble shows a foe with one dot for each to defeat. Accept with the green hand. The dots under the purse fill as foes fall. Return to the same resident for the coins when their bubble turns gold. These requests take no room in the satchel, and two can run at once.
+
+To cancel a parcel, cartload or request, open the satchel and touch its small bin twice. Nothing is paid and nobody minds.
 
 The farmland beyond the wheat gate has ten farmers, crops, an orchard, a pond and animals in fenced pens. Jump a fence or use its gate. Tap an animal to say hello. Sound effects start with the first touch. The speaker in the satchel turns them off.
 
 The pine gate leads into the dark forest. Three residents live there in lantern-lit clearings, where goblins never go. Elsewhere goblins guard their camps. The courier has no health to lose: a hit knocks him back and gives him a fright. Small goblins with slings fall in four swings, clubbers in six, and shield carriers in eight once the third swing of a combination, a lunge or a jump attack opens their guard. The great brutes take sixteen. A jump attack hits three times as hard and stuns. Glowing circles show where a blow or a mushroom will land. Roll out, or bat a slung acorn back. Defeated goblins vanish and drop coins, which fly to the courier. The camera leans toward the nearest goblin during a fight, and dragging takes over at once.
 
-For a detour, follow the clock tower uphill to the castle or turn around for the fountain and sun gate. The other buildings and the sun gate are still closed.
+The sun gate leads up into the mountains. Tor, Garnet and Edel live on lamp-lit terraces that golems never enter. Rollers curl up and bowl down a marked lane, so step aside. Hurlers lob rocks at a marked circle. Crystal golems turn swings away from every side until a third swing, a lunge or a jump attack cracks them. The colossus takes twenty swings.
+
+For a detour, follow the clock tower uphill to the castle or turn around for the fountain and sun gate. The other buildings are still closed.
 
 Tap the courier while he's standing still to make him turn, grin and wave. He turns back on his own. Moving or starting an action interrupts the greeting.
 

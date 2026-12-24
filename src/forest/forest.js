@@ -682,7 +682,7 @@ export function makeForest(scene) {
     flicker = flames(land);
 
   return (p, camera, time = 0) => {
-    land.visible = p.x < -20;
+    land.visible = p.x < -20 && p.z < 46;
     if (!land.visible) return;
     const c = camera.position;
     tall.position.y = -16 * (1 - smoothstep(-p.x, 20, 30));

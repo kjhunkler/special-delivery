@@ -2,6 +2,9 @@ import { goods, makers, bagSize, cartSize } from "./goods.js";
 import { cast } from "./folk/cast.js";
 
 // The shafts keep the courier further away when hauling.
+// Only a few residents want something at any one time.
+export const offers = 4;
+const away = ({ x, z }) => x < -42 || z > 42;
 const reach = 2.95,
   haulReach = 4.2,
   cartReach = 5.4;
@@ -15,25 +18,60 @@ export function reward({ good, from, to, count = 1 }) {
   return count * (goods[good].value + Math.floor(trip / 12));
 }
 
-// Residents rest, work, then hold on to what they made until the courier
-// collects it. Collecting starts the next round, so there is always another
-// delivery. Every third batch of a bulk good needs the handcart.
-export function makeOrders() {
+// Most residents go about their day. A few at a time work on an order and
+// hold on to it until the courier collects it. Then the turn passes to
+// someone else, so there is always another delivery. Every third batch of a
+// bulk good needs the handcart.
+export function makeOrders({ random = Math.random } = {}) {
   let coins = 0,
     delivered = 0,
     serial = 0,
     small = 0,
     load = null,
     tracked = null,
-    target = null;
+    target = null,
+    turns = 0,
+    lull = 0;
   const bag = [];
   const jobs = new Map();
   Object.entries(makers).forEach(([name, good], i) => {
     if (!homes.has(name)) return;
-    const job = { name, good, batch: i, rest: 2 + (i % 5), work: 0, last: 0 };
+    const job = {
+      name,
+      good,
+      batch: i,
+      rest: 0,
+      work: 0,
+      last: 0,
+      turn: 0,
+      active: false,
+    };
     jobs.set(name, job);
-    if (i % 4 !== 3) finish(job);
   });
+  // Two parcels stand ready on the first day, close to the start.
+  for (const name of ["Brioche", "Marigold"]) finish(jobs.get(name));
+
+  const taken = () =>
+    [...jobs.values()].filter((j) => j.ready || j.active).length;
+  // Pass the turn to someone who hasn't had one lately. Keep the wilds to
+  // one order at a time, and out of it until the courier knows the job.
+  function appoint() {
+    const waiting = [...jobs.values()].filter((j) => {
+      if (j.ready || j.active || j.rest > 0) return false;
+      if (!away(homes.get(j.name))) return true;
+      return (
+        delivered >= 8 &&
+        ![...jobs.values()].some(
+          (o) => (o.ready || o.active) && away(homes.get(o.name)),
+        )
+      );
+    });
+    waiting.sort((a, b) => a.turn - b.turn);
+    const job = waiting[Math.floor(random() * Math.min(6, waiting.length))];
+    if (!job) return;
+    job.active = true;
+    job.turn = ++turns;
+  }
 
   function finish(job) {
     const { to, bulk } = goods[job.good];
@@ -43,6 +81,7 @@ export function makeOrders() {
     );
     job.batch++;
     job.work = 0;
+    job.active = false;
     job.ready = {
       id: ++serial,
       good: job.good,
@@ -55,7 +94,8 @@ export function makeOrders() {
     const job = jobs.get(order.from);
     job.ready = null;
     job.last = delivered;
-    job.rest = 7 + (job.batch % 4) * 2;
+    job.rest = 30;
+    lull = Math.max(lull, 5);
   }
 
   const waitingFor = (name) =>
@@ -92,7 +132,7 @@ export function makeOrders() {
     apart(p, homes.get(o[key])) -
     (key === "from" ? 4 * Math.min(25, delivered - jobs.get(o.from).last) : 0) +
     // The goblin woods can wait until the courier knows the job.
-    (homes.get(o[key]).x < -42 && delivered < 8 ? 90 : 0);
+    (away(homes.get(o[key])) && delivered < 8 ? 90 : 0);
   function choose(p, cart, reserved) {
     if (tracked) {
       const order = [load, ...bag].find((o) => o?.id === tracked);
@@ -122,9 +162,24 @@ export function makeOrders() {
     return next ? { order: next, to: false } : big ? { cart: true } : null;
   }
 
+  // Give up on an order. Nobody minds, and nothing is paid.
+  function cancel(id) {
+    const i = bag.findIndex((o) => o.id === id);
+    let order = null;
+    if (load?.id === id) {
+      order = load;
+      load = null;
+    } else if (i >= 0) [order] = bag.splice(i, 1);
+    if (!order) return null;
+    if (tracked === id) tracked = null;
+    target = null;
+    return order;
+  }
+
   return {
     bag,
     jobs,
+    cancel,
     get coins() {
       return coins;
     },
@@ -174,13 +229,14 @@ export function makeOrders() {
     // Work only gets done while the resident is standing at their station.
     advance(dt, present = () => true) {
       const finished = [];
+      lull -= dt;
+      if (lull <= 0 && taken() < offers) {
+        appoint();
+        lull = 4 + random() * 5;
+      }
       for (const job of jobs.values()) {
-        if (job.ready) continue;
-        if (job.rest > 0) {
-          job.rest -= dt;
-          continue;
-        }
-        if (!present(job.name)) continue;
+        job.rest = Math.max(0, job.rest - dt);
+        if (!job.active || !present(job.name)) continue;
         job.work += dt / (11 + (job.batch % 3) * 3);
         if (job.work < 1) continue;
         finish(job);
@@ -190,7 +246,7 @@ export function makeOrders() {
     },
     duty(name) {
       const job = jobs.get(name);
-      if (job && !job.ready && job.rest <= 0) return "work";
+      if (job?.active) return "work";
       return job?.ready || waitingFor(name) ? "wait" : null;
     },
     badge(name) {
@@ -260,9 +316,12 @@ export function makeOrders() {
       load = valid(saved.load, cartSize);
       for (const job of jobs.values()) {
         job.ready = null;
+        job.active = false;
         job.batch += delivered;
       }
       for (const o of list(saved.ready)) {
+        // Older saves had something waiting at nearly every door.
+        if (taken() >= offers) break;
         const order = valid(o, o?.count === cartSize ? cartSize : 1);
         if (order) jobs.get(order.from).ready = order;
       }

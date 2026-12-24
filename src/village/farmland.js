@@ -869,7 +869,7 @@ export function makeFarmland(parent) {
   }));
 
   return (p, camera) => {
-    land.visible = p.x > 20;
+    land.visible = p.x > 20 && p.z < 46;
     if (!land.visible) return;
     for (const { o, box } of cutaways) o.visible = !hides(box, p, camera);
     canopies.forEach((tree, i) => {

@@ -12,7 +12,7 @@ export const goods = {
   letter: good(
     "Letter",
     4,
-    "Pearl Sorrel Clay Indigo Barley Flint Juniper Rowan",
+    "Pearl Sorrel Clay Indigo Barley Flint Juniper Rowan Tor",
   ),
   bread: good("Bread", 5, "Pip Pearl Moss Copper Lark Hazel", "Moss Saffron"),
   flowers: good("Flowers", 5, "Pearl Indigo Mina Lark Dew"),
@@ -31,6 +31,8 @@ export const goods = {
   hay: good("Hay", 5, "Clover Fern Rusty", "Clover Fern"),
   wood: good("Firewood", 9, "Copper Brioche Rowan", "Copper Saffron"),
   berry: good("Berries", 9, "Brioche Pip Posy Rowan"),
+  gem: good("Gemstone", 12, "Copper Sorrel Saffron Tor", "Copper Saffron"),
+  cheese: good("Cheese", 10, "Brioche Pearl Quill Tor", "Saffron Moss"),
   honey: good("Honey", 8, "Brioche Sorrel Lark Quill"),
 };
 export const goodIds = Object.keys(goods);
@@ -56,6 +58,8 @@ export const makers = {
   Dew: "honey",
   Bram: "wood",
   Willow: "berry",
+  Garnet: "gem",
+  Edel: "cheese",
 };
 
 export const bagSize = 3;

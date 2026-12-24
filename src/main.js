@@ -25,7 +25,9 @@ import { makeCombatFx } from "./combat/fx.js";
 import { makeTroop } from "./combat/troop.js";
 import { makeReactions } from "./combat/reactions.js";
 import { clearVillage } from "./village/layout.js";
-import { blocked } from "./forest/woods.js";
+import { blocked as behindTree } from "./forest/woods.js";
+import { blocked as behindRock } from "./peaks/crags.js";
+import { makeHunts } from "./hunts.js";
 const $ = (q) => document.querySelector(q),
   canvas = $("canvas"),
   dialog = $("dialog"),
@@ -53,6 +55,18 @@ const p = new T.Vector3(),
   pointers = new Map();
 const outside = makeMotion(p, cart);
 const orders = makeOrders();
+const hunts = makeHunts();
+// What each resident is busy with, and the picture over their head.
+const board = {
+  duty: (name) => orders.duty(name) ?? hunts.duty(name),
+  badge(name) {
+    const mine = orders.badge(name),
+      hunt = hunts.badge(name);
+    return mine?.mode === "want" || hunt?.mode !== "done"
+      ? (mine ?? hunt)
+      : hunt;
+  },
+};
 const sound = makeSound();
 const hammering = new Set(["smith", "potter", "baker"]);
 const townsfolk = makeTownsfolk(
@@ -61,7 +75,7 @@ const townsfolk = makeTownsfolk(
   p,
   outside,
   cart,
-  orders,
+  board,
   (r, distance) =>
     distance < 14 &&
     sound.play(hammering.has(r.person.role) ? "work-hammer" : "work-soft", {
@@ -76,9 +90,38 @@ const quest = makeDelivery();
 const room = makeSortingRoom();
 const lobby = new T.Vector3();
 const insideMotion = makeMotion(lobby, null, clearRoom);
-const errand = makeErrand(scene, room, rig, quest, townsfolk, orders);
-const hud = makeHud(orders, quest, sound, closePack);
-const combat = makeCombat({ clear: clearVillage, blocked });
+const combat = makeCombat({
+  clear: clearVillage,
+  blocked: (x1, z1, x2, z2) =>
+    (Math.max(z1, z2) > 43 ? behindRock : behindTree)(x1, z1, x2, z2),
+});
+const errand = makeErrand(
+  scene,
+  room,
+  rig,
+  quest,
+  townsfolk,
+  orders,
+  hunts,
+  combat,
+);
+const hud = makeHud({
+  orders,
+  hunts,
+  quest,
+  sound,
+  pick(type, id) {
+    orders.track(type === "order" ? id : null);
+    hunts.track(type === "hunt" ? id : null);
+    closePack();
+  },
+  cancel(type, id) {
+    if (!(type === "hunt" ? hunts : orders).cancel(id)) return;
+    sound.play("quest-cancel");
+    hud.refresh();
+    save();
+  },
+});
 const purse = makePurse();
 const troop = makeTroop(scene, combat.goblins);
 const fx = makeCombatFx(scene, combat, purse, troop.crown);
@@ -95,6 +138,15 @@ const react = makeReactions({
   earn(streak) {
     if (streak) save();
     else orders.earn(1);
+  },
+  defeated(kind) {
+    const moved = hunts.defeated(kind);
+    if (!moved.length) return;
+    hud.drawHunts(moved);
+    const [{ got, count }] = moved;
+    if (moved.some(hunts.done)) sound.play("quest-done");
+    else sound.play("quest-tick", { pitch: 1 + (0.5 * got) / count });
+    save();
   },
 });
 let inside = false,
@@ -124,7 +176,25 @@ const reserved = () => (quest.stage === "seeds" ? 1 : 0);
 function job() {
   // Finish lifting the cart before the hand does anything else.
   if (inside || (cart.held && cart.lift < 1)) return null;
-  return orders.interaction(p, townsfolk.find, cart, reserved());
+  const parcel = orders.interaction(p, townsfolk.find, cart, reserved());
+  if (parcel?.mode === "hand" || parcel?.mode === "unload") return parcel;
+  const hunt = hunts.interaction(p, townsfolk.find);
+  return hunt?.mode === "reward" ? hunt : (parcel ?? hunt);
+}
+function enlist(mode) {
+  const deal = hunts.exchange(mode, p, townsfolk.find);
+  if (!deal) return;
+  const { hunt, paid } = deal;
+  const person = townsfolk.find(hunt.from);
+  motion.greet(Math.atan2(person.x - p.x, person.z - p.z));
+  if (paid) {
+    orders.earn(paid);
+    townsfolk.celebrate(person);
+    errand.reward(person, "good-coin", 1.8);
+    sound.play("quest-reward");
+  } else sound.play("quest-accept");
+  hud.refresh(paid);
+  save();
 }
 const bed = () => cart;
 function trade(mode) {
@@ -189,6 +259,7 @@ function use(mode) {
   }
   if (mode !== primary()) return;
   if (["collect", "hand", "load", "unload"].includes(mode)) return trade(mode);
+  if (mode === "accept" || mode === "reward") return enlist(mode);
   if (mode === "enter" || mode === "exit") return crossDoor();
   if (quest.exchange(mode, position, inside, townsfolk.farmer)) {
     const target = inside ? desk : townsfolk.farmer;
@@ -262,6 +333,8 @@ function updatePrimary() {
       hand: "Deliver the parcel",
       load: "Load the cart",
       unload: "Deliver the cartload",
+      accept: "Accept the challenge",
+      reward: "Collect the reward",
     }[mode],
   );
 }
@@ -271,7 +344,7 @@ function greetIfTouched(e) {
   if (errand.touched(e)) {
     if (
       mode === errand.action ||
-      (errand.icon?.startsWith("good-") && job()?.mode === mode)
+      (/^(good|foe)-/.test(errand.icon) && job()?.mode === mode)
     )
       use(mode);
     else if ($("#jump").classList.contains("prompt")) motion.action("jump");
@@ -453,7 +526,7 @@ document.onvisibilitychange = () => {
   else sound.resume();
 };
 addEventListener("pagehide", save);
-start(p, cart, quest, orders)
+start(p, cart, quest, orders, hunts)
   .catch(() => ($("#status").textContent = "Playing locally"))
   .finally(() => hud.refresh());
 setInterval(save, 2500);
@@ -502,6 +575,7 @@ function frame(t) {
       const r = townsfolk.find(name);
       sound.play("ready", { distance: Math.hypot(r.x - p.x, r.z - p.z) });
     }
+    hunts.advance(dt, quest.stage === "delivered" && orders.delivered >= 3);
     townsfolk.update(dt);
     animals.update(dt);
     parcels.update(dt, p);

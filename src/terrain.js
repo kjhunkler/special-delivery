@@ -1,8 +1,11 @@
 import { MathUtils } from "three";
+import { slope } from "./peaks/slopes.js";
 
 // The castle stands on a rise at the north end of town. The market,
-// homes, fountain and perimeter streets have level foundations.
+// homes, fountain and perimeter streets have level foundations. South of
+// the sun gate the land climbs into the mountains.
 export function ground(x, z) {
+  if (z > 42) return slope(x, z);
   if (z >= -21 || Math.abs(x) >= 23) return 0;
   const { smoothstep } = MathUtils;
   const start = 21 + 4.25 * smoothstep(Math.abs(x), 12.6, 17);
@@ -16,23 +19,26 @@ export function ground(x, z) {
 
 export function constrainWalls(p, radius = 0.4) {
   const edge = 42 - radius;
-  // The tower bases on either side form a short passage. At both ends a
-  // traveller outside the opening slides along the wall instead of
-  // snapping through.
-  const side = Math.sign(p.x),
-    x = Math.abs(p.x);
-  if (x > edge) {
+  // The tower bases on either side of a gate form a short passage. At both
+  // ends a traveller outside the opening slides along the wall instead of
+  // snapping through. There are gates in the east, west and south.
+  const south = p.z > Math.abs(p.x);
+  const along = south ? "z" : "x",
+    across = south ? "x" : "z";
+  const side = Math.sign(p[along]),
+    out = Math.abs(p[along]);
+  if (out > edge && (south || out >= Math.abs(p.z))) {
     const width = 2.45 - radius;
     const far = 45.325 + radius;
-    if (x >= far) return;
-    const overlap = Math.abs(p.z) - width;
+    if (out >= far) return;
+    const overlap = Math.abs(p[across]) - width;
     if (overlap <= 0) return;
-    if (overlap < Math.min(x - edge, far - x)) {
-      p.z = Math.sign(p.z) * width;
+    if (overlap < Math.min(out - edge, far - out)) {
+      p[across] = Math.sign(p[across]) * width;
       return;
     }
-    if (x > (edge + far) * 0.5) {
-      p.x = side * far;
+    if (out > (edge + far) * 0.5) {
+      p[along] = side * far;
       return;
     }
   }

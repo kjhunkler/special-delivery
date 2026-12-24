@@ -1,5 +1,6 @@
 import { ground, constrainWalls } from "../terrain.js";
 import { clearForest } from "../forest/woods.js";
+import { clearPeaks } from "../peaks/crags.js";
 import { clearFarm } from "./farm.js";
 
 // Origins are at the centre of the front wall, +Z faces the street.
@@ -122,6 +123,11 @@ const outward = (site, p) =>
 
 export function clearVillage(p, radius = 0.4) {
   constrainWalls(p, radius);
+  if (p.z > 42 && p.z > Math.abs(p.x)) {
+    clearPeaks(p, radius);
+    constrainWalls(p, radius);
+    return;
+  }
   if (Math.abs(p.x) > 42) {
     if (p.x > 0) clearFarm(p, radius);
     else clearForest(p, radius);

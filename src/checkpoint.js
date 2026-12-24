@@ -3,7 +3,8 @@ import { clearVillage } from "./village/layout.js";
 // The deployed checkpoint reducer accepts a disk of radius 18. Leave the
 // central 16 units and all existing town points unchanged. Beyond the
 // farthest town corner use the remaining fraction for the farmland in the
-// east and the forest in the west, which both reach 109 units out. Cloud saves made in the first, smaller farm decode
+// east, the forest in the west and the mountains in the south, which all
+// reach 109 units out. Cloud saves made in the first, smaller farm decode
 // further along the same bearing. clearVillage() keeps them on open ground.
 // Device saves (including the cart) always keep full world coordinates.
 const farthest = 110;

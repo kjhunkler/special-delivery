@@ -1,11 +1,26 @@
 import { MathUtils } from "three";
-import { camps, havens, bounds } from "../forest/trails.js";
+import * as forest from "../forest/trails.js";
+import * as peaks from "../peaks/trails.js";
 import { kinds, acts } from "./foes.js";
 
 const { damp, clamp } = MathUtils;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const ranged = (g) => g.kind === "slinger" || g.kind === "bomber";
+const ranged = (g) => kinds[g.kind].far;
+// Foes keep a few steps back from the town gate.
+const regions = [
+  {
+    ...forest,
+    limits: { ...forest.bounds, east: -47.5 },
+    open: (p) => p.x < -44,
+  },
+  { ...peaks, limits: { ...peaks.bounds, north: 47.5 }, open: (p) => p.z > 44 },
+];
+export const camps = regions.flatMap((region) =>
+  region.camps.map((camp) => ({ ...camp, region })),
+);
+const sheltered = (p) =>
+  regions.some(({ havens }) => havens.some((h) => apart(h, p) < h.r));
 const down = (g) => g.act === "fall" || g.act === "gone";
 const busy = (g) => g.act === "windup" || g.act === "strike";
 
@@ -24,7 +39,7 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
   camps.forEach((camp, c) => {
     camp.foes.forEach((kind, i) => {
       const a = (i / camp.foes.length) * Math.PI * 2 + c;
-      const spread = kind === "brute" ? 0.2 : 0.6;
+      const spread = kinds[kind].heavy ? 0.2 : 0.6;
       const home = {
         x: camp.x + Math.sin(a) * camp.r * spread,
         z: camp.z + Math.cos(a) * camp.r * spread,
@@ -53,7 +68,9 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
       lean: 0,
       look: 0,
       aggro: false,
-      shieldUp: g.kind === "guard",
+      shieldUp: !!kinds[g.kind].guard,
+      cracked: 0,
+      dash: null,
       time: g.id * 1.7,
       health: kinds[g.kind].health,
       felt: 0,
@@ -87,7 +104,9 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
     const dx = g.x - from.x,
       dz = g.z - from.z,
       d = Math.hypot(dx, dz) || 1;
-    const facing = Math.cos(wrap(Math.atan2(-dx, -dz) - g.yaw)) > 0.2;
+    const facing =
+      kind.guard === "all" ||
+      Math.cos(wrap(Math.atan2(-dx, -dz) - g.yaw)) > 0.2;
     if (g.shieldUp && facing && !heavy) {
       g.pushX = (dx / d) * 1.6;
       g.pushZ = (dz / d) * 1.6;
@@ -98,7 +117,7 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
     g.health -= amount;
     g.flash = 1;
     g.lean = 1;
-    const weight = g.kind === "brute" ? 0.22 : heavy ? 1.5 : 1;
+    const weight = kind.heavy ? 0.22 : heavy ? 1.5 : 1;
     g.pushX = (dx / d) * 4.6 * weight;
     g.pushZ = (dz / d) * 4.6 * weight;
     if (g.health <= 0) {
@@ -107,15 +126,20 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
       return true;
     }
     say(broken ? "break" : "hit", g, { amount, heavy });
-    if (broken) stun(g, 1.3);
+    if (broken) {
+      // Crystal takes a while to grow back.
+      g.cracked = kind.guard === "all" ? 7 : 0;
+      stun(g, kind.guard === "all" ? 2.2 : 1.3);
+    }
     // The brute shrugs it off and keeps coming.
-    else if (g.act !== "stunned" && g.kind !== "brute") begin(g, "hurt");
+    else if (g.act !== "stunned" && !kind.heavy) begin(g, "hurt");
     return true;
   }
   function stun(g, seconds) {
     if (down(g)) return;
     begin(g, "stunned");
-    g.stun = g.kind === "brute" ? seconds * 0.6 : seconds;
+    g.stun = kinds[g.kind].heavy ? seconds * 0.6 : seconds;
+    g.dash = null;
     say("stun", g);
   }
 
@@ -193,14 +217,19 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
       });
       return say("sling", g);
     }
-    if (g.kind === "bomber") {
+    if (kind.dash) {
+      g.dash = { x: Math.sin(g.yaw), z: Math.cos(g.yaw), hit: false };
+      return say("roll", g);
+    }
+    if (kind.far) {
       const { x, z } = g.mark;
-      bombs.push({ from: { x: g.x, z: g.z }, x, z, t: 0, r: kind.area });
+      const rock = g.kind === "hurler";
+      bombs.push({ from: { x: g.x, z: g.z }, x, z, t: 0, r: kind.area, rock });
       return say("lob", g);
     }
-    say(g.kind === "brute" ? "stomp" : "swipe", g, { at: { ...g.mark } });
+    say(kind.heavy ? "stomp" : "swipe", g, { at: { ...g.mark } });
     // A well-timed jump clears the ground shock of the great club.
-    if (g.kind === "brute" && p.y > 0.55) return;
+    if (kind.heavy && p.y > 0.55) return;
     if (apart(g.mark, p) < kind.area + 0.32) strikeCourier(g, p, state);
   }
 
@@ -233,13 +262,33 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
   function settle(g) {
     const { radius } = kinds[g.kind];
     clear(g, radius);
-    g.x = clamp(g.x, bounds.west + radius, -47.5);
+    const { limits, havens } = camps[g.camp].region;
+    g.x = clamp(g.x, limits.west + radius, limits.east - radius);
+    g.z = clamp(g.z, limits.north + radius, limits.south - radius);
     for (const h of havens) {
       const d = apart(g, h),
         r = h.r + radius;
       if (d >= r || !d) continue;
       g.x = h.x + ((g.x - h.x) * r) / d;
       g.z = h.z + ((g.z - h.z) * r) / d;
+    }
+  }
+
+  // Bowl along the lane until it ends, or a rock stops the show.
+  function bowl(g, p, dt, state) {
+    const { dash, strike: length, radius } = kinds[g.kind];
+    const steps = Math.ceil((dash * dt) / length / 0.3);
+    const step = (dash * dt) / length / steps;
+    for (let i = 0; i < steps && g.dash; i++) {
+      const x = g.x,
+        z = g.z;
+      g.x += g.dash.x * step;
+      g.z += g.dash.z * step;
+      settle(g);
+      const moved = (g.x - x) * g.dash.x + (g.z - z) * g.dash.z;
+      if (!g.dash.hit && p.y < 0.7 && apart(g, p) < radius + 0.5)
+        g.dash.hit = strikeCourier({ x, z }, p, state);
+      if (moved < step * 0.3) stun(g, 1.6);
     }
   }
 
@@ -279,7 +328,7 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
     say("windup", g);
   }
 
-  function think(g, p, dt, attackers) {
+  function think(g, p, dt, attackers, state) {
     const kind = kinds[g.kind],
       camp = camps[g.camp];
     if (g.act === "windup") {
@@ -288,8 +337,9 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
       if (g.t < 0.66 || !g.mark) {
         turn(g, Math.atan2(p.x - g.x, p.z - g.z), dt, 8);
         const reach = Math.min(kind.radius + kind.reach * 0.62, apart(g, p));
-        g.mark =
-          g.kind === "bomber"
+        g.mark = kind.dash
+          ? { x: g.x, z: g.z, lane: kind.dash, yaw: g.yaw }
+          : kind.far
             ? { x: p.x, z: p.z }
             : {
                 x: g.x + Math.sin(g.yaw) * reach,
@@ -305,11 +355,13 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
       if (g.t >= 1) begin(g, "chase");
       return;
     }
-    const length = acts[g.act];
+    if (g.dash && g.act === "strike") bowl(g, p, dt, state);
+    const length = (g.act === "strike" && kind.strike) || acts[g.act];
     if (length) {
       g.t += dt / length;
       if (g.t < 1) return;
       if (g.act === "strike") {
+        g.dash = null;
         g.cool = (ranged(g) ? 1.5 : 0.7) + random() * 0.9;
         return void begin(g, "recover");
       }
@@ -317,8 +369,7 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
     }
     g.t += dt;
     if (g.act === "chase") {
-      const safe = havens.some((h) => apart(h, p) < h.r);
-      if (safe || apart(camp, p) > camp.r + 11 || apart(g, p) > 17) {
+      if (sheltered(p) || apart(camp, p) > camp.r + 11 || apart(g, p) > 17) {
         g.aggro = false;
         return void begin(g, "retreat");
       }
@@ -343,8 +394,7 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
 
   function advance(dt, p, state, cart) {
     if (dt <= 0) return;
-    const inWoods = p.x < -44;
-    const hidden = havens.some((h) => apart(h, p) < h.r);
+    const hidden = sheltered(p);
     blows(p, state);
 
     const attackers = { near: 0, far: 0 };
@@ -371,12 +421,12 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
         }
       } else {
         const calm = !g.aggro && g.act !== "retreat";
-        if (calm && inWoods && !hidden && d < 8.5) {
+        if (calm && !hidden && d < 8.5 && camps[g.camp].region.open(p)) {
           if (!blocked(g.x, g.z, p.x, p.z))
             for (const o of goblins)
               if (o.camp === g.camp && apart(o, g) < 10) notice(o);
         }
-        if (think(g, p, dt, attackers) === "strike") strike(g, p, state);
+        if (think(g, p, dt, attackers, state) === "strike") strike(g, p, state);
       }
       if (g.pushX || g.pushZ) {
         g.x += g.pushX * dt;
@@ -401,7 +451,7 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
       for (const o of goblins)
         if (o !== g && !down(o) && Math.abs(o.x - g.x) < 2)
           part(o.x, o.z, radius + kinds[o.kind].radius);
-      if (p.y < 1) part(p.x, p.z, radius + 0.42);
+      if (p.y < 1 && !g.dash) part(p.x, p.z, radius + 0.42);
       part(cart.x, cart.z, radius + 1.05);
       g.walk = damp(g.walk, g.moving, 12, dt);
       g.phase +=
@@ -410,8 +460,11 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
         dt *
         (kinds[g.kind].radius > 0.5 ? 3.5 : 4.5);
       g.y = g.act === "alert" ? 0.5 * Math.sin(Math.PI * clamp(g.t, 0, 1)) : 0;
+      g.cracked = Math.max(0, g.cracked - dt);
       g.shieldUp =
-        g.kind === "guard" && ["idle", "alert", "chase"].includes(g.act);
+        !!kinds[g.kind].guard &&
+        !g.cracked &&
+        ["idle", "alert", "chase"].includes(g.act);
       if (g.aggro && d < 15) near++;
     }
 
@@ -467,13 +520,13 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
   function burn(dt, p, state) {
     for (let i = bombs.length - 1; i >= 0; i--) {
       const b = bombs[i];
-      const landed = b.t >= 0.36;
+      const landed = b.rock || b.t >= 0.36;
       // Airborne for the first third, then a second or so of fizzing.
-      b.t += dt / 1.9;
+      b.t += dt / (b.rock ? 1.15 : 1.9);
       if (!landed && b.t >= 0.36) events.push({ type: "fuse", x: b.x, z: b.z });
       if (b.t < 1) continue;
       bombs.splice(i, 1);
-      events.push({ type: "boom", x: b.x, z: b.z });
+      events.push({ type: b.rock ? "crash" : "boom", x: b.x, z: b.z });
       if (apart(b, p) < b.r + 0.2 && p.y < 1.3) strikeCourier(b, p, state);
       // Careless goblins get caught as well.
       for (const g of goblins)
@@ -493,7 +546,7 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
         wrap(Math.atan2(g.x - p.x, g.z - p.z) - state.facing),
       );
       // A raised club matters more than whoever is merely standing around.
-      const threat = (busy(g) ? 2.2 : 0) + (g.kind === "brute" ? 1.2 : 0);
+      const threat = (busy(g) ? 2.2 : 0) + (kinds[g.kind].heavy ? 1.2 : 0);
       const score = d + off * 1.3 - threat - (g === target ? 1.6 : 0);
       if (score < best) {
         best = score;
@@ -505,6 +558,7 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
 
   return {
     goblins,
+    camps,
     shots,
     bombs,
     advance,

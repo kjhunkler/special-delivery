@@ -2,6 +2,7 @@ import * as T from "three";
 import { ground } from "../terrain.js";
 import { kinds } from "./foes.js";
 import { coinGeometry, makeAcorn, makeBomb } from "./goblin-models.js";
+import { makeRock } from "./golem-models.js";
 
 const { smoothstep, clamp } = T.MathUtils;
 const flat = (color, opacity) =>
@@ -88,7 +89,14 @@ export function makeCombatFx(scene, combat, purse, crown) {
       return model;
     });
   const acorns = pool(makeAcorn, 6),
-    mushrooms = pool(makeBomb, 5);
+    mushrooms = pool(makeBomb, 5),
+    rocks = pool(makeRock, 4);
+  // A lane down which a golem is about to roll.
+  const strip = new T.PlaneGeometry(2, 1)
+    .translate(0, 0.5, 0)
+    .rotateX(Math.PI / 2);
+  const lanes = instances(strip, flat(0xff5a2e, 0.3), 4),
+    laneFill = instances(strip, flat(0xff3b1f, 0.45), 4);
 
   // Two sprites each: a dark frame and the health left inside it.
   const bars = Array.from({ length: 7 }, () =>
@@ -155,7 +163,17 @@ export function makeCombatFx(scene, combat, purse, crown) {
     },
     update(dt, p, time) {
       dummy.rotation.set(0, 0, 0);
-      for (const mesh of [warn, fill, rim, lock, shock, spark, gold])
+      for (const mesh of [
+        warn,
+        fill,
+        rim,
+        lock,
+        shock,
+        spark,
+        gold,
+        lanes,
+        laneFill,
+      ])
         mesh.count = 0;
       const mark = ({ x, z, r }, t) => {
         const y = ground(x, z) + 0.06;
@@ -166,7 +184,24 @@ export function makeCombatFx(scene, combat, purse, crown) {
       for (const g of combat.goblins)
         // A slinger's warning is the twirling sling itself.
         if (g.act === "windup" && g.mark && g.kind !== "slinger")
-          if (g.kind !== "bomber") mark(g.mark, g.t);
+          if (g.mark.lane) {
+            const { x, z, r, lane: length, yaw } = g.mark,
+              y = ground(x, z) + 0.12;
+            // Tilt the strip to lie along a slope.
+            const end = ground(
+              x + Math.sin(yaw) * length,
+              z + Math.cos(yaw) * length,
+            );
+            dummy.rotation.set(
+              -Math.atan2(end - y + 0.12, length),
+              yaw,
+              0,
+              "YXZ",
+            );
+            put(lanes, x, y, z, r, 1, length);
+            put(laneFill, x, y + 0.01, z, r, 1, length * clamp(g.t, 0.02, 1));
+            dummy.rotation.set(0, 0, 0, "XYZ");
+          } else if (!kinds[g.kind].far) mark(g.mark, g.t);
       combat.bombs.forEach((b) => mark(b, b.t));
 
       const foe = combat.target;
@@ -209,7 +244,17 @@ export function makeCombatFx(scene, combat, purse, crown) {
         put(gold, c.x, ground(c.x, c.z) + c.y, c.z, size);
       }
       dummy.rotation.set(0, 0, 0);
-      for (const mesh of [warn, fill, rim, lock, shock, spark, gold]) {
+      for (const mesh of [
+        warn,
+        fill,
+        rim,
+        lock,
+        shock,
+        spark,
+        gold,
+        lanes,
+        laneFill,
+      ]) {
         mesh.visible = mesh.count > 0;
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -223,22 +268,29 @@ export function makeCombatFx(scene, combat, purse, crown) {
         model.rotation.set(time * 13, 0, time * 9);
         model.scale.setScalar(1.25);
       });
-      mushrooms.forEach((model, i) => {
-        const b = combat.bombs[i];
-        model.visible = !!b;
-        if (!b) return;
-        const t = Math.min(1, b.t / 0.36);
+      for (const model of [...mushrooms, ...rocks]) model.visible = false;
+      let m = 0,
+        n = 0;
+      for (const b of combat.bombs) {
+        const model = b.rock ? rocks[n++] : mushrooms[m++];
+        if (!model) continue;
+        model.visible = true;
+        const t = b.rock ? b.t : Math.min(1, b.t / 0.36);
         const x = b.from.x + (b.x - b.from.x) * t,
           z = b.from.z + (b.z - b.from.z) * t;
         model.position.set(
           x,
-          ground(x, z) + 1.7 * (1 - t) + 2.6 * Math.sin(Math.PI * t),
+          ground(x, z) +
+            1.7 * (1 - t) +
+            (b.rock ? 3.6 : 2.6) * Math.sin(Math.PI * t),
           z,
         );
         const fizz = t === 1 ? 0.16 * Math.sin(time * (14 + 26 * b.t)) : 0;
-        model.scale.setScalar(1 + fizz + (t === 1 ? 0.35 * b.t : 0));
-        model.rotation.set(0, time, t < 1 ? t * 9 : 0);
-      });
+        model.scale.setScalar(
+          b.rock ? 1.5 : 1 + fizz + (t === 1 ? 0.35 * b.t : 0),
+        );
+        model.rotation.set(b.rock ? t * 7 : 0, time, t < 1 ? t * 9 : 0);
+      }
       drawBars(dt, p);
     },
   };

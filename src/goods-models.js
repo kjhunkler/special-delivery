@@ -47,6 +47,28 @@ function ribbed() {
   return geo;
 }
 
+// Unshared corners keep each cut of a gem flat.
+function facets(top, bottom, height) {
+  const geo = new T.CylinderGeometry(top, bottom, height, 8, 1, true);
+  const flat = geo.toNonIndexed();
+  flat.computeVertexNormals();
+  return flat;
+}
+
+// A slice of a cheese, lying flat with its tip at the origin.
+function slice(from, to, r, depth) {
+  const shape = new T.Shape();
+  shape.moveTo(0, 0);
+  const steps = Math.ceil((to - from) / 0.32);
+  for (let i = 0; i <= steps; i++) {
+    const a = from + ((to - from) * i) / steps;
+    shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  return new T.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).rotateX(
+    -Math.PI / 2,
+  );
+}
+
 const shapes = {
   letter(o) {
     soft(o, 0xffeab0, 0, 0.19, 0, 0.54, 0.38, 0.07);
@@ -612,6 +634,75 @@ const shapes = {
       nub(o, leaf, s * 0.1, 0.29, s * 0.07, 0.07, 0.018, 0.045).rotation.z =
         s * 0.4;
   },
+  gem(o) {
+    piece(o, facets(0.27, 0.012, 0.3), 0xff3d74, 0, 0.15, 0);
+    piece(o, facets(0.16, 0.27, 0.12), 0xff5b8c, 0, 0.36, 0);
+    cone(o, 0xffa9c4, 0, 0.42, 0, 0.162, 0.008, 1, 8);
+  },
+  cheese(o) {
+    const gap = 0.42,
+      front = -Math.PI / 2;
+    piece(
+      o,
+      slice(front + gap, front - gap + 2 * Math.PI, 0.27, 0.17),
+      0xffe08a,
+    );
+    // The rind wraps the wheel and leaves the cut faces pale.
+    for (const [y, h] of [
+      [0.085, 0.172],
+      [0.085, 0.05],
+    ])
+      piece(
+        o,
+        new T.CylinderGeometry(
+          h > 0.1 ? 0.273 : 0.28,
+          h > 0.1 ? 0.273 : 0.28,
+          h,
+          18,
+          1,
+          true,
+          gap,
+          2 * (Math.PI - gap),
+        ),
+        h > 0.1 ? 0xf0a01f : 0xd9641f,
+        0,
+        y,
+        0,
+      );
+    const wedge = group(o, 0.02, 0.172, -0.06);
+    wedge.rotation.y = 0.5;
+    piece(wedge, slice(front - gap, front + gap, 0.27, 0.15), 0xffd34d);
+    piece(
+      wedge,
+      new T.CylinderGeometry(0.273, 0.273, 0.15, 4, 1, true, -gap, 2 * gap),
+      0xf0a01f,
+      0,
+      0.075,
+      0,
+    );
+    for (const [d, y, r] of [
+      [0.1, 0.05, 0.02],
+      [0.18, 0.1, 0.026],
+    ])
+      for (const s of sides)
+        nub(
+          wedge,
+          0xc9811b,
+          s * d * Math.sin(gap),
+          y,
+          d * Math.cos(gap),
+          r,
+          r,
+          r,
+        );
+    settle(wedge);
+    for (const [d, y, r] of [
+      [0.12, 0.11, 0.022],
+      [0.2, 0.06, 0.028],
+    ])
+      for (const s of sides)
+        nub(o, 0xc9811b, s * d * Math.sin(gap), y, d * Math.cos(gap), r, r, r);
+  },
   honey(o) {
     form(
       o,
@@ -707,34 +798,69 @@ function picture(key, paint) {
 }
 
 // The bubble's pointer ends at the bottom centre of its square texture.
+function bubble(c, rim) {
+  const outline = new Path2D(
+    "M58 14H198Q236 14 236 52V174Q236 212 198 212H154L128 246 102 212H58Q20 212 20 174V52Q20 14 58 14Z",
+  );
+  c.lineJoin = "round";
+  for (const [color, width] of [
+    ["#57291b", 26],
+    [rim, 16],
+  ]) {
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.stroke(outline);
+  }
+  c.fillStyle = "#fffaf0";
+  c.fill(outline);
+}
+function disc(c, x, y, r, fill, width) {
+  c.beginPath();
+  c.arc(x, y, r, 0, Math.PI * 2);
+  c.fillStyle = fill;
+  c.strokeStyle = "#57291b";
+  c.lineWidth = width;
+  c.fill();
+  c.stroke();
+}
+
 export function goodBadge(id, mode = "ready") {
   return picture(id + ":" + mode, (c, map) => {
-    const rim = mode === "want" ? "#ffb71b" : "#43b649";
-    const bubble = new Path2D(
-      "M58 14H198Q236 14 236 52V174Q236 212 198 212H154L128 246 102 212H58Q20 212 20 174V52Q20 14 58 14Z",
-    );
-    c.lineJoin = "round";
-    for (const [color, width] of [
-      ["#57291b", 26],
-      [rim, 16],
-    ]) {
-      c.strokeStyle = color;
-      c.lineWidth = width;
-      c.stroke(bubble);
-    }
-    c.fillStyle = "#fffaf0";
-    c.fill(bubble);
+    bubble(c, mode === "want" ? "#ffb71b" : "#43b649");
     if (mode === "ready") return stamp(c, map, id, 46, 31, 164);
     stamp(c, map, id, 28, 22, 150, () => {
-      c.beginPath();
-      c.arc(197, 172, 46, 0, Math.PI * 2);
-      c.fillStyle = "#fff0bd";
-      c.strokeStyle = "#57291b";
-      c.lineWidth = 8;
-      c.fill();
-      c.stroke();
+      disc(c, 197, 172, 46, "#fff0bd", 8);
       if (mode === "want") stamp(c, map, "coin", 153, 128, 88);
       else stamp(c, map, "cart", 161, 137, 72);
+    });
+  });
+}
+
+// A quest to defeat `count` foes of a kind or family, one pip for each.
+export function huntBadge(foe, count, mode = "offer") {
+  const done = mode === "done",
+    total = T.MathUtils.clamp(Math.round(count) || 1, 1, 6);
+  return picture(["hunt", foe, total, done].join(":"), (c, map) => {
+    bubble(c, done ? "#ffc21f" : "#f0522b");
+    for (let i = 0; i < total; i++) {
+      const x = 128 + (i - (total - 1) / 2) * 33;
+      disc(c, x, 188, 12.5, done ? "#43b649" : "#ffd9c2", 5);
+      if (!done) continue;
+      c.beginPath();
+      c.moveTo(x - 6, 188);
+      c.lineTo(x - 1.5, 193);
+      c.lineTo(x + 6, 183);
+      c.strokeStyle = "#ffffff";
+      c.lineWidth = 5;
+      c.lineCap = "round";
+      c.stroke();
+    }
+    stamp(c, map, "foe-" + foe, 53, 20, 150, () => {
+      disc(c, 53, 47, 32, "#fff0bd", 6);
+      stamp(c, map, "swords", 31, 25, 44);
+      if (!done) return;
+      disc(c, 201, 135, 40, "#fff0bd", 6);
+      stamp(c, map, "coin", 163, 97, 76);
     });
   });
 }

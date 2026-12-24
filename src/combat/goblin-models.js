@@ -17,7 +17,7 @@ const steel = 0x8794a3,
   gum = 0x4a1626;
 
 // Values past one stay bright on the shaded side, so eyes seem to glow.
-const glow = (hex, power) => new T.Color(hex).multiplyScalar(power);
+export const glow = (hex, power) => new T.Color(hex).multiplyScalar(power);
 const eyeshine = glow(0xffd92e, 1.55),
   ember = glow(0xff5a1c, 1.35),
   spot = glow(0xffe68a, 1.6),
@@ -124,7 +124,7 @@ export const builds = {
 };
 
 const balls = new Map();
-function blob(o, c, x, y, z, w, h = w, d = w, n = 8, m = 5) {
+export function blob(o, c, x, y, z, w, h = w, d = w, n = 8, m = 5) {
   const key = n * 100 + m;
   if (!balls.has(key)) balls.set(key, new T.SphereGeometry(1, n, m));
   return piece(o, balls.get(key), c, x, y, z, w, h, d);
@@ -139,7 +139,7 @@ function dome(o, c, x, y, z, w, h, d, n = 5, m = 6) {
 const lidShape = new T.SphereGeometry(1, 8, 2, 0, 2 * PI, 0, PI / 2);
 
 // Triangles from a list of points, counter-clockwise from the front.
-function facets(o, c, points, index) {
+export function facets(o, c, points, index) {
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(points.flat(), 3));
   g.setIndex(index);
@@ -227,7 +227,7 @@ function bomb(o, r, fine) {
   blob(o, fizz, 0, r * 1.24, 0, r * 0.15, r * 0.15, r * 0.15, 5, 2);
 }
 const projectiles = new Map();
-function projectile(parent, build) {
+export function projectile(parent, build) {
   if (!projectiles.has(build)) {
     const o = new T.Group();
     build(o);
@@ -1189,12 +1189,9 @@ function solid({ index, attributes: { position } }) {
   return keep;
 }
 
-// Every vertex follows one joint and is stored relative to it, so a goblin is
+// Every vertex follows one joint and is stored relative to it, so a foe is
 // a single draw and all of a kind share the same geometry.
-const models = new Map();
-export function goblinModel(kind) {
-  if (models.has(kind)) return models.get(kind);
-  const { b, rig, legs } = construct(kind);
+export function skinned(rig, inspect) {
   const nodes = [];
   rig.traverse((o) => {
     if (o.isGroup && o !== rig) nodes.push(o);
@@ -1216,10 +1213,8 @@ export function goblinModel(kind) {
     g.setIndex(solid(g));
     g.setAttribute("skinIndex", new T.BufferAttribute(indices, 4));
     g.setAttribute("skinWeight", new T.BufferAttribute(weights, 4));
-    if (o.name === "head") {
-      g.computeBoundingBox();
-      b.top = g.boundingBox.max.y;
-    }
+    g.computeBoundingBox();
+    inspect(o, g.boundingBox);
     geometries.push(g);
   });
   const joints = nodes.map((o) => ({
@@ -1227,23 +1222,32 @@ export function goblinModel(kind) {
     parent: nodes.indexOf(o.parent),
     at: o.position.toArray(),
   }));
+  return { joints, material, geometry: mergeGeometries(geometries) };
+}
+
+const models = new Map();
+export function goblinModel(kind) {
+  if (models.has(kind)) return models.get(kind);
+  const { b, rig, legs } = construct(kind);
+  const parts = skinned(rig, (o, bounds) => {
+    if (o.name === "head") b.top = bounds.max.y;
+  });
   const model = {
     kind,
     build: b,
     legs,
-    joints,
-    material,
-    geometry: mergeGeometries(geometries),
+    ...parts,
     crown: (legs + b.neck[0] + b.top) * b.size,
   };
   models.set(kind, model);
   return model;
 }
 
-export function makeGoblin(parent, kind, tint = 0xffffff) {
-  const model = goblinModel(kind);
+export const makeGoblin = (parent, kind, tint) =>
+  embody(parent, "Goblin " + kind, goblinModel(kind), tint);
+export function embody(parent, name, model, tint = 0xffffff) {
   const hero = group(parent);
-  hero.name = "Goblin " + kind;
+  hero.name = name;
   // Turn first, then topple.
   hero.rotation.order = "YXZ";
   const joints = {};
@@ -1256,7 +1260,7 @@ export function makeGoblin(parent, kind, tint = 0xffffff) {
   });
   for (const { o, parent } of bones)
     (parent < 0 ? hero : bones[parent].o).add(o);
-  // One material each, made once, lets a single goblin flash.
+  // One material each, made once, lets a single foe flash.
   const material = model.material.clone();
   material.color.set(tint);
   material.emissive.set(0xfff6dd);
@@ -1277,7 +1281,7 @@ export function makeGoblin(parent, kind, tint = 0xffffff) {
   body.castShadow = body.receiveShadow = true;
   body.raycast = () => {};
   hero.add(body);
-  return { kind, model, hero, body, joints, material };
+  return { kind: model.kind, model, hero, body, joints, material };
 }
 
 export function starGeometry() {
