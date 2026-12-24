@@ -1,6 +1,6 @@
 import * as T from "three";
 import { group, box, soft, cone, oval, bake, piece, form } from "./model.js";
-import { ground } from "./meadow.js";
+import { ground } from "./terrain.js";
 import { gripZ, gripHeight, radius, track } from "./cart.js";
 
 const walnut = 0x693321,

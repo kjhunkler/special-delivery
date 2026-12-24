@@ -1,6 +1,6 @@
 import * as T from "three";
 import { group } from "./model.js";
-import { ground } from "./meadow.js";
+import { ground } from "./terrain.js";
 
 function arc() {
   const geometry = new T.BufferGeometry(),

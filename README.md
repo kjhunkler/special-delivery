@@ -1,12 +1,16 @@
 # Special Delivery
 
-[Play the meadow](https://kjhunkler.github.io/special-delivery/) · [Development plan](PLAN.md) · [Agent guide](AGENTS.md)
+[Play Special Delivery](https://kjhunkler.github.io/special-delivery/) · [Development plan](PLAN.md) · [Agent guide](AGENTS.md)
+
+New players start beside the market cart. Follow the clock tower uphill to the castle, turn around for the fountain and sun gate, or take the side streets to the pine and wheat gates. The winged letter marks the post office. The buildings and gates are closed for now.
 
 Tap the courier while he's standing still to make him turn, grin and wave. He turns back on his own. Moving or starting an action interrupts the greeting.
 
 Drag anywhere on the left to walk. Drag empty space on the right to orbit. Jump with the arrow, roll with the loop, tap the sword to practice swings or pull and release to aim. Open the satchel for optional email login. On desktop use WASD, Space, left Shift, J and B. In iPad Safari choose Share → Add to Home Screen for the standalone view.
 
-This prototype saves meadow position. Guest and signed-in slots are separate. On reconnect an existing cloud checkpoint wins over local changes. Wait for Connected in the satchel before moving to restore a remote checkpoint. Offline conflict resolution and real device testing remain open.
+Walk to the cart and tap the green hand to take the handles. Move forward to pull or back up to push. The amber hand parks it. While hauling, both hands are occupied and jump and roll are disabled.
+
+The game saves your town position and parked cart on the device. Guest and signed-in slots are separate. The cloud checkpoint covers the courier only. On reconnect an existing cloud checkpoint wins over local changes. Wait for Connected in the satchel before moving to restore a remote checkpoint. Offline conflict resolution and real device testing remain open.
 
 ## Development
 

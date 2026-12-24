@@ -1,5 +1,6 @@
 import { MathUtils } from "three";
-import { clearRails, ground } from "./meadow.js";
+import { ground } from "./terrain.js";
+import { clearVillage } from "./village/layout.js";
 
 export const drawLength = 1.85;
 export const track = 0.76;
@@ -24,9 +25,8 @@ const { clamp, damp, smoothstep } = MathUtils;
 const angleBetween = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 function clear(x, z, r) {
-  if (Math.hypot(x, z) > 18) return false;
   const point = { x, z, y: 0 };
-  clearRails(point, r);
+  clearVillage(point, r);
   return point.x === x && point.z === z;
 }
 
@@ -36,7 +36,6 @@ function fits(x, z, yaw) {
   const dx = drawLength * Math.sin(yaw),
     dz = drawLength * Math.cos(yaw);
   return (
-    Math.hypot(x, z) <= 17.9 &&
     clear(x, z, 1.04) &&
     clear(x + dx * 0.53, z + dz * 0.53, 0.75) &&
     clear(x + dx, z + dz, 0.61)
@@ -80,7 +79,7 @@ export function makeCart() {
       if (cart.held || !cart.near(p)) return;
       const toward = Math.atan2(p.x - cart.x, p.z - cart.z);
       // Present the handles to a child approaching from either side.
-      // Fall back to the parked heading beside a fence.
+      // Fall back to the parked heading beside a building.
       targetYaw = cart.yaw;
       if (
         Math.abs(angleBetween(toward, cart.yaw)) > 0.64 &&

@@ -84,7 +84,12 @@ function tower(parent, x, z, h, r) {
     window.rotation.y = a;
     arch(window, 0, 0, 0, 0.227, 0.942, shadow);
     arch(window, 0, 0.04, 0.026, 0.153, 0.902, 0x232947);
+    if ((j + Math.abs(x)) % 3 === 1) {
+      box(window, 0xffbd49, 0, 0.54, 0.107, 0.195, 0.856, 0.028);
+      box(window, dark, 0, 0.7, 0.124, 0.22, 0.06, 0.024);
+    }
     box(window, rim, 0, 0, 0.04, 0.5, 0.12, 0.22);
+    box(window, stone, 0, -0.482, 0.01, 0.24, 0.327, 0.217);
     // Keep all the arched windows in the same draw as the stonework.
     window.updateMatrix();
     for (const detail of [...window.children]) {
@@ -93,6 +98,9 @@ function tower(parent, x, z, h, r) {
     }
     parent.remove(window);
   }
+  // The high keep and the gate towers wear narrow gilded eaves.
+  if (x === 0 || Math.abs(x) === 4)
+    cone(parent, gold, x, h - 0.065, z, 1.24 * r, 0.09, 1, 16);
   for (let i = 0; i < 5; i++) {
     const base = r * (1.36 - i * 0.266);
     const y = h + 0.1 + i * r * 0.391;
@@ -113,76 +121,116 @@ function tower(parent, x, z, h, r) {
   flag(parent, x, h + r * 2.09, z);
 }
 
-function cottage(parent, x, y, z, s) {
-  const house = group(parent, x, y, z);
-  house.rotation.y = -s * 0.41;
-  box(house, 0xffcf8c, 0, 1.96, 0, 5.8, 3.9, 4.47);
-  const roof = 0xbb4530;
-  for (const side of [-1, 1]) {
-    for (let j = 0; j < 3; j++) {
-      box(
-        house,
-        j === 2 ? 0xd55833 : roof,
-        side * (2.75 - j * 1.11),
-        4.19 + j * 0.95,
-        0,
-        1.72,
-        0.246,
-        5.37,
-      ).rotation.z = -side * 0.718;
-    }
-    for (const k of [-1, 1])
-      box(house, oak, side * 2.82, 1.95, k * 2.21, 0.23, 3.91, 0.23);
-    for (const y of [0.48, 2.24, 3.66])
-      box(house, oak, 0, y, side * 2.201, 5.84, 0.19, 0.17);
-    for (const y of [0.81, 2.62]) {
-      box(house, dark, side * 1.68, y + 0.366, 2.252, 0.925, 0.947, 0.14);
-      box(house, 0xffc04f, side * 1.68, y + 0.366, 2.327, 0.701, 0.767, 0.036);
-      box(house, oak, side * 1.68, y + 0.366, 2.356, 0.077, 0.83, 0.074);
-      box(house, oak, side * 1.68, y + 0.398, 2.356, 0.83, 0.077, 0.074);
-      box(house, oak, side * 1.68, y - 0.14, 2.374, 1.26, 0.112, 0.342);
-    }
+function keep(castle) {
+  box(castle, stone, 0, 4, -29, 13, 8, 6);
+  for (let i = -1; i <= 1; i++) tower(castle, i * 5, -28, i ? 9.66 : 12, 2.25);
+  // A pair of narrow spires frame the main tower between the larger roofs.
+  for (const x of [-2.5, 2.5]) {
+    const z = -26.36;
+    cone(castle, stone, x, 8.5, z, 0.537, 1.95, 1, 8);
+    arch(castle, x, 8.37, z + 0.49, 0.137, 0.682, dark);
+    cone(castle, rim, x, 9.42, z, 0.643, 0.19, 1, 8);
+    cone(castle, trim, x, 9.56, z, 0.784, 0.119, 1, 8);
+    cone(castle, 0x3b69a5, x, 10.36, z, 0.784, 1.51, 0, 8);
+    rock(castle, gold, x, 11.11, z, 0.127, 0.183, 0.127);
   }
-  const gable = new T.Shape();
-  gable.moveTo(-2.9, 0);
-  gable.lineTo(2.9, 0);
-  gable.lineTo(0, 2.52);
-  gable.closePath();
+}
+
+function clockHouse(castle) {
+  const center = 6.24;
+  box(castle, stone, 0, 3.36, -22.99, 4.61, 6.72, 2.69);
+  for (const y of [4.83, 6.62])
+    box(castle, rim, 0, y, -21.547, 4.75, 0.19, 0.24);
+  const pediment = new T.Shape();
+  pediment.moveTo(-2.31, 0);
+  pediment.lineTo(2.31, 0);
+  pediment.lineTo(0, 1.96);
+  pediment.closePath();
   piece(
-    house,
-    new T.ExtrudeGeometry(gable, { depth: 4.47, bevelEnabled: false }),
-    0xffcf8c,
+    castle,
+    new T.ExtrudeGeometry(pediment, { depth: 2.69, bevelEnabled: false }),
+    stone,
     0,
-    3.84,
-    -2.235,
+    6.72,
+    -24.335,
   );
   for (const side of [-1, 1]) {
+    const pitch = -side * 0.704;
+    box(castle, slate, side * 1.15, 7.74, -22.86, 3.43, 0.23, 3.65).rotation.z =
+      pitch;
+    box(castle, trim, side * 1.15, 7.69, -21, 3.43, 0.26, 0.14).rotation.z =
+      pitch;
     box(
-      house,
-      oak,
-      side * 0.968,
-      4.495,
-      2.251,
-      0.146,
-      2.228,
-      0.128,
-    ).rotation.z = -side * 0.87;
-    box(house, oak, side * 1.41, 5.062, 2.294, 3.91, 0.176, 0.17).rotation.z =
-      -side * 0.718;
+      castle,
+      gold,
+      side * 1.15,
+      7.72,
+      -20.91,
+      3.43,
+      0.084,
+      0.066,
+    ).rotation.z = pitch;
   }
-  box(house, oak, 0, 4.34, 2.24, 0.19, 4.34, 0.18);
-  arch(house, 0, 0, 2.241, 0.68, 1.35, oak);
-  box(house, shadow, 1.73, 5.48, -1.17, 0.69, 2.67, 0.7);
-  box(house, 0x7d5144, 1.73, 6.85, -1.17, 0.89, 0.234, 0.91);
-  bake(house);
+  // Nested rims cast real shadows over the enamel dial. All parts, including
+  // the hands, stay in the single static draw for the distant castle.
+  for (const [color, radius, z, depth] of [
+    [shadow, 1.445, -21.357, 0.62],
+    [trim, 1.397, -21.03, 0.147],
+    [gold, 1.318, -20.937, 0.12],
+    [0xffe595, 1.224, -20.87, 0.069],
+    [0x193354, 1.14, -20.852, 0.063],
+  ])
+    cone(castle, color, 0, center, z, radius, depth, 1, 24).rotation.x =
+      Math.PI / 2;
+  for (let j = 0; j < 12; j++) {
+    const a = (j * Math.PI) / 6;
+    const major = j % 3 === 0;
+    box(
+      castle,
+      gold,
+      Math.sin(a) * 0.949,
+      center + Math.cos(a) * 0.949,
+      -20.79,
+      major ? 0.129 : 0.084,
+      major ? 0.31 : 0.16,
+      0.07,
+    ).rotation.z = -a;
+  }
+  for (const [angle, length] of [
+    [-0.99, 0.575],
+    [Math.PI / 3, 0.796],
+  ]) {
+    box(
+      castle,
+      rim,
+      (Math.sin(angle) * length) / 2,
+      center + (Math.cos(angle) * length) / 2,
+      -20.691,
+      0.124,
+      length,
+      0.112,
+    ).rotation.z = -angle;
+  }
+  box(castle, gold, 0, center, -20.602, 0.273, 0.273, 0.145).rotation.z =
+    Math.PI / 4;
+  box(castle, red, 0, center, -20.517, 0.124, 0.124, 0.093).rotation.z =
+    Math.PI / 4;
+  box(castle, gold, 0, 8.68, -20.935, 0.399, 0.399, 0.31).rotation.z =
+    Math.PI / 4;
 }
 
 export function makeCastle(scene) {
-  const castle = group(scene, 0, 0, -7.5);
-  box(castle, stone, 0, 4, -29, 13, 8, 6);
-  for (let i = -1; i <= 1; i++) tower(castle, i * 5, -28, i ? 9.66 : 12, 2.25);
+  const castle = group(scene, 0, 2.35, -13.1);
+  castle.name = "Royal keep";
+  box(castle, shadow, 0, -1.23, -25.3, 29, 2.5, 6.4);
+  keep(castle);
   box(castle, 0xd1b69d, 0, 2.5, -23, 29, 5, 2);
-  for (let i = -14; i <= 14; i++) box(castle, rim, i, 5.35, -23, 0.63, 0.7, 2);
+  for (let i = -14; i <= 14; i++) {
+    if (Math.abs(i) < 3) continue;
+    box(castle, stone, i, 5.3, -23, 0.63, 0.6, 2);
+    box(castle, rim, i, 5.612, -23, 0.752, 0.17, 2.19);
+    box(castle, stone, i, 4.52, -21.946, 0.318, 0.54, 0.236);
+  }
   for (const y of [0.42, 4.81])
     box(castle, shadow, 0, y, -21.93, 29, 0.32, 0.26);
   for (let i = 0; i < 10; i++)
@@ -199,6 +247,7 @@ export function makeCastle(scene) {
           0.021,
         );
     }
+  clockHouse(castle);
   for (const s of [-1, 1]) {
     tower(castle, s * 4, -22, 7.26, 1.85);
     tower(castle, s * 11, -23, 6.48, 1.622);
@@ -209,8 +258,30 @@ export function makeCastle(scene) {
     box(castle, gold, s * 4, 4.97, -20.04, 1.46, 0.119, 0.104);
     box(castle, gold, s * 4, 3.964, -20.028, 0.527, 0.527, 0.034).rotation.z =
       0.785;
-    cottage(castle, s * 10.58, 0, -20.37, s);
-    cottage(castle, s * 16.95, 0.12, -24.1, s);
+    for (const edge of [-1, 1]) {
+      box(
+        castle,
+        gold,
+        s * 4 + edge * 0.47,
+        3.97,
+        -20.057,
+        0.058,
+        1.978,
+        0.039,
+      );
+      box(
+        castle,
+        gold,
+        s * 4 + edge * 0.236,
+        2.74,
+        -20.057,
+        0.058,
+        0.719,
+        0.039,
+      ).rotation.z = (-edge * Math.PI) / 4;
+    }
+    box(castle, 0xffedaa, s * 4, 3.964, -20, 0.218, 0.218, 0.048).rotation.z =
+      Math.PI / 4;
   }
   arch(castle, 0, 0, -21.588, 2.129, 2.57, shadow);
   arch(castle, 0, 0, -21.43, 1.762, 2.57, dark);
@@ -220,19 +291,25 @@ export function makeCastle(scene) {
       height = 2.54 + Math.sqrt(1.55 ** 2 - x * x);
     box(castle, 0x502e2a, x, height / 2, -21.22, 0.037, height, 0.066);
   }
-  for (let i = 0; i < 13; i++) {
-    const angle = (i * Math.PI) / 12;
-    box(
-      castle,
-      i % 2 ? rim : stone,
-      1.986 * Math.cos(angle),
-      2.57 + 1.986 * Math.sin(angle),
-      -21.403,
-      0.447,
-      0.427,
-      0.31,
-    ).rotation.z = angle;
+  // Wedge stones meet at the arch shoulders without square gaps.
+  const wedge = new T.Shape();
+  wedge.moveTo(1.774, -0.17);
+  wedge.lineTo(2.21, -0.212);
+  wedge.lineTo(2.21, 0.212);
+  wedge.lineTo(1.774, 0.17);
+  wedge.closePath();
+  const voussoir = new T.ExtrudeGeometry(wedge, {
+    depth: 0.346,
+    bevelEnabled: false,
+  });
+  for (let i = 0; i < 15; i++) {
+    const block = piece(castle, voussoir, i % 2 ? rim : stone, 0, 2.57, -21.58);
+    block.rotation.z = ((i + 0.5) * Math.PI) / 15;
   }
+  box(castle, rim, 0, 4.553, -21.248, 0.48, 0.583, 0.239);
+  box(castle, gold, 0, 4.545, -21.1, 0.263, 0.263, 0.135).rotation.z =
+    Math.PI / 4;
+  const knocker = new T.TorusGeometry(0.147, 0.041, 5, 12);
   for (const s of [-1, 1]) {
     for (let j = 0; j < 5; j++)
       box(
@@ -245,9 +322,29 @@ export function makeCastle(scene) {
         0.462,
         0.31,
       );
-    for (const y of [0.79, 2.36])
+    box(castle, rim, s * 1.986, 2.544, -21.363, 0.612, 0.176, 0.511);
+    box(castle, shadow, s * 1.986, 0.212, -21.397, 0.639, 0.422, 0.463);
+    for (const y of [0.79, 2.36]) {
       box(castle, dark, s * 0.843, y, -21.164, 1.324, 0.141, 0.116);
-    rock(castle, gold, s * 0.288, 1.619, -21.146, 0.114, 0.114, 0.114);
+      box(castle, dark, s * 0.217, y, -21.164, 0.203, 0.203, 0.115).rotation.z =
+        Math.PI / 4;
+      for (const x of [0.228, 0.819, 1.36])
+        box(castle, gold, s * x, y, -21.091, 0.078, 0.078, 0.049).rotation.z =
+          Math.PI / 4;
+    }
+    box(
+      castle,
+      dark,
+      s * 0.376,
+      1.623,
+      -21.206,
+      0.363,
+      0.363,
+      0.154,
+    ).rotation.z = Math.PI / 4;
+    rock(castle, gold, s * 0.376, 1.619, -21.106, 0.11, 0.11, 0.105);
+    piece(castle, knocker, gold, s * 0.376, 1.478, -21.05);
   }
   bake(castle);
+  return castle;
 }

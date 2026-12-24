@@ -20,7 +20,7 @@ test("outdoors leaves room for the whole courier and castle in both orientations
     camera.updateMatrixWorld();
     const foot = new Vector3().project(camera);
     const crown = new Vector3(0, 2.29, 0).project(camera);
-    const flag = new Vector3(0, 17.92, -35.5).project(camera);
+    const flag = new Vector3(0, 20.27, -41.1).project(camera);
     const portion = (crown.y - foot.y) / 2;
     assert.ok(portion > 0.21 && portion < 0.29);
     assert.ok(foot.y > -0.63 && foot.y < -0.38);
@@ -66,30 +66,30 @@ test("turn and simultaneous movement, aim and swing remain camera-relative", () 
   m.advance(0, 0, 1, 0);
   assert.ok(frozen.equals(p));
 });
-test("roll is repeatable across frame rates and cannot pass a rail", () => {
+test("roll is repeatable across frame rates and cannot pass a house", () => {
   for (const rate of [20, 30, 60, 120]) {
     const p = new Vector3(),
       m = makeMotion(p);
     m.action("roll");
     for (let i = 0; i < rate; i++) m.advance(1 / rate, 0, 0, 0);
     close(p.z, -4.15);
-    p.set(3, 0, 6);
+    p.set(3, 0, 5.6);
     m.aim(Math.PI / 2);
     m.aim(null);
     m.action("roll");
     for (let i = 0; i < rate; i++) m.advance(1 / rate, 0, 0, 0);
-    assert.ok(p.x < 5.3, "rail at " + rate + " fps");
+    assert.ok(p.x < 5.32, "house at " + rate + " fps");
   }
 });
-test("walk through an opening or jump the fence and land", () => {
-  for (const z of [0, 6]) {
-    const p = new Vector3(3, 0, z),
+test("run through the cross street or jump the bench and land", () => {
+  for (const z of [0, 13.35]) {
+    const p = new Vector3(3.39, 0, z),
       m = makeMotion(p);
     for (let i = 0; i < 60; i++) {
-      if (i === 11 && z === 6) m.action("jump");
+      if (i === 11 && z !== 0) m.action("jump");
       m.advance(1 / 60, 1, 0, 0);
     }
-    assert.ok(p.x > 7);
+    assert.ok(z === 0 ? p.x > 7 : p.x > 6.07);
     close(p.y, 0);
   }
 });

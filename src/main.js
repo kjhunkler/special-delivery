@@ -1,12 +1,12 @@
 import * as T from "three";
-import { scene } from "./world.js";
+import { scene, updateStreet } from "./world.js";
 import { makeCourier } from "./courier.js";
 import { makeEffects } from "./effects.js";
 import { pose } from "./pose.js";
 import { direction, makeMotion } from "./motion.js";
 import { followCamera } from "./camera.js";
 import { save, start } from "./save.js";
-import { ground } from "./meadow.js";
+import { ground } from "./terrain.js";
 import { makeCart } from "./cart.js";
 import { makeHandcart } from "./handcart.js";
 const $ = (q) => document.querySelector(q),
@@ -200,6 +200,7 @@ function frame(t) {
   const elevation = ground(p.x, p.z);
   rig.hero.position.set(p.x, elevation + p.y, p.z);
   orbit.update(p, dt, elevation, cart.lift);
+  updateStreet(p, camera, motion.state.time);
   const grips = drawCart(
     cart,
     p,

@@ -1,5 +1,6 @@
 import { MathUtils } from "three";
-import { clearRails, ground } from "./meadow.js";
+import { ground, constrainWalls } from "./terrain.js";
+import { clearVillage } from "./village/layout.js";
 
 export function direction(x, y, yaw) {
   const m = Math.max(1, Math.hypot(x, y));
@@ -9,11 +10,9 @@ export function direction(x, y, yaw) {
   ];
 }
 export function move(p, x, z) {
-  const a = p.x + x,
-    b = p.z + z,
-    k = Math.max(1, Math.hypot(a, b) / 18);
-  p.x = a / k;
-  p.z = b / k;
+  p.x += x;
+  p.z += z;
+  constrainWalls(p);
 }
 
 // Radians of the leg cycle per unit travelled at full speed.
@@ -166,7 +165,7 @@ export function makeMotion(p, cart) {
             (distance * Math.sin(state.facing)) / steps,
             (distance * Math.cos(state.facing)) / steps,
           );
-          clearRails(p);
+          clearVillage(p);
         }
       } else move(p, vx * dt, vz * dt);
       state.roll = roll > 0 ? 1 - roll / rollTime : 0;
@@ -188,8 +187,7 @@ export function makeMotion(p, cart) {
         state.effort = cart.effort;
         state.reverse = cart.reversing;
       }
-      clearRails(p);
-      move(p, 0, 0);
+      clearVillage(p);
       const gx = (ground(p.x + 0.1, p.z) - ground(p.x - 0.1, p.z)) * 5;
       const gz = (ground(p.x, p.z + 0.1) - ground(p.x, p.z - 0.1)) * 5;
       state.incline = gx * Math.sin(state.facing) + gz * Math.cos(state.facing);

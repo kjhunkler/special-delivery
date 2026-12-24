@@ -6,7 +6,8 @@ import { makeHandcart } from "../src/handcart.js";
 import { makeMotion } from "../src/motion.js";
 import { makeCourier } from "../src/courier.js";
 import { pose } from "../src/pose.js";
-import { ground, clearRails } from "../src/meadow.js";
+import { ground } from "../src/terrain.js";
+import { clearVillage } from "../src/village/layout.js";
 
 function hitch(z, yaw = Math.PI, x = 0) {
   const p = new Vector3(
@@ -39,7 +40,7 @@ test("a trip from the spawn offers the handles, blocks combat, and leaves a park
   assert.equal(m.state.aiming, false);
   assert.equal(m.state.air + m.state.roll + m.state.hit, 0);
   assert.ok(p.z < cart.z && cart.z < -4);
-  assert.ok(m.state.effort > 0.5);
+  assert.ok(Math.abs(m.state.effort) < 0.001, "market is level");
   const parked = { x: cart.x, z: cart.z, yaw: cart.yaw };
   const point = p.clone();
   m.advance(0, 1, 0, 0);
@@ -63,19 +64,24 @@ test("a trip from the spawn offers the handles, blocks combat, and leaves a park
 
 test("the load starts slowly, resists a climb, coasts to a stop and can be pushed back", () => {
   const speeds = [];
-  for (const z of [-3, 7, -10.5]) {
-    const { p, m, cart } = hitch(z);
-    m.advance(1 / 60, 0, -1, 0);
+  for (const [z, sign] of [
+    [-23, -1],
+    [7, -1],
+    [-29, 1],
+  ]) {
+    const { p, m, cart } = hitch(z, sign === 1 ? 0 : Math.PI);
+    m.advance(1 / 60, 0, sign, 0);
     assert.ok(m.state.speed < 0.1);
-    for (let i = 0; i < 30; i++) m.advance(1 / 60, 0, -1, 0);
+    for (let i = 0; i < 30; i++) m.advance(1 / 60, 0, sign, 0);
     speeds.push(m.state.speed);
     const release = p.z;
     for (let i = 0; i < 75; i++) m.advance(1 / 60, 0, 0, 0);
-    assert.ok(p.z < release - 0.08 && p.z > release - 0.65);
+    const coast = (p.z - release) * sign;
+    assert.ok(coast > 0.08 && coast < 0.65);
     assert.ok(m.state.speed < 0.001);
     const wheel = cart.wheels[0];
-    for (let i = 0; i < 55; i++) m.advance(1 / 60, 0, 1, 0);
-    assert.ok(p.z > release && cart.wheels[0] < wheel);
+    for (let i = 0; i < 55; i++) m.advance(1 / 60, 0, -sign, 0);
+    assert.ok((p.z - release) * sign < 0 && cart.wheels[0] < wheel);
     assert.ok(m.state.reverse);
   }
   const [uphill, flat, downhill] = speeds;
@@ -88,8 +94,8 @@ test("both hands track the grips over the crest and on a side slope", () => {
     draw = makeHandcart(scene),
     camera = new PerspectiveCamera();
   for (const [z, yaw, x] of [
-    [-1, Math.PI, 0],
-    [-5, -Math.PI / 2, 2],
+    [-19, Math.PI, 0],
+    [-26.3, Math.PI / 2, 13.5],
   ]) {
     const { cart, p, m } = hitch(z, yaw, x);
     for (let i = 0; i < 260; i++) {
@@ -106,15 +112,15 @@ test("both hands track the grips over the crest and on a side slope", () => {
   }
 });
 
-test("steering rolls the two wheels independently and stops the axle at a fence", () => {
+test("steering rolls the two wheels independently and stops the axle at a house", () => {
   for (const fps of [20, 60, 120]) {
-    const { cart, p, m } = hitch(8);
+    const { cart, p, m } = hitch(5.9);
     for (let i = 0; i < fps * 3; i++) {
       m.advance(1 / fps, 1, 0, 0);
       const axle = { x: cart.x, z: cart.z, y: 0 };
-      clearRails(axle, 1.04);
+      clearVillage(axle, 1.04);
       assert.equal(axle.x, cart.x);
-      assert.ok(p.x < 5.3);
+      assert.ok(p.x < 5.5);
     }
     assert.ok(Math.abs(cart.wheels[0] - cart.wheels[1]) > 1);
     assert.ok(cart.x > 1 && m.state.speed < 0.01);

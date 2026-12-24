@@ -13,6 +13,8 @@ Single-player third-person fantasy adventure for an iPad player who cannot read 
 
 ## 2 · First playable sandbox
 
+The practice meadow and fences were the original test space. The walled town in section 4 replaces them. Test rolls against houses, jumps over benches and loaded cart handling on the road up to the castle.
+
 - [x] Build a sunny practice meadow, third-person orbit camera and original dirty-blond boy. Check hair silhouette, satchel strap, clasp, boots and face from all angles.
 - [x] Give the courier an articulated stride, bending elbows and knees, layered hair, blinking eyes, a swinging satchel and scarf, and a wooden practice sword. Check jumps, landing, rolling and attack poses in the browser.
 - [x] Set the outdoor camera farther back and higher, smooth orbit and follow, and retain the former distances for interiors. The standing courier fills about 26% of landscape height and 24% in portrait. Camera presets live in src/camera.js.
@@ -23,7 +25,7 @@ Single-player third-person fantasy adventure for an iPad player who cannot read 
 - [x] Animate the hair tips and cowlick through running, jumping and landing. Match the planted boots to travel, soften knee extension and swing the arms clear of the satchel. Crouch, brace, tuck and recover during the existing 0.48-second dodge. Checked side and rear views, both browser orientations, boot contact, roll clearance and hair response at 20, 30, 60 and 120 fps.
 - [x] Add a two-wheel handcart beside the start and a hill on the castle road. Use the green hand to lift and amber hand to set down. Support forward pulling, backing up, heavier starts and turns, grade-dependent speed, and braced arms that follow the grips. The cart parks when released or reloaded. Checked pickup, steering, release, local guest restore and both browser orientations. Tests cover slope resistance, braking, grip contact and rail collisions.
 - [ ] Playtest cart pickup and backing up with a non-reader on iPad. Verify that the hand icons and disabled jump and roll controls make sense without help.
-- [ ] Test idle, run, jump, roll and practice swings on physical iPad hardware. Check camera occlusion against walls when adding walkable buildings. Trees currently stand beyond the camera's reach.
+- [ ] Test idle, run, jump, roll and practice swings on physical iPad hardware. Check camera cutaways along walls, at corners and under trees on hardware.
 - [ ] Left thumb creates a stick at contact. Right thumb taps jump or attack, drags attack to aim and releases to strike. Smaller roll and pack buttons stay within reach. Check cancellation and simultaneous inputs.
 - [ ] Art review before expansion. Compare a custom rigged GLB against licensed free scenery at actual camera distance. Prioritize the hero, use instancing and LOD for surroundings. Track license, transfer size, draw calls and iPad frame cost.
 
@@ -35,11 +37,19 @@ Single-player third-person fantasy adventure for an iPad player who cannot read 
 
 ## 4 · Castle village and beyond
 
-- [ ] Build the post office first. Walk across threshold, avoid camera clipping, exit to same street. Reuse for homes, shops, castle and farm buildings.
+- [x] Replace the starting meadow with an 84-unit-wide walkable town. Surround it with eight wall sections, corner towers and three closed gates. Use the sun for the south gate, wheat for the east and a pine for the west. The clock tower and castle road are north.
+- [x] Build original reusable post office, bakery, flower and produce stalls, six home designs across 32 residences, a fountain, tree planters, lamps and benches. Put a winged letter and red mailbox at the post office. Keep new scenery and its collision footprints together in src/village.
+- [x] Allow walking and hauling through the market and up the incline to the castle. Keep the courier visible by cutting away obstructing foreground buildings, trees and walls. Check camera angles, gates and cart access. Cover device checkpoints and the existing online coordinate range in tests.
+- [ ] Open the post office first. Make the double doors passable on foot, park the cart outside, walk across the threshold, use the indoor camera and exit to the same street. Reuse for homes, shops, castle and farm buildings.
+- [ ] Playtest navigation without reading. Check whether a child can find the post office by the seal, the fountain by turning around and the future farm road by the wheat gate.
 - [ ] Stream paths outward to farmland and open fields, giant-tree dark forest, mountain caves and misty swamp. Give each a distinct skyline, soundscape and return landmark. Test memory and traversal at region boundaries.
 
 ## Handoff
 
-The sandbox uses original procedural meshes. The courier has 21 meshes including the flexible hair and training sword. The meadow, backdrop, cart and courier total about 189k triangles before culling, effects and the shadow pass. Browser checks covered portrait and landscape, movement, cart handling, camera orbit, roll, attack and jump. Concurrent pointer events, cancellation and visibility reset were simulated. Twenty automated tests and the production build pass.
+The town uses original procedural artwork. No external models or textures were imported. The town, landscape, cart and courier total about 276k triangles before culling, effects and shadow passes. Repeated buildings and props share instanced geometry. The main production bundle is about 201 kB gzipped. Measure sustained frame time on iPad before adding more detail.
 
-Next verify email return and iPad controls and frame time. The dedicated client in the Fruit Wars project uses special-delivery-kjhunkler. The castle and cottages are scenery only. Use the indoor preset when the post office opens. Keep quests and full zones for subsequent milestones.
+Twenty-five automated tests and the production build passed. Browser previews covered the market, residential streets, the fountain, castle, gates, camera cutaways, portrait and landscape. Guest cart pickup, parking and reload worked in the browser. Simulations covered the nine production cache files, offline guest restore, concurrent pointer events, cancellation and visibility reset. The cart trip to the castle passed at 20, 60 and 120 fps. Physical iPad use, a real offline cold launch and authenticated cross-device restore remain unverified.
+
+The existing reducer still accepts checkpoints within radius 18. src/checkpoint.js maps outer streets into that range while keeping the central 16 units unchanged and using world coordinates on the device. Old cloud saves near the outer edge of the former meadow may move toward the new walls. Collision checks clear occupied lots. The cart stays device-local. The dedicated client in the Fruit Wars project uses special-delivery-kjhunkler.
+
+Next open the post office, then teach the first seed delivery. Keep the three outer gates closed until their destination areas are ready. Continue email return and iPad checks in parallel.

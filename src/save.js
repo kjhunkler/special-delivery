@@ -1,3 +1,4 @@
+import { onlinePoint, restorePoint } from "./checkpoint.js";
 import { UserManager, WebStorageStateStore } from "oidc-client-ts";
 const home = "https://kjhunkler.github.io/special-delivery/";
 const account = document.querySelector("#account"),
@@ -44,7 +45,7 @@ export function save() {
   if (point === last || !ready || busy) return;
   busy = true;
   db.reducers
-    .checkpoint({ x, z, revision: rev })
+    .checkpoint({ ...onlinePoint(player), revision: rev })
     .then(() => {
       rev++;
       last = point;
@@ -86,18 +87,7 @@ export async function start(p, cart) {
   try {
     local = JSON.parse(localStorage.getItem(key));
   } catch {}
-  const restore = (row) => {
-    if (
-      row &&
-      Number.isFinite(row.x) &&
-      Number.isFinite(row.z) &&
-      Math.hypot(row.x, row.z) <= 18.001
-    ) {
-      p.x = row.x;
-      p.z = row.z;
-    }
-  };
-  restore(local);
+  restorePoint(p, local);
   cart?.restore(local?.cart);
   handcart = cart;
   player = p;
@@ -143,7 +133,7 @@ export async function start(p, cart) {
           if (row) {
             if (p.x !== initial[0] || p.z !== initial[1])
               return show("Online save found. Reload and wait to restore.");
-            restore(row);
+            restorePoint(p, row, true);
             rev = row.revision;
             last = JSON.stringify({ x: p.x, z: p.z });
           }
