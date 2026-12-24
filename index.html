@@ -150,6 +150,12 @@
       <svg viewBox="0 0 64 64"><use /></svg><i></i>
     </div>
     <div id="hearts" aria-label="Three hearts">♥ ♥ ♥</div>
+    <div id="purse" role="status" aria-label="0 coins">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <use href="#good-coin" />
+      </svg>
+      <b class="coins">0</b>
+    </div>
     <div id="stick"><i></i></div>
     <div id="pad">
       <button id="jump" aria-label="Jump">
@@ -181,20 +187,50 @@
         </svg>
       </button>
       <button id="bag" aria-label="Backpack">
-        <img src="./bag.svg" alt="" />
+        <img src="./bag.svg" alt="" /><span id="pips"
+          ><i></i><i></i><i></i
+        ></span>
       </button>
     </div>
-    <dialog>
-      <button id="close" aria-label="Close">×</button
-      ><img src="./bag.svg" width="82" alt="" />
-      <h2>Satchel</h2>
-      <div class="slots">
-        <span
-          ><svg id="item" viewBox="0 0 64 64"><use /></svg></span
-        ><span></span><span></span>
+    <dialog aria-label="Backpack">
+      <div class="pack">
+        <header>
+          <img src="./bag.svg" alt="" />
+          <div class="purse">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <use href="#good-coin" />
+            </svg>
+            <b class="coins">0</b>
+          </div>
+          <svg
+            id="medal"
+            viewBox="0 0 64 64"
+            role="img"
+            aria-label="Medal"
+            hidden
+          >
+            <use href="#delivered" />
+          </svg>
+          <button id="sound" aria-label="Sound" aria-pressed="true">
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <path fill="currentColor" d="M7 18h8l11-9v30l-11-9H7Z" />
+              <path class="waves" d="M32 17q6 7 0 14M37 11q12 13 0 26" />
+              <path class="mute" d="m33 18 11 12m0-12L33 30" />
+            </svg>
+          </button>
+        </header>
+        <div class="slots"></div>
+        <div id="cartload" hidden></div>
+        <footer>
+          <p id="status" role="status"></p>
+          <button id="account">Email sign-in</button>
+        </footer>
       </div>
-      <p id="status" role="status"></p>
-      <button id="account">Email sign-in</button>
+      <button id="close" aria-label="Close backpack">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M12 12 36 36M36 12 12 36" />
+        </svg>
+      </button>
     </dialog>
     <script type="module" src="/src/main.js"></script>
   </body>

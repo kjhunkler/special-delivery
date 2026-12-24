@@ -1,3 +1,5 @@
+import { stations } from "../village/acres.js";
+
 // These names identify residents for future errands. Nothing in the game
 // requires reading them. The first greeting is their usual hello, the
 // others are replies to the player coming back or tapping again.
@@ -31,6 +33,31 @@ function resident(
     route,
     speed,
   };
+}
+
+function farmer(
+  name,
+  style,
+  scale,
+  width,
+  palette,
+  greetings,
+  pastimes,
+  stroll,
+  speed,
+) {
+  return resident(
+    name,
+    "farmer",
+    style,
+    scale,
+    width,
+    palette,
+    greetings,
+    pastimes,
+    [[...stations[name], 9], ...stroll],
+    speed,
+  );
 }
 
 // Stops are [x, z, facing in radians, seconds to linger]. The stretches
@@ -280,5 +307,120 @@ export const cast = [
       [14.85, -4.3, 0.53, 3],
     ],
     1.13,
+  ),
+
+  // The farmland. Each farmer starts at their station in acres.js and
+  // strolls along the lane in front of their animals or crops.
+  farmer(
+    "Clover",
+    "kerchief",
+    1.05,
+    1.06,
+    [0xffbd8a, 0x7a3f2a, 0x4a9fd4, 0x27537f, 0xfff1d2],
+    "wave laugh clap bow",
+    "laugh ponder wave",
+    [
+      [92.6, -17, Math.PI, 5],
+      [80.6, -16.9, 2.7, 4],
+    ],
+  ),
+  farmer(
+    "Hazel",
+    "hen",
+    1,
+    1.12,
+    [0xb06a43, 0x4d2b28, 0xe0703a, 0x8a3030, 0xffd252],
+    "cheer shy clap wave",
+    "clap wink ponder",
+    [[52.4, -17.1, Math.PI, 5]],
+  ),
+  farmer(
+    "Fern",
+    "hood",
+    1.09,
+    0.98,
+    [0x8d4c33, 0x2e2130, 0x4f9a58, 0x2b5b4a, 0xffe6b0],
+    "bow wave wink dance",
+    "ponder doze bow",
+    [
+      [50.2, 17, 0.2, 6],
+      [55.4, 16.8, -0.3, 3],
+    ],
+    1.02,
+  ),
+  farmer(
+    "Rusty",
+    "cap",
+    1.13,
+    1.2,
+    [0xffb184, 0xc4501f, 0xd9788f, 0x5b3a5e, 0xffc04a],
+    "laugh cheer salute dance",
+    "laugh doze clap",
+    [[79.8, 17.1, 0.2, 5]],
+    0.98,
+  ),
+  farmer(
+    "Colt",
+    "rancher",
+    1.16,
+    1,
+    [0xcb7d4c, 0x33232b, 0x3d6fb0, 0x5a3327, 0xe8483a],
+    "salute wink wave laugh",
+    "salute ponder wink",
+    [[99.6, -12.9, 0, 6]],
+    1.24,
+  ),
+  farmer(
+    "Poppy",
+    "topknot",
+    0.98,
+    1,
+    [0xf0a06c, 0xd8662a, 0xe34a3d, 0x2f6b4a, 0xffd767],
+    "dance clap wave shy",
+    "dance wave clap",
+    [
+      [87.6, 12.7, Math.PI, 4],
+      [79.4, 12.8, 0.3, 5],
+    ],
+    1.32,
+  ),
+  farmer(
+    "Russet",
+    "gourd",
+    1.1,
+    1.17,
+    [0x9a5636, 0x38242a, 0x93613a, 0x3e4f35, 0xff9a2b],
+    "cheer laugh bow wave",
+    "ponder laugh doze",
+    [
+      [79.2, -12.8, 0.1, 6],
+      [87.8, -12.7, 0.2, 4],
+    ],
+    0.94,
+  ),
+  farmer(
+    "Juniper",
+    "bough",
+    1.12,
+    0.95,
+    [0xdc9460, 0x59322c, 0x2f8f7c, 0x7c3040, 0xf2503e],
+    "wink bow clap cheer",
+    "wink ponder wave",
+    [
+      [101, 13, Math.PI, 5],
+      [91.2, 13, 2.9, 4],
+    ],
+    1.2,
+  ),
+  farmer(
+    "Dew",
+    "veil",
+    1.03,
+    1.02,
+    [0xffc795, 0xf0c466, 0xffc23d, 0x7d5230, 0xfff6dc],
+    "shy wave dance wink",
+    "ponder shy dance",
+    [[69.4, 17.3, 0.3, 5]],
+    0.9,
   ),
 ];

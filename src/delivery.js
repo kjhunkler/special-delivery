@@ -16,9 +16,14 @@ export function clearRoom(p) {
 // first satchel slot. A repeated or stale button release can't award twice.
 export function makeDelivery() {
   let stage = "waiting";
-  function interaction(p, inside, farmer) {
+  function interaction(p, inside, farmer, room = true) {
     if (inside) {
-      if (stage === "waiting" && p.z < 0.37 && Math.abs(p.x - 0.4) < 2.35)
+      if (
+        room &&
+        stage === "waiting" &&
+        p.z < 0.37 &&
+        Math.abs(p.x - 0.4) < 2.35
+      )
         return "take";
       if (Math.abs(p.x) < 1.46 && p.z > 3.45) return "exit";
     } else {

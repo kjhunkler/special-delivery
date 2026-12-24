@@ -1,7 +1,9 @@
 import * as T from "three";
-import { group, box, soft, cone, oval, bake, piece, form } from "./model.js";
+import { group, box, soft, cone, oval, bake, piece } from "./model.js";
 import { ground } from "./terrain.js";
 import { gripZ, gripHeight, radius, track } from "./cart.js";
+import { goods, cartSize } from "./goods.js";
+import { makeGood, goodPlaque } from "./goods-models.js";
 
 const walnut = 0x693321,
   oak = 0xb9632d,
@@ -49,56 +51,135 @@ function wheel(parent, side) {
   return hub;
 }
 
-function cargo(bed) {
-  // Slatted parcel with crossed binding, tied seed sack and a rolled blanket.
-  const crate = group(bed, -0.242, 0.382, 0.135);
-  crate.rotation.y = -0.08;
-  soft(crate, 0xc77b36, 0, 0, 0, 0.57, 0.53, 0.61);
-  for (const s of sides) {
-    box(crate, maple, 0, 0.258, s * 0.26, 0.58, 0.052, 0.08);
-    box(crate, walnut, s * 0.185, 0, 0, 0.055, 0.56, 0.625);
-  }
-  box(crate, 0x783c21, 0, 0, 0, 0.587, 0.565, 0.05);
-  soft(crate, brass, 0, 0.286, 0, 0.111, 0.033, 0.089);
-  bake(crate);
-  const sack = group(bed, 0.264, 0.162, 0.105);
-  sack.rotation.z = -0.14;
-  form(
-    sack,
-    0xf1c474,
-    [
-      [0, 0],
-      [0.03, 0.236],
-      [0.21, 0.284],
-      [0.391, 0.228],
-      [0.485, 0.085],
-      [0.59, 0.15],
-      [0.614, 0],
-    ],
-    12,
-  );
-  cone(sack, walnut, 0, 0.491, 0, 0.111, 0.052, 1);
-  for (const s of sides) {
-    oval(sack, 0x6c9130, s * 0.064, 0.561, 0, 0.083, 0.174, 0.04).rotation.z =
-      -s * 0.83;
+const letterPlaque = (bed) => {
+  // A wax-sealed letter marks the back of the empty delivery cart.
+  const plaque = group(bed);
+  soft(plaque, teal, 0, 0.367, -0.668, 0.602, 0.418, 0.064);
+  soft(plaque, linen, 0, 0.37, -0.709, 0.435, 0.267, 0.028);
+  for (const s of sides)
     box(
-      sack,
-      0xb6853f,
-      s * 0.092,
-      0.464,
-      0.081,
-      0.04,
-      0.119,
-      0.037,
-    ).rotation.z = s * 0.61;
+      plaque,
+      0xbb7136,
+      s * 0.098,
+      0.418,
+      -0.727,
+      0.247,
+      0.021,
+      0.014,
+    ).rotation.z = s * 0.56;
+  oval(plaque, 0xda3d25, 0, 0.354, -0.746, 0.069, 0.069, 0.022);
+  bake(plaque);
+  return plaque;
+};
+
+// While loaded, the sides and back show a picture of the goods on board.
+function picturePlaques(bed) {
+  const plaques = group(bed);
+  const face = new T.MeshStandardMaterial({ roughness: 0.85 });
+  const pane = new T.PlaneGeometry(1, 1);
+  const pictures = [];
+  for (const [x, y, z, yaw, size] of [
+    [0, 0.42, -0.668, Math.PI, 0.56],
+    [0.645, 0.6, 0, Math.PI / 2, 0.44],
+    [-0.645, 0.6, 0, -Math.PI / 2, 0.44],
+  ]) {
+    soft(plaques, teal, x, y, z, size, size, 0.056).rotation.y = yaw;
+    const picture = new T.Mesh(pane, face);
+    picture.position.set(
+      x + 0.031 * Math.sin(yaw),
+      y,
+      z + 0.031 * Math.cos(yaw),
+    );
+    picture.rotation.y = yaw;
+    picture.scale.setScalar(size * 0.84);
+    picture.receiveShadow = true;
+    pictures.push(picture);
   }
-  bake(sack);
-  cone(bed, teal, 0, 0.356, -0.365, 0.188, 0.99, 1, 14).rotation.z =
-    Math.PI / 2;
-  for (const s of sides) {
-    cone(bed, linen, s * 0.322, 0.356, -0.365, 0.2, 0.072, 1).rotation.z =
-      Math.PI / 2;
+  bake(plaques);
+  plaques.add(...pictures);
+  plaques.visible = false;
+  return (good) => {
+    plaques.visible = !!good;
+    if (!good) return;
+    face.map = goodPlaque(good);
+    face.needsUpdate = true;
+  };
+}
+
+function makeLoad(bed) {
+  const letter = letterPlaque(bed),
+    show = picturePlaques(bed);
+  // A folded blanket lifts the goods into view above the sideboards.
+  const blanket = group(bed);
+  soft(blanket, teal, 0, 0.295, 0, 1.07, 0.31, 1.12);
+  for (const s of sides)
+    box(blanket, linen, 0, 0.448, s * 0.49, 1.03, 0.012, 0.05);
+  bake(blanket);
+  blanket.visible = false;
+  const load = group(bed, 0, 0.445, 0);
+  load.name = "load";
+  let good = null,
+    size = 1,
+    last = 0,
+    rolled = 0,
+    shake = 0;
+
+  function change(next, count, time) {
+    if (next !== good) {
+      load.clear();
+      good = next;
+      letter.visible = !good;
+      blanket.visible = !!good;
+      show(good);
+    }
+    while (load.children.length > count) load.remove(load.children.at(-1));
+    for (let first = load.children.length, i = first; i < count; i++) {
+      const item = makeGood(load, good);
+      if (!i) {
+        const { min, max } = item.children[0].geometry.boundingBox;
+        size = Math.min(0.5 / (max.x - min.x), 0.365 / (max.z - min.z), 1.05);
+      }
+      item.name = good;
+      // Goods face backwards, toward the courier's camera.
+      item.rotation.y = Math.PI;
+      item.userData.born = time + (i - first) * 0.075;
+    }
   }
+
+  return (cart, time) => {
+    const wanted = Object.hasOwn(goods, cart.load?.good ?? "")
+      ? cart.load.good
+      : null;
+    const count = wanted
+      ? T.MathUtils.clamp(Math.floor(cart.load.count) || 0, 0, cartSize)
+      : 0;
+    const next = count ? wanted : null;
+    if (next !== good || count !== load.children.length)
+      change(next, count, time);
+    const dt = time - last,
+      roll = (cart.wheels[0] + cart.wheels[1]) / 2;
+    if (dt > 0)
+      shake = T.MathUtils.damp(
+        shake,
+        Math.min(1, Math.abs(roll - rolled) / dt / 6),
+        9,
+        Math.min(dt, 0.1),
+      );
+    last = time;
+    rolled = roll;
+    for (const [i, item] of load.children.entries()) {
+      const t = T.MathUtils.clamp((time - item.userData.born) / 0.48, 0, 1);
+      const pop = 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
+      item.scale.setScalar(Math.max(0.001, size * pop));
+      item.position.set(
+        (i % 2 ? 1 : -1) * 0.262,
+        0.32 * Math.sin(Math.PI * t) * (1 - t) +
+          0.022 * shake * Math.abs(Math.sin(roll * 2.7 + i * 1.9)),
+        (Math.floor(i / 2) - 1) * 0.366,
+      );
+      item.rotation.z = 0.045 * shake * Math.sin(roll * 2.1 + i * 2.3);
+    }
+  };
 }
 
 export function makeHandcart(scene) {
@@ -146,23 +227,8 @@ export function makeHandcart(scene) {
     box(bed, walnut, s * 0.5, -0.131, 0.785, 0.091, 0.399, 0.099);
     box(bed, iron, s * 0.5, -0.315, 0.785, 0.103, 0.066, 0.135);
   }
-  // A wax-sealed letter marks the back of the delivery cart.
-  soft(bed, teal, 0, 0.367, -0.668, 0.602, 0.418, 0.064);
-  soft(bed, linen, 0, 0.37, -0.709, 0.435, 0.267, 0.028);
-  for (const s of sides)
-    box(
-      bed,
-      0xbb7136,
-      s * 0.098,
-      0.418,
-      -0.727,
-      0.247,
-      0.021,
-      0.014,
-    ).rotation.z = s * 0.56;
-  oval(bed, 0xda3d25, 0, 0.354, -0.746, 0.069, 0.069, 0.022);
-  cargo(bed);
   bake(bed);
+  const drawLoad = makeLoad(bed);
 
   const marker = group(scene);
   for (const s of sides) {
@@ -209,6 +275,7 @@ export function makeHandcart(scene) {
       -axle.rotation.z * 0.7 * lift,
       "ZXY",
     );
+    drawLoad(cart, time);
     for (let i = 0; i < 2; i++) {
       wheels[i].rotation.x = cart.wheels[i];
       if (lift > 0)

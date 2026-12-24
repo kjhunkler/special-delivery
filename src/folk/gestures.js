@@ -18,6 +18,7 @@ export const durations = {
   doze: 4.4,
   clap: 2.4,
   wink: 1.65,
+  work: 1.5,
 };
 
 // Touch down and lift off at ground speed. A cubic brings the swinging
@@ -244,6 +245,17 @@ export function poseResident(rig, state) {
       for (const limb of limbs)
         arm(limb, w, -0.99, -0.35 + 0.47 * open, -1.01, -1.09 + 0.98 * open);
       if (active) mood = t < 0.55 ? "joy" : "laugh";
+      break;
+    }
+    case "work": {
+      // Two busy strokes over whatever is on the bench.
+      const stroke = (1 - cos(tau * 2 * t)) / 2;
+      lean += (0.17 + 0.08 * (1 - stroke)) * w;
+      nod += 0.16 * w;
+      height -= 0.03 * w * (1 - stroke);
+      arm(right, w, -0.75 - 0.95 * stroke, 0.16, -0.85 - 0.45 * stroke, -0.2);
+      arm(left, w, -0.82, 0.05, -0.95, -0.55);
+      if (active) mood = "proud";
       break;
     }
     case "wink":

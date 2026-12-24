@@ -113,7 +113,11 @@ button {
     [data-mode="enter"],
     [data-mode="take"],
     [data-mode="exit"],
-    [data-mode="give"]
+    [data-mode="give"],
+    [data-mode="collect"],
+    [data-mode="hand"],
+    [data-mode="load"],
+    [data-mode="unload"]
   ) {
   background: #088564;
   animation: beckon 1.35s ease-in-out infinite;
@@ -171,11 +175,6 @@ button {
 }
 #guide.prize i {
   display: none;
-}
-#item {
-  width: 100%;
-  height: 100%;
-  padding: 3px;
 }
 canvas.arrival {
   animation: arrival 0.32s ease-out;
@@ -245,51 +244,235 @@ canvas.arrival {
   box-shadow: 0 3px 5px #0005;
 }
 dialog {
-  padding: 24px;
+  margin: auto;
+  padding: 0;
   border-radius: 28px;
-  width: min(340px, 92vw);
-  text-align: center;
+  width: min(460px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(
+    100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
+  overflow: hidden;
   background: #163d47;
-  max-height: 94dvh;
-  touch-action: pan-y;
+  text-align: center;
+}
+dialog[open] {
+  display: flex;
 }
 dialog::backdrop {
   background: #10233188;
 }
+/* Only the contents scroll. The close button keeps its own column, with
+   nothing layered over it, whatever the height of the screen. */
+.pack {
+  flex: 1;
+  min-width: 0;
+  padding: 16px 0 16px 18px;
+  overflow-y: auto;
+}
+.pack,
+.pack * {
+  touch-action: pan-y;
+}
+.pack button {
+  touch-action: manipulation;
+}
 #close {
+  flex: none;
+  align-self: flex-start;
+  width: 72px;
+  height: 72px;
+  margin: 12px;
+  padding: 12px;
+  background: #b64628;
+  touch-action: none;
+}
+#close svg {
+  stroke-width: 7;
+}
+#close svg,
+#sound svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.pack header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+}
+.pack header img {
+  width: 54px;
+}
+.purse,
+#purse {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: bold 27px/1 Georgia;
+}
+.purse svg,
+#purse svg {
+  width: 34px;
+  height: 34px;
+}
+#medal {
+  width: 42px;
+}
+#sound {
+  width: 54px;
+  height: 54px;
+  margin-left: auto;
+  padding: 7px;
+}
+#sound svg {
+  stroke-width: 4;
+}
+#sound[aria-pressed="true"] .mute,
+#sound[aria-pressed="false"] .waves {
+  display: none;
+}
+#purse {
+  position: fixed;
+  left: max(20px, env(safe-area-inset-left));
+  top: calc(max(20px, env(safe-area-inset-top)) + 58px);
+  padding: 5px 16px 5px 9px;
+  border-radius: 30px;
+  background: #102e3eba;
+  text-shadow: 0 2px #3a2418;
+  pointer-events: none;
+}
+#purse.paid {
+  animation: paid 0.7s ease-out;
+}
+@keyframes paid {
+  35% {
+    transform: scale(1.38);
+    background: #0a7c62;
+  }
+}
+#pad #bag.full {
+  animation: wobble 0.45s ease-in-out;
+}
+@keyframes wobble {
+  20%,
+  60% {
+    transform: rotate(-13deg);
+  }
+  40%,
+  80% {
+    transform: rotate(13deg);
+  }
+}
+#pips {
   position: absolute;
-  right: 14px;
-  top: 14px;
-  width: 44px;
-  height: 44px;
-  font-size: 26px;
+  inset: auto 0 9%;
+  display: flex;
+  justify-content: center;
+  gap: 5%;
+  pointer-events: none;
 }
-h2 {
-  margin: 4px 0 15px;
-  font-family: Georgia;
+#pips i {
+  width: 18%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #fff4d4;
+  background: #102e38;
 }
-#account {
-  padding: 10px 20px;
+#pips i.on {
+  background: #ffca3e;
 }
 .slots {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
-  justify-content: center;
+  margin: 12px 0;
 }
-.slots span {
-  border: 2px solid #ffdf9966;
+.slots > *,
+#cartload {
+  border: 3px solid #ffdf9966;
   background: #102e38;
-  border-radius: 12px;
-  width: 62px;
-  height: 62px;
-  font-size: 32px;
-  line-height: 58px;
+  border-radius: 16px;
+  box-shadow: none;
+}
+.slots > * {
+  aspect-ratio: 1;
+  min-width: 0;
+  max-height: 116px;
+  width: 100%;
+  padding: 7%;
+}
+.slots svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.slots button.chosen,
+#cartload.chosen {
+  border-color: #ffd749;
+  background: #0b6b5a;
+}
+#cartload {
+  display: flex;
+  align-items: center;
+  gap: 2%;
+  width: 100%;
+  padding: 6px 10px;
+}
+#cartload[hidden],
+#medal[hidden] {
+  display: none;
+}
+#cartload svg {
+  flex: 1;
+  min-width: 0;
+  max-height: 44px;
+}
+#cartload svg:first-child {
+  flex: 1.6;
+  max-height: 56px;
+}
+.pack footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 13px;
+  text-align: left;
+}
+#status {
+  margin: 0;
+}
+#account {
+  flex: none;
+  padding: 9px 14px;
 }
 @media (max-height: 450px) {
-  dialog > img {
-    display: none;
-  }
   dialog {
-    padding: 13px;
+    width: min(560px, calc(100vw - 32px));
+  }
+  .pack {
+    padding-block: 9px;
+  }
+  .pack header {
+    min-height: 54px;
+  }
+  .slots {
+    margin: 7px 0;
+  }
+  .slots > * {
+    aspect-ratio: auto;
+    height: min(88px, 26vh);
+    padding: 5px;
+  }
+  .pack footer {
+    margin-top: 6px;
   }
 }

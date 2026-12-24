@@ -1,0 +1,266 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { makeSound, soundNames } from "../src/sound.js";
+
+const kinds = "chicken cow sheep pig horse duck dog cat pigeon".split(" ");
+const idle = { phase: 0, speed: 0, rise: 0, landing: 0, roll: 0, hit: 0 };
+
+function fakeAudio(state = "running") {
+  const log = { sources: [], contexts: [], nodes: new Set() };
+  const valid = (v, t) => {
+    assert.ok(Number.isFinite(v), "value " + v);
+    assert.ok(Number.isFinite(t) && t >= 0, "time " + t);
+  };
+  class Param {
+    #value = 0;
+    get value() {
+      return this.#value;
+    }
+    set value(v) {
+      valid(v, 0);
+      this.#value = v;
+    }
+    setValueAtTime(v, t) {
+      valid(v, t);
+    }
+    linearRampToValueAtTime(v, t) {
+      valid(v, t);
+    }
+    exponentialRampToValueAtTime(v, t) {
+      valid(v, t);
+      assert.ok(v > 0);
+    }
+    setTargetAtTime(v, t, constant) {
+      valid(v, t);
+      assert.ok(constant > 0);
+      this.target = v;
+    }
+  }
+  class Node {
+    constructor(...params) {
+      for (const name of params) this[name] = new Param();
+    }
+    connect(target) {
+      assert.ok(target);
+      log.nodes.add(this);
+    }
+    disconnect() {
+      log.nodes.delete(this);
+    }
+    start(t, offset = 0) {
+      valid(offset, t);
+      this.started = t;
+      log.sources.push(this);
+    }
+    stop(t) {
+      valid(0, t);
+      assert.ok(t > this.started);
+      this.stopped = t;
+    }
+  }
+  class Context {
+    state = state;
+    currentTime = 1;
+    sampleRate = 100;
+    destination = new Node();
+    constructor() {
+      log.contexts.push(this);
+    }
+    async resume() {
+      this.state = "running";
+    }
+    createGain() {
+      const node = new Node("gain");
+      log.gains = [...(log.gains ?? []), node];
+      return node;
+    }
+    createOscillator() {
+      return new Node("frequency");
+    }
+    createBufferSource() {
+      return new Node();
+    }
+    createBiquadFilter() {
+      return new Node("frequency", "Q");
+    }
+    createStereoPanner() {
+      return new Node("pan");
+    }
+    createDynamicsCompressor() {
+      return new Node("threshold", "knee", "ratio", "attack", "release");
+    }
+    createBuffer(channels, length) {
+      return { getChannelData: () => new Float32Array(length) };
+    }
+  }
+  // The three ambience loops never stop.
+  log.played = () => log.sources.filter((s) => s.stopped).length;
+  log.finish = () => {
+    for (const s of log.sources) if (s.stopped) s.onended?.();
+  };
+  return { Context, log };
+}
+function memory(entries = {}) {
+  return {
+    entries,
+    getItem: (k) => entries[k] ?? null,
+    setItem: (k, v) => (entries[k] = v),
+  };
+}
+function setup(state) {
+  const { Context, log } = fakeAudio(state);
+  const sound = makeSound({ Context, storage: memory() });
+  sound.unlock();
+  return { sound, log };
+}
+
+test("sound is a silent no-op without a context or before unlock", () => {
+  const { Context, log } = fakeAudio();
+  const blocked = {
+    getItem() {
+      throw new Error("blocked");
+    },
+    setItem() {
+      throw new Error("blocked");
+    },
+  };
+  class Broken {
+    constructor() {
+      throw new Error("no hardware");
+    }
+  }
+  for (const [context, unlock] of [
+    [null, true],
+    [Broken, true],
+    [Context, false],
+  ]) {
+    const sound = makeSound({ Context: context, storage: blocked });
+    if (unlock) sound.unlock();
+    for (const name of soundNames) sound.play(name);
+    for (const kind of kinds) sound.animal(kind);
+    sound.update(0.02, { state: { ...idle } });
+    sound.pause();
+    sound.resume();
+    sound.muted = true;
+    assert.equal(sound.muted, true);
+  }
+  assert.equal(log.contexts.length, 0);
+});
+
+test("every sound schedules valid values and cleans up", () => {
+  const { sound, log } = setup();
+  const resting = log.nodes.size;
+  const calls = [
+    ...soundNames.map((n) => () => sound.play(n, { pan: 0.4, distance: 3 })),
+    ...kinds.map((k) => () => sound.animal(k, 3)),
+    () => sound.play("greet", { pitch: NaN, pan: NaN, distance: NaN }),
+  ];
+  for (const call of calls) {
+    const before = log.played();
+    call();
+    assert.ok(log.played() > before);
+    log.finish();
+    assert.equal(log.nodes.size, resting);
+  }
+  const before = log.played();
+  sound.play("tap", { distance: 21 });
+  sound.play("toString");
+  sound.animal("cow", 21);
+  assert.equal(log.played(), before);
+});
+
+test("the courier is heard once per step, jump, landing, roll and swing", () => {
+  const { sound, log } = setup();
+  const state = { ...idle, phase: 3 };
+  const advance = (change, dt = 0.001) => {
+    log.finish();
+    const before = log.played();
+    Object.assign(state, change);
+    sound.update(dt, { state, x: 0, z: 0 });
+    return log.played() > before;
+  };
+  assert.equal(advance({}), false);
+  assert.equal(advance({ phase: 3.2 }), true);
+  assert.equal(advance({ phase: 3.5 }), false);
+  assert.equal(advance({ phase: 6.3 }, 0), false);
+  assert.equal(advance({ phase: 6.3 }), true);
+  assert.equal(advance({ rise: 0.9 }), true);
+  assert.equal(advance({ rise: 0.4 }), false);
+  assert.equal(advance({ rise: 0, landing: 1 }), true);
+  assert.equal(advance({ landing: 0.8 }), false);
+  assert.equal(advance({ landing: 0, roll: 0.1 }), true);
+  assert.equal(advance({ roll: 0.5 }), false);
+  assert.equal(advance({ roll: 0, hit: 0.2 }), true);
+  assert.equal(advance({ hit: 0.9 }), false);
+  assert.equal(advance({ hit: 0.05 }), true);
+  // Going through a door swaps the motion state without a stray footstep.
+  const before = log.played();
+  sound.update(0.001, { state: { ...idle, phase: 40 }, inside: true });
+  assert.equal(log.played(), before);
+});
+
+test("cart wheels and ambience follow the place and stop on pause", () => {
+  const { sound, log } = setup();
+  const levels = () =>
+    log.sources
+      .filter((s) => !s.stopped)
+      .map((_, i) => log.gains[2 + i].gain.target ?? 0);
+  const state = { ...idle };
+  sound.update(0.01, { state, x: 0, z: 13, hauling: true, cartSpeed: -3 });
+  let [wheels, water, breeze] = levels();
+  const townBreeze = breeze;
+  assert.ok(wheels > 0 && water > 0);
+  sound.update(0.01, { state, x: 60, z: 0, hauling: true, cartSpeed: 0 });
+  [wheels, water, breeze] = levels();
+  assert.ok(wheels === 0 && water === 0 && breeze > townBreeze);
+  sound.pause();
+  assert.deepEqual(levels(), [0, 0, 0]);
+  sound.resume();
+  sound.update(0.01, { state, x: 60, z: 0 });
+  assert.ok(levels()[2] > 0);
+  sound.update(0.01, { state, x: 60, z: 0, inside: true });
+  assert.deepEqual(levels(), [0, 0, 0]);
+});
+
+test("mute persists, silences the master and blocks new voices", () => {
+  const { Context, log } = fakeAudio();
+  const storage = memory();
+  const sound = makeSound({ Context, storage });
+  assert.equal(sound.muted, false);
+  sound.unlock();
+  sound.muted = true;
+  assert.equal(log.gains[1].gain.target, 0);
+  sound.play("coin");
+  sound.animal("cow");
+  assert.equal(log.played(), 0);
+  assert.equal(storage.entries["delivery.muted"], "true");
+  assert.equal(makeSound({ Context, storage }).muted, true);
+  sound.muted = false;
+  sound.play("coin");
+  assert.ok(log.played() > 0);
+  assert.equal(makeSound({ Context, storage }).muted, false);
+});
+
+test("no more than twenty voices sound at once", () => {
+  const { sound, log } = setup();
+  for (let i = 0; i < 50; i++) sound.play("tap");
+  assert.equal(log.played(), 20);
+  log.finish();
+  sound.play("tap");
+  assert.equal(log.played(), 21);
+});
+
+test("unlock and resume recover a suspended or interrupted context", () => {
+  for (const state of ["suspended", "interrupted"]) {
+    const { sound, log } = setup(state);
+    const [context] = log.contexts;
+    assert.equal(context.state, "running");
+    context.state = "interrupted";
+    sound.resume();
+    assert.equal(context.state, "running");
+    context.state = "interrupted";
+    sound.unlock();
+    assert.equal(context.state, "running");
+    assert.equal(log.contexts.length, 1);
+  }
+});

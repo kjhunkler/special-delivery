@@ -2,19 +2,23 @@ import { clearVillage } from "./village/layout.js";
 
 // The deployed checkpoint reducer accepts a disk of radius 18. Leave the
 // central 16 units and all existing town points unchanged. Beyond the
-// farthest town corner use the remaining fraction for the new farm.
+// farthest town corner use the remaining fraction for the farmland, which
+// reaches 109 units out. Cloud saves made in the first, smaller farm decode
+// further along the same bearing. clearVillage() keeps them on open ground.
 // Device saves (including the cart) always keep full world coordinates.
+const farthest = 110;
 function radial(x, z, decode) {
   const r = Math.hypot(x, z);
   if (r <= 16) return { x, z };
-  const street = 16 + 33 / 18;
+  const street = 16 + 33 / 18,
+    outer = (farthest - 49) / (18 - street);
   const mapped = decode
     ? r <= street
       ? 16 + (r - 16) * 18
-      : 49 + (r - street) * 156
+      : 49 + (r - street) * outer
     : r <= 49
       ? 16 + (r - 16) / 18
-      : street + (r - 49) / 156;
+      : street + (r - 49) / outer;
   const k = mapped / r;
   return { x: x * k, z: z * k };
 }
@@ -25,7 +29,7 @@ export function restorePoint(player, row, online = false) {
     !row ||
     !Number.isFinite(row.x) ||
     !Number.isFinite(row.z) ||
-    Math.hypot(row.x, row.z) > (online ? 18.001 : 75)
+    Math.hypot(row.x, row.z) > (online ? 18.001 : farthest)
   )
     return;
   const p = online ? radial(row.x, row.z, true) : { x: row.x, z: row.z };

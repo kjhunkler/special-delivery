@@ -13,6 +13,12 @@ import { makeTownsfolk } from "./folk/townsfolk.js";
 import { makeSortingRoom } from "./village/sorting-room.js";
 import { makeDelivery, clearRoom, doorstep, desk } from "./delivery.js";
 import { makeErrand } from "./errand.js";
+import { makeOrders } from "./orders.js";
+import { makeParcels } from "./parcels.js";
+import { makeHud } from "./hud.js";
+import { makeSound } from "./sound.js";
+import { makeAnimals } from "./folk/animals.js";
+import { bagSize } from "./goods.js";
 const $ = (q) => document.querySelector(q),
   canvas = $("canvas"),
   dialog = $("dialog"),
@@ -39,25 +45,78 @@ const p = new T.Vector3(),
   keys = new Set(),
   pointers = new Map();
 const outside = makeMotion(p, cart);
-const townsfolk = makeTownsfolk(scene, camera, p, outside, cart);
+const orders = makeOrders();
+const sound = makeSound();
+const hammering = new Set(["smith", "potter", "baker"]);
+const townsfolk = makeTownsfolk(
+  scene,
+  camera,
+  p,
+  outside,
+  cart,
+  orders,
+  (r, distance) =>
+    distance < 14 &&
+    sound.play(hammering.has(r.person.role) ? "work-hammer" : "work-soft", {
+      distance,
+    }),
+);
+const animals = makeAnimals(scene, camera, p, outside, cart, (kind, distance) =>
+  sound.animal(kind, distance),
+);
+const parcels = makeParcels(scene, orders, townsfolk);
 const quest = makeDelivery();
 const room = makeSortingRoom();
 const lobby = new T.Vector3();
 const insideMotion = makeMotion(lobby, null, clearRoom);
-const errand = makeErrand(scene, room, rig, quest, townsfolk.farmer);
+const errand = makeErrand(scene, room, rig, quest, townsfolk, orders);
+const hud = makeHud(orders, quest, sound, closePack);
 let inside = false,
   position = p,
   motion = outside;
 function primary() {
   const s = motion.state;
-  if (cart.held || s.aiming || position.y || s.roll || s.hit)
-    return motion.primary;
-  return (
-    quest.interaction(position, inside, townsfolk.farmer) || motion.primary
+  if (s.aiming || position.y || s.roll || s.hit) return motion.primary;
+  const errands =
+    !cart.held &&
+    quest.interaction(
+      position,
+      inside,
+      townsfolk.farmer,
+      orders.bag.length < bagSize,
+    );
+  return errands || job()?.mode || motion.primary;
+}
+const reserved = () => (quest.stage === "seeds" ? 1 : 0);
+function job() {
+  // Finish lifting the cart before the hand does anything else.
+  if (inside || (cart.held && cart.lift < 1)) return null;
+  return orders.interaction(p, townsfolk.find, cart, reserved());
+}
+const bed = () => cart;
+function trade(mode) {
+  const deal = orders.exchange(mode, p, townsfolk.find, cart, reserved());
+  if (!deal) return;
+  const { order, paid } = deal;
+  const person = townsfolk.find(paid ? order.to : order.from);
+  motion.greet(Math.atan2(person.x - p.x, person.z - p.z));
+  const mine = order.count > 1 ? bed : () => p;
+  if (paid) parcels.fly(order, mine, () => person);
+  else parcels.fly(order, () => person, mine);
+  sound.play(
+    { collect: "take", hand: "give", load: "load", unload: "unload" }[mode],
   );
+  if (paid) {
+    townsfolk.celebrate(person);
+    errand.reward(person, "good-coin", 1.5);
+    sound.play("coin");
+  }
+  hud.refresh(paid);
+  save();
 }
 function crossDoor() {
   reset();
+  sound.play("door");
   townsfolk.resetFocus();
   inside = !inside;
   // Save the public side of the threshold, never the room's local position.
@@ -75,16 +134,39 @@ function crossDoor() {
   save();
 }
 canvas.onanimationend = () => canvas.classList.remove("arrival");
+function fullBeside() {
+  if (inside || orders.bag.length + reserved() < bagSize) return false;
+  for (const { ready, name } of orders.jobs.values()) {
+    const r = townsfolk.find(name);
+    if (ready?.count === 1 && Math.hypot(r.x - p.x, r.z - p.z) < 2.95)
+      return true;
+  }
+  return false;
+}
 function use(mode) {
-  if (mode === "attack" || mode === "pickup" || mode === "drop")
+  if (mode === "attack" || mode === "pickup" || mode === "drop") {
+    // Swinging beside someone with a parcel usually means the satchel is full.
+    if (mode === "attack" && fullBeside()) {
+      hud.full();
+      sound.play("full");
+    }
+    if (mode === "pickup") sound.play("cartLift");
+    if (mode === "drop") sound.play("drop");
     return motion.action(mode);
+  }
   if (mode !== primary()) return;
+  if (["collect", "hand", "load", "unload"].includes(mode)) return trade(mode);
   if (mode === "enter" || mode === "exit") return crossDoor();
   if (quest.exchange(mode, position, inside, townsfolk.farmer)) {
     const target = inside ? desk : townsfolk.farmer;
     motion.greet(Math.atan2(target.x - position.x, target.z - position.z));
-    if (!inside) townsfolk.celebrate();
+    if (!inside) {
+      townsfolk.celebrate();
+      orders.earn(10);
+      sound.play("medal");
+    } else sound.play("take");
     errand.exchanged(mode);
+    hud.refresh(inside ? 0 : 10);
     save();
   }
 }
@@ -106,15 +188,22 @@ function updatePrimary() {
       exit: "Leave post office",
       take: "Take seed pouch",
       give: "Give seeds to Barley",
+      collect: "Take the parcel",
+      hand: "Deliver the parcel",
+      load: "Load the cart",
+      unload: "Deliver the cartload",
     }[mode],
   );
-  $("#jump").disabled = $("#roll").disabled = mode === "drop";
 }
 const picker = new T.Raycaster();
 function greetIfTouched(e) {
   const mode = primary();
   if (errand.touched(e)) {
-    if (mode === errand.action) use(mode);
+    if (
+      mode === errand.action ||
+      (errand.icon?.startsWith("good-") && job()?.mode === mode)
+    )
+      use(mode);
     else if ($("#jump").classList.contains("prompt")) motion.action("jump");
     else if (errand.next) orbit.face(position, errand.next);
     return;
@@ -138,7 +227,10 @@ function greetIfTouched(e) {
       picker.ray.distanceToPoint(new T.Vector3(desk.x, 1.39, desk.z)) < 0.78
     )
       use(mode);
-  } else townsfolk.tap(picker);
+  } else {
+    const nearby = animals.tap(picker) || townsfolk.tap(picker);
+    if (nearby) sound.play("greet", { pitch: 0.85 + Math.random() * 0.4 });
+  }
 }
 let dx = 0,
   dy = 0;
@@ -153,17 +245,37 @@ function reset() {
 }
 function action(type) {
   if (type === "bag") {
+    // The same touch that closed the satchel can arrive again as a click.
+    if (dialog.open || performance.now() - closedAt < 400) return;
     reset();
     save();
+    hud.refresh();
     dialog.showModal();
+    sound.play("open");
     return;
   }
   if (type === "attack") use(primary());
   else motion.action(type);
 }
-$("#close").onclick = () => dialog.close();
+// Close as soon as the finger lifts, even if it slid a little, and on a
+// tap anywhere outside the satchel.
+let closedAt = -Infinity;
+function closePack() {
+  if (!dialog.open) return;
+  closedAt = performance.now();
+  dialog.close();
+  sound.play("close");
+}
+$("#close").onpointerup = $("#close").onclick = closePack;
+let outsidePack = false;
+dialog.onpointerdown = (e) => (outsidePack = e.target === dialog);
+dialog.onpointerup = (e) => {
+  if (outsidePack && e.target === dialog) closePack();
+};
+dialog.oncancel = () => (closedAt = performance.now());
 $("#bag").onclick = () => action("bag");
 window.onpointerdown = (e) => {
+  sound.unlock();
   if (dialog.open) return;
   const x = e.clientX,
     y = e.clientY,
@@ -239,6 +351,7 @@ window.onpointerup = window.onpointercancel = (e) => {
   }
 };
 onkeydown = (e) => {
+  sound.unlock();
   if (dialog.open || e.repeat) return;
   keys.add(e.code);
   const type = {
@@ -257,15 +370,21 @@ onblur = () => {
   reset();
   save();
 };
-document.onvisibilitychange = onblur;
+document.onvisibilitychange = () => {
+  onblur();
+  if (document.hidden) sound.pause();
+  else sound.resume();
+};
 addEventListener("pagehide", save);
-start(p, cart, quest).catch(
-  () => ($("#status").textContent = "Playing locally"),
-);
+start(p, cart, quest, orders)
+  .catch(() => ($("#status").textContent = "Playing locally"))
+  .finally(() => hud.refresh());
 setInterval(save, 2500);
 if (import.meta.env.PROD && "serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js");
-let last = performance.now();
+let last = performance.now(),
+  cartX = cart.x,
+  cartZ = cart.z;
 function frame(t) {
   const dt = dialog.open ? 0 : Math.min(0.05, (t - last) / 1000);
   last = t;
@@ -278,11 +397,13 @@ function frame(t) {
   if (
     dt &&
     motion.state.speed > 0.05 &&
-    (primary() === "enter" || primary() === "exit") &&
+    !cart.held &&
+    !position.y &&
     quest.cross(position, inside)
   )
     crossDoor();
   updatePrimary();
+  $("#jump").disabled = $("#roll").disabled = cart.held;
   const elevation = ground(position.x, position.z);
   rig.hero.position.set(position.x, elevation + position.y, position.z);
   orbit.update(position, dt, elevation, inside ? 0 : cart.lift);
@@ -290,9 +411,27 @@ function frame(t) {
     camera.updateMatrixWorld();
     room.update(camera, motion.state.time);
   } else {
+    for (const name of orders.advance(dt, townsfolk.present)) {
+      const r = townsfolk.find(name);
+      sound.play("ready", { distance: Math.hypot(r.x - p.x, r.z - p.z) });
+    }
     townsfolk.update(dt);
+    animals.update(dt);
+    parcels.update(dt, p);
     updateStreet(p, camera, motion.state.time, cart.held);
   }
+  cart.load = orders.load;
+  const travel = Math.hypot(cart.x - cartX, cart.z - cartZ);
+  cartX = cart.x;
+  cartZ = cart.z;
+  sound.update(dt, {
+    state: motion.state,
+    inside,
+    hauling: cart.held,
+    cartSpeed: dt && travel < 2 ? travel / dt : 0,
+    x: p.x,
+    z: p.z,
+  });
   const grips =
     !inside &&
     drawCart(cart, p, motion.state.time, camera, primary() === "pickup");

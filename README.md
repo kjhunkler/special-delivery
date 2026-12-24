@@ -6,6 +6,12 @@ New players start beside the market cart. Follow the gold footprints to the wing
 
 Follow the exit arrow, then look for the straw hat. The wheat gate leads to the farm. Run and jump when the arrow lights up, or take the path around the rail. Give Barley the seeds with the green hand to earn a medal. This first trip is peaceful.
 
+After the first trip, keep delivering for coins. Residents work at their stations and set out what they make. A green bubble means the parcel is ready. Take it with the green hand and follow its picture to whoever has the gold bubble. The satchel holds three parcels, shown by the three dots on its button. Touch a parcel inside to be led to its recipient. Tap the large red cross or anywhere outside to close the satchel.
+
+A green bubble with a cart means the order fills the handcart. Bring the empty cart beside the maker, load it, and haul it to the recipient. The goods ride in the bed and are pictured on its sides. There is always another delivery.
+
+The farmland beyond the wheat gate has ten farmers, crops, an orchard, a pond and animals in fenced pens. Jump a fence or use its gate. Tap an animal to say hello. Sound effects start with the first touch. The speaker in the satchel turns them off.
+
 For a detour, follow the clock tower uphill to the castle or turn around for the fountain and sun gate. The other buildings, pine gate and sun gate are still closed.
 
 Tap the courier while he's standing still to make him turn, grin and wave. He turns back on his own. Moving or starting an action interrupts the greeting.
@@ -16,7 +22,7 @@ Drag anywhere on the left to walk. Drag empty space on the right to orbit. Jump 
 
 Walk to the cart and tap the green hand to take the handles. Move forward to pull or back up to push. The amber hand parks it. While hauling, both hands are occupied and jump and roll are disabled.
 
-The game saves your position, parked cart and delivery progress on the device. Reloading inside the post office puts you just outside with your satchel intact. Guest and signed-in slots are separate. Only the courier’s outdoor position syncs online. On reconnect an existing cloud checkpoint wins over local movement. Wait for Connected in the satchel before moving to restore a remote checkpoint. Offline conflict resolution and real device testing remain open.
+The game saves your position, parked cart, coins, parcels, cartload and delivery progress on the device. Reloading inside the post office puts you just outside with your satchel intact. Guest and signed-in slots are separate. Only the courier’s outdoor position syncs online. On reconnect an existing cloud checkpoint wins over local movement. Wait for Connected in the satchel before moving to restore a remote checkpoint. Offline conflict resolution and real device testing remain open.
 
 ## Development
 

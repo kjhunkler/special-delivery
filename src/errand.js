@@ -3,6 +3,7 @@ import { bake, box, form, group, rock } from "./model.js";
 import { ground } from "./terrain.js";
 import { desk, exit, doorstep, distance } from "./delivery.js";
 import { makeRoute } from "./route.js";
+import { homes } from "./orders.js";
 import { rail } from "./village/farm.js";
 import { makeResident } from "./folk/resident.js";
 import { cast } from "./folk/cast.js";
@@ -11,8 +12,6 @@ import { poseResident, durations } from "./folk/gestures.js";
 
 const { smoothstep } = T.MathUtils;
 const porch = doorstep(2);
-const market = { x: 2, z: 0 },
-  gate = { x: 43, z: 0 };
 
 // The same pouch flies off the counter, rides on the satchel, and passes
 // to the farmer. The satchel inventory is driven by the saved stage.
@@ -154,30 +153,33 @@ function confetti(scene) {
   };
 }
 
-export function makeErrand(scene, room, rig, quest, farmer) {
+export function makeErrand(scene, room, rig, quest, townsfolk, orders) {
+  const { farmer } = townsfolk;
   const garden = farmer.path;
   const bag = pouch(room.scene),
     quill = clerk(room),
     prints = footprints(scene),
     celebrate = confetti(scene);
-  const marker = document.querySelector("#guide"),
-    item = document.querySelector("#item");
+  const marker = document.querySelector("#guide");
   const point = new T.Vector3(),
     end = new T.Vector3();
   const routes = new Map();
   let time = 0,
     took,
     gave,
+    celebrated,
     icon,
-    lastStage,
-    next;
+    next,
+    party = farmer,
+    prize = "delivered",
+    prizeUntil = 0;
 
   function showMarker(name, goal, y, camera, p) {
     marker.hidden = !name;
     if (!name) return;
     if (name !== icon) {
       marker.querySelector("use").setAttribute("href", "#" + name);
-      marker.classList.toggle("prize", name === "delivered");
+      marker.classList.toggle("prize", name === prize);
       icon = name;
     }
     point.set(goal.x, y ?? 3, goal.z).applyMatrix4(camera.matrixWorldInverse);
@@ -210,11 +212,13 @@ export function makeErrand(scene, room, rig, quest, farmer) {
       x *= k;
       v *= k;
     }
-    if (name === "delivered") {
+    if (name === prize) {
       x = 0;
       v = -h * 0.57;
     }
-    if (v > h * 0.3 && Math.abs(x) > w * 0.45) v = h * 0.27;
+    // Stay above the buttons, which fill more of a phone held sideways.
+    const low = h < 230 ? -0.16 : 0.27;
+    if (v > h * low && Math.abs(x) > w * 0.45) v = h * low;
     if (x < 128 - w && v < 100 - h) v = 100 - h;
     marker.style.setProperty("--turn", angle + "rad");
     marker.style.transform =
@@ -223,7 +227,7 @@ export function makeErrand(scene, room, rig, quest, farmer) {
       "px," +
       (h + v + Math.sin(time * 4) * 4) +
       "px) scale(" +
-      (name === "delivered" ? 1.55 : 1) +
+      (name === prize ? 1.55 : 1) +
       ")";
   }
 
@@ -260,69 +264,93 @@ export function makeErrand(scene, room, rig, quest, farmer) {
     time += dt;
     if (inside) quill(p, time, time - took < 2.4 ? took : null);
     animateBag(inside, p);
-    celebrate(farmer, time - gave);
+    celebrate(party, time - celebrated);
     const stage = quest.stage;
-    if (lastStage !== stage) {
-      item
-        .querySelector("use")
-        .setAttribute("href", stage === "waiting" ? "" : "#" + stage);
-      item.setAttribute(
-        "aria-label",
-        { waiting: "Empty", seeds: "Seed pouch", delivered: "Delivery medal" }[
-          stage
-        ],
-      );
-      lastStage = stage;
+    const job = orders.goal(p, cart, stage === "seeds" ? 1 : 0);
+    // The seed pouch comes first, unless the courier already has a parcel
+    // on the way or picked one out in the satchel.
+    const busy = !!job && (orders.bag.length > 0 || (orders.load && cart.held));
+    const seeds = stage === "seeds" && !(orders.tracked && busy);
+    const starting = stage === "waiting" && !busy;
+    let goal, name, height, person;
+    if (inside) {
+      const waiting = stage === "waiting" && orders.bag.length < 3;
+      goal = waiting ? desk : exit;
+      name = waiting ? "seeds" : "exit";
+      height = waiting ? 2.36 : 2.68;
+    } else if (starting) {
+      goal = porch;
+      name = "letter";
+      height = 3.42;
+    } else if (seeds) {
+      goal = garden;
+      name = "farmer";
+      height = 3.8;
+      person = farmer;
+    } else if (job?.cart) {
+      goal = { x: Math.round(cart.x), z: Math.round(cart.z) };
+      name = "good-cart";
+      height = 2.5;
+    } else if (job) {
+      const { order, to } = job;
+      const who = to ? order.to : order.from;
+      goal = homes.get(who);
+      person = townsfolk.find(who);
+      name = "good-" + order.good;
+      height = 3.7;
     }
-    const approaching = stage === "seeds" ? p.x < rail.x : p.x > rail.x;
     const jump =
-      approaching &&
+      goal &&
+      (goal.x > rail.x ? p.x < rail.x : p.x > rail.x) &&
       !inside &&
       !cart.held &&
       Math.abs(p.x - rail.x) < 2.6 &&
       Math.abs(p.z) < 3.4;
     document.querySelector("#jump").classList.toggle("prompt", jump);
-    let goal, name, height;
-    if (inside) {
-      const waiting = stage === "waiting";
-      goal = waiting ? desk : exit;
-      name = waiting ? "seeds" : "exit";
-      height = waiting ? 2.36 : 2.68;
-    } else if (stage === "waiting") {
-      goal = porch;
-      name = "letter";
-      height = 3.42;
-    } else if (stage === "seeds") {
-      goal = p.x < 4 && Math.abs(p.z) > 2 ? market : p.x < 41 ? gate : garden;
-      name = jump ? "leap" : "farmer";
-      height = 3.8;
-    }
+    if (jump) name = "leap";
     next = goal;
     if (goal && !inside) {
-      const id = goal.x + ":" + cart.held;
-      if (!routes.has(id)) routes.set(id, makeRoute(goal, cart.held));
+      const id = goal.x + ":" + goal.z + ":" + cart.held;
+      if (!routes.has(id)) {
+        if (routes.size > 9) routes.delete(routes.keys().next().value);
+        routes.set(id, makeRoute(goal, cart.held));
+      }
       next = routes.get(id)(p);
-      if (goal === garden && distance(p, garden) < 6) next = farmer;
+      if (person && distance(p, person) < 6) next = person;
     }
-    const prize = time - gave < 2.7;
+    const winning = time < prizeUntil;
     const hide = camera.zoom > 1.05 || time - took < 0.78;
     prints(inside ? room.scene : scene, p, hide ? null : next, time);
     // Point at the next visible corner when a building blocks the destination.
-    const pin = prize || next === garden ? farmer : next;
+    const pin = winning
+      ? party
+      : next === goal && person && distance(person, goal) < 3
+        ? person
+        : next;
     showMarker(
-      hide ? null : prize ? "delivered" : name,
+      hide ? null : winning ? prize : name,
       name === "leap" ? rail : pin,
       name === "leap" ? 3.26 : height,
       camera,
       p,
     );
   }
+  function reward(person, picture, seconds) {
+    party = person;
+    prize = picture;
+    celebrated = time;
+    prizeUntil = time + seconds;
+  }
   return {
     update,
     exchanged(action) {
       if (action === "take") took = time;
-      else gave = time;
+      else {
+        gave = time;
+        reward(farmer, "delivered", 2.7);
+      }
     },
+    reward,
     touched(e) {
       if (marker.hidden) return false;
       const r = marker.getBoundingClientRect();
@@ -340,6 +368,9 @@ export function makeErrand(scene, room, rig, quest, farmer) {
       return { letter: "enter", seeds: "take", exit: "exit", farmer: "give" }[
         icon
       ];
+    },
+    get icon() {
+      return icon;
     },
   };
 }

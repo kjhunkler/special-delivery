@@ -287,6 +287,203 @@ function pannier(o, bread) {
   }
 }
 
+function basket(o, tint) {
+  form(
+    o,
+    0xc07a35,
+    [
+      [-0.23, 0, 0, -0.31],
+      [-0.22, 0.2, 0.13, -0.31],
+      [0.08, 0.28, 0.18, -0.31],
+    ],
+    9,
+  );
+  for (const y of [-0.12, 0.05])
+    form(
+      o,
+      tint,
+      [
+        [y - 0.03, 0.245 + y * 0.25, 0.165 + y * 0.15, -0.31],
+        [y + 0.02, 0.26 + y * 0.25, 0.175 + y * 0.15, -0.31],
+      ],
+      9,
+    );
+}
+
+// Farmers carry their work on their backs, so a child can tell them apart
+// from behind as well.
+const farmGear = {
+  kerchief(o) {
+    // Milk churn.
+    form(
+      o,
+      steel,
+      [
+        [-0.27, 0, 0, -0.32],
+        [-0.27, 0.18, 0.18, -0.32],
+        [0.06, 0.19, 0.19, -0.32],
+        [0.15, 0.1, 0.1, -0.32],
+        [0.21, 0.13, 0.13, -0.32],
+        [0.24, 0, 0, -0.32],
+      ],
+      10,
+    );
+    cone(o, 0xfffaf0, 0, 0.23, -0.32, 0.1, 0.05, 0.7, 8);
+    for (const y of [-0.19, 0.03])
+      cone(o, iron, 0, y, -0.32, 0.198, 0.04, 1, 10);
+  },
+  hen(o) {
+    basket(o, brass);
+    for (let i = 0; i < 5; i++)
+      bead(
+        o,
+        i % 2 ? 0xffe2bd : 0xfffaf0,
+        (i - 2) * 0.095,
+        0.12 + 0.05 * (i % 2),
+        -0.31 - 0.06 * (i % 2),
+        0.075,
+        0.1,
+        0.075,
+      );
+  },
+  hood(o, { cloth, trim, accent }) {
+    form(
+      o,
+      trim,
+      [
+        [-0.36, 0.36, 0.18, -0.2],
+        [0.1, 0.33, 0.17, -0.12],
+        [0.33, 0.21, 0.15, -0.04],
+      ],
+      10,
+    );
+    bow(o, accent, 0, 0.235, 0.255);
+    // Shepherd's crook.
+    box(o, brown, 0.17, 0.12, -0.42, 0.055, 1.12, 0.055).rotation.z = -0.35;
+    for (let i = 0; i < 5; i++) {
+      const a = -1.5 + i * 0.8;
+      gem(
+        o,
+        i % 2 ? brown : cloth,
+        0.48 + 0.115 * Math.sin(a),
+        0.69 + 0.115 * Math.cos(a),
+        -0.42,
+        0.07,
+        0.07,
+        0.045,
+      );
+    }
+  },
+  cap(o) {
+    // Feed bucket with a couple of turnips.
+    form(
+      o,
+      0x7da0b8,
+      [
+        [-0.22, 0, 0, -0.33],
+        [-0.22, 0.17, 0.17, -0.33],
+        [0.1, 0.235, 0.215, -0.33],
+      ],
+      10,
+    );
+    cone(o, iron, 0, 0.07, -0.33, 0.237, 0.05, 1, 10);
+    for (const s of sides) {
+      bead(
+        o,
+        s > 0 ? 0xc65b9a : 0xfff0dc,
+        s * 0.09,
+        0.13,
+        -0.33,
+        0.1,
+        0.1,
+        0.1,
+      );
+      gem(o, 0x5da33a, s * 0.1, 0.27, -0.33, 0.05, 0.11, 0.05);
+    }
+  },
+  rancher(o, { accent }) {
+    // Neckerchief and a coiled rope.
+    gem(o, accent, 0, 0.2, 0.25, 0.14, 0.12, 0.04);
+    for (let ring = 0; ring < 2; ring++)
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5,
+          r = 0.21 - ring * 0.06;
+        box(
+          o,
+          (i + ring) % 2 ? 0xe9bd72 : 0xc98f45,
+          r * Math.sin(a),
+          -0.02 + r * Math.cos(a),
+          -0.27 - ring * 0.045,
+          0.14,
+          0.055,
+          0.06,
+        ).rotation.z = -a;
+      }
+  },
+  gourd(o) {
+    for (let i = 0; i < 5; i++) {
+      const a = (i * Math.PI * 2) / 5;
+      bead(
+        o,
+        i % 2 ? 0xff9a24 : 0xf2701a,
+        0.12 * Math.sin(a),
+        -0.03,
+        -0.36 + 0.1 * Math.cos(a),
+        0.16,
+        0.22,
+        0.15,
+      );
+    }
+    cone(o, 0x457539, 0.02, 0.23, -0.36, 0.05, 0.16, 0.7, 6).rotation.z = -0.25;
+    form(
+      o,
+      brown,
+      [
+        [-0.09, 0.27, 0.24, -0.33],
+        [-0.03, 0.27, 0.24, -0.33],
+      ],
+      10,
+    );
+  },
+  bough(o) {
+    basket(o, 0x7fb648);
+    for (let i = 0; i < 5; i++) {
+      const x = (i - 2) * 0.1,
+        y = 0.12 + 0.07 * (i % 2);
+      bead(o, i === 1 ? 0xffc23a : 0xe03423, x, y, -0.32, 0.095, 0.095, 0.095);
+      if (i % 2) gem(o, 0x6aa52e, x + 0.04, y + 0.11, -0.32, 0.07, 0.04, 0.04);
+    }
+  },
+  veil(o, { trim }) {
+    // A little straw skep and a honey dipper.
+    for (let i = 0; i < 4; i++)
+      cone(
+        o,
+        i % 2 ? 0xf0a930 : 0xffcd57,
+        0,
+        -0.2 + i * 0.115,
+        -0.33,
+        [0.21, 0.2, 0.165, 0.11][i],
+        0.12,
+        0.88,
+        9,
+      );
+    bead(o, hide, 0, -0.17, -0.52, 0.06, 0.065, 0.03);
+    box(o, trim, 0.27, 0.05, -0.27, 0.04, 0.55, 0.04).rotation.z = -0.3;
+    for (let i = 0; i < 3; i++)
+      gem(
+        o,
+        brass,
+        0.34 + i * 0.022,
+        0.27 + i * 0.07,
+        -0.27,
+        0.085,
+        0.045,
+        0.085,
+      );
+  },
+};
+
 function badge(o, tint, x, y, z) {
   for (const s of sides) {
     gem(o, cream, x + s * 0.091, y + 0.014, z, 0.098, 0.042, 0.023).rotation.z =
@@ -355,7 +552,8 @@ function lute(o) {
 function wardrobe(o, person) {
   const { role, style, cloth, trim, accent } = person;
   const skirt =
-    ["florist", "elder", "mage", "tailor"].includes(role) || style === "buns";
+    ["florist", "elder", "mage", "tailor"].includes(role) ||
+    ["buns", "kerchief", "topknot", "veil"].includes(style);
   // Leave room for the knees as the walking foot lifts under the hem.
   const hem = skirt ? -0.371 : -0.272;
   const w = skirt ? 0.433 : 0.367;
@@ -431,7 +629,8 @@ function wardrobe(o, person) {
     case "farmer":
       bib(o, trim, brass);
       box(o, brown, -0.028, 0.018, 0.226, 0.155, 0.073, 0.026);
-      pannier(o, false);
+      if (farmGear[style]) farmGear[style](o, person);
+      else pannier(o, false);
       break;
     case "guard":
       badge(o, trim, 0, 0.078, 0.224);

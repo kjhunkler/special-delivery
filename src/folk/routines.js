@@ -37,7 +37,14 @@ export function atHome(person, index = 0) {
     activity: 0,
     rest: 0.48 + ((index * 1.76) % 5),
     cooldown: 0,
+    // Set by an order: "work" at the first stop, or "wait" there.
+    duty: null,
   };
+}
+
+export function atPost(r) {
+  const [x, z] = r.person.route[0];
+  return r.stop === 0 && r.path.x === x && r.path.z === z;
 }
 
 function act(r, gesture, attention = 0, partner = null) {
@@ -110,10 +117,18 @@ function stroll(r, dt) {
   const path = r.path;
   let facing = route[r.stop][2];
   if (r.attention > 0 || r.gesture !== "idle") return facing;
+  const posted = r.duty && atPost(r);
+  if (posted && r.duty === "work") {
+    r.gesture = "work";
+    r.progress = 0;
+    return facing;
+  }
+  // Someone with a job to do skips the sightseeing on their way back.
+  if (r.duty && !posted) r.wait = 0;
   r.wait -= dt;
-  if (route.length === 1 || r.wait > 0) {
+  if (posted || route.length === 1 || r.wait > 0) {
     r.rest -= dt;
-    if (r.rest <= 0 && (route.length === 1 || r.wait > 0.55))
+    if (r.rest <= 0 && (posted || route.length === 1 || r.wait > 0.55))
       act(r, pastimes[r.activity++ % pastimes.length]);
     return facing;
   }
@@ -183,29 +198,38 @@ export function makeRoutines() {
     friend: byName.get(b),
     reply,
   }));
-  let lastCue, lastX, lastZ, handoff;
+  let lastCue,
+    lastX,
+    lastZ,
+    handoff,
+    time = 0;
   const farmer = byName.get("Barley");
   return {
     residents,
     greet,
+    get time() {
+      return time;
+    },
     farmer,
-    celebrate(player, camera) {
-      act(farmer, "cheer", 2.7);
+    celebrate(player, camera, person = farmer) {
+      act(person, "cheer", 2.7);
       // Take a step to the near side so the courier doesn't hide the smile.
       const d = distance(camera, player) || 1;
       const rightX = (camera.z - player.z) / d,
         rightZ = (player.x - camera.x) / d;
       const side =
-        (farmer.x - player.x) * rightX + (farmer.z - player.z) * rightZ;
+        (person.x - player.x) * rightX + (person.z - player.z) * rightZ;
       const shift = Math.sign(side || 1) * Math.max(0, 1.62 - Math.abs(side));
       handoff = {
-        x: farmer.x + rightX * shift,
-        z: farmer.z + rightZ * shift,
-        until: farmer.time + 2.7,
+        person,
+        x: person.x + rightX * shift,
+        z: person.z + rightZ * shift,
+        until: person.time + 2.7,
       };
     },
     advance(dt, player, state, cart, focus, camera) {
       if (dt <= 0) return;
+      time += dt;
       const vx = (player.x - (lastX ?? player.x)) / dt;
       const vz = (player.z - (lastZ ?? player.z)) / dt;
       lastX = player.x;
@@ -223,7 +247,8 @@ export function makeRoutines() {
       const shaftZ = cart.z + Math.cos(cart.yaw) * 1.22;
       for (const r of residents) {
         const { person } = r;
-        const path = r === farmer && r.time < handoff?.until ? handoff : r.path;
+        const path =
+          r === handoff?.person && r.time < handoff.until ? handoff : r.path;
         const d = distance(player, r);
         react(r, dt, d, cue, cart.held);
         const facing = stroll(r, dt);

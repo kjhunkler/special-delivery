@@ -5,6 +5,7 @@ import { makeStreet } from "./village/street.js";
 import { makeRamparts } from "./village/ramparts.js";
 import { makePaving } from "./village/paving.js";
 import { makeFarm } from "./village/farm.js";
+import { bounds } from "./village/acres.js";
 import { blocksView, keep } from "./village/layout.js";
 
 export const scene = new T.Scene();
@@ -113,10 +114,13 @@ function sky() {
   const hills = group(scene);
   for (let i = 0; i < 38; i++) {
     const a = i * 2.4,
-      r = 68 + rand() * 17 + (Math.sin(a) > 0.84 ? 29 : 0),
-      x = r * Math.sin(a),
-      z = r * Math.cos(a),
-      h = 18 + rand() * 17;
+      r = 68 + rand() * 17,
+      z = r * Math.cos(a);
+    // The eastern peaks stand back in a shallow arc behind the farmland,
+    // near enough for the camera's far plane to keep them whole.
+    let x = r * Math.sin(a);
+    if (x > 38) x = 116 + (x - 38) * 0.17;
+    const h = 18 + rand() * 17;
     mountain(
       hills,
       x,
@@ -139,9 +143,21 @@ function sky() {
       );
     }
   }
+  // Two more ranges join them along the sides of the fields.
+  for (let i = 0; i < 12; i++) {
+    const side = i % 2 ? 1 : -1;
+    mountain(
+      hills,
+      50 + Math.floor(i / 2) * 11.5,
+      side * (67 + 4 * Math.sin(i * 5)),
+      19 + rand() * 13,
+      pick([0x6889ad, 0x59759e, 0x647fa1]),
+      i + 38,
+    );
+  }
   // Close the horizon beyond the walls. Roads continue through the three
   // gates and into a ring of pines below the mountains.
-  box(hills, 0x7cb644, 0, -0.33, 0, 215, 0.56, 215);
+  box(hills, 0x7cb644, 55, -0.33, 0, 325, 0.56, 240);
   box(hills, 0xe5b572, 0, -0.039, 60, 4.4, 0.015, 36);
   box(hills, 0xe5b572, -60, -0.039, 0, 36, 0.015, 4.4);
   for (let i = 0; i < 336; i++) {
@@ -152,7 +168,7 @@ function sky() {
     if (
       Math.abs(z) < 3.9 ||
       (z > 0 && Math.abs(x) < 4) ||
-      (x > 40 && Math.abs(z) < 16)
+      (x > 40 && Math.abs(z) < bounds.south + 4)
     )
       continue;
     const h = 3.5 + rand() * 7.6;

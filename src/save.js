@@ -26,7 +26,8 @@ let key = "delivery.guest",
   last = "",
   player,
   delivery,
-  handcart;
+  handcart,
+  orders;
 const show = (s) => (status.textContent = s);
 export function save() {
   if (!player) return;
@@ -41,7 +42,13 @@ export function save() {
     };
     localStorage.setItem(
       key,
-      JSON.stringify({ x, z, cart, delivery: delivery?.stage }),
+      JSON.stringify({
+        x,
+        z,
+        cart,
+        delivery: delivery?.stage,
+        orders: orders?.snapshot(),
+      }),
     );
   } catch {
     show("Device storage unavailable");
@@ -53,7 +60,7 @@ export function save() {
     .then(() => {
       rev++;
       last = point;
-      show("Position online · satchel and cart on this device");
+      show("Position online · coins, satchel and cart on this device");
     })
     .catch(() => {
       ready = false;
@@ -61,7 +68,7 @@ export function save() {
     })
     .finally(() => (busy = false));
 }
-export async function start(p, cart, quest) {
+export async function start(p, cart, quest, jobs) {
   account.disabled = true;
   let failed = false;
   const query = new URLSearchParams(location.search);
@@ -96,6 +103,8 @@ export async function start(p, cart, quest) {
   delivery = quest;
   delivery?.restore(local?.delivery);
   handcart = cart;
+  orders = jobs;
+  orders?.restore(local?.orders);
   player = p;
   account.disabled = false;
   account.textContent = user ? "Sign out" : "Email sign-in";

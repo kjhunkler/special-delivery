@@ -1,6 +1,10 @@
 import * as T from "three";
 import { bake, box, cone, group, piece, rock } from "../model.js";
 import { beam, disc, mount, panel, planter } from "./details.js";
+import { bounds, lanes } from "./acres.js";
+import { lots as acreage } from "./acreage.js";
+import { carrots, leaf, pumpkins, sow, sunflower, wheat } from "./crops.js";
+import { makeFarmland, picket } from "./farmland.js";
 
 const { clamp } = T.MathUtils;
 const pi = Math.PI,
@@ -11,30 +15,51 @@ const oak = 0x9d512a,
   gold = 0xffb421,
   pine = 0x166464,
   ink = 0x342638;
-const leaf = new T.OctahedronGeometry();
-const pumpkin = new T.IcosahedronGeometry();
 const west = -pi / 2;
 
 // The farmer stands in the yard between the barn and the mill. Leave
 // both shoulders of the lane open for a loaded cart around the low rail.
 export const rail = { x: 52, z: 0, halfWidth: 3 };
-const hurdle = { x: rail.x, z: 0, w: 0.115, d: rail.halfWidth + 0.1 };
-const barn = { x: 69.77, z: 0.65, w: 2.23, d: 3.72 };
+const hurdle = {
+  x: rail.x,
+  z: 0,
+  w: 0.115,
+  d: rail.halfWidth + 0.1,
+  low: true,
+};
+const barn = { x: 69.77, z: 0.65, w: 2.23, d: 3.72, out: [-1, 0] };
 const mill = { x: 61.7, z: -8.43, r: 2.18 };
 const apple = { x: 68.2, z: 8.9, r: 0.55 };
 const stacks = [
   { x: 48.78, z: -9.36, w: 1.25, d: 0.59 },
   { x: 62.7, z: 6.83, w: 1.25, d: 0.59 },
 ];
-const lots = [hurdle, barn, mill, apple, ...stacks];
+// The yard keeps its low fences, open where the long lane crosses.
+const yardFences = [-13, 13].flatMap((z) =>
+  [
+    [45.4, 63.5],
+    [68.5, 72],
+  ].map(([a, b]) => ({
+    x: (a + b) / 2,
+    z,
+    w: (b - a) / 2,
+    d: 0.09,
+    low: true,
+  })),
+);
+const lots = [hurdle, barn, mill, apple, ...stacks, ...yardFences, ...acreage];
+
+function fence(p, radius) {
+  p.x = Math.min(p.x, bounds.east - radius);
+  p.z = clamp(p.z, bounds.north + radius, bounds.south - radius);
+}
 
 export function clearFarm(p, radius = 0.4) {
-  if (p.x <= 42) return;
+  if (p.x <= bounds.west) return;
   // The castle wall and gate handle the west boundary.
-  p.x = Math.min(p.x, 72 - radius);
-  p.z = clamp(p.z, -13 + radius, 13 - radius);
+  fence(p, radius);
   for (const lot of lots) {
-    if (lot === hurdle && p.y > 0.8) continue;
+    if (lot.low && p.y > 0.8) continue;
     const x = p.x - lot.x,
       z = p.z - lot.z;
     const w = lot.w ?? 0,
@@ -47,11 +72,17 @@ export function clearFarm(p, radius = 0.4) {
     if (distance) {
       p.x += dx * (reach / distance - 1);
       p.z += dz * (reach / distance - 1);
-    } else if (lot === barn || w - Math.abs(x) <= d - Math.abs(z)) {
-      // A reload on the rail, or a legacy save inside a building.
-      p.x = lot.x + (lot === barn || x <= 0 ? -1 : 1) * (w + reach);
+    } else if (lot.out) {
+      // A legacy save inside a building leaves by its open side.
+      const [ox, oz] = lot.out;
+      if (ox) p.x = lot.x + ox * (w + reach);
+      else p.z = lot.z + oz * (d + reach);
+    } else if (w - Math.abs(x) <= d - Math.abs(z)) {
+      // A reload or a landing on top of a rail.
+      p.x = lot.x + (x <= 0 ? -1 : 1) * (w + reach);
     } else p.z = lot.z + Math.sign(z || 1) * (d + reach);
   }
+  fence(p, radius);
 }
 
 // A Dutch gambrel, double stable doors, hayloft and little roof lantern.
@@ -343,20 +374,8 @@ function windmill(o) {
 }
 
 function fences(o) {
-  function run(f, length, posts) {
-    for (let i = 0; i <= posts; i++) {
-      const x = (i / posts - 0.5) * length;
-      box(f, cream, x, 0.577, 0, 0.203, 1.188, 0.215);
-      cone(f, oak, x, 1.27, 0, 0.181, 0.249, 0.21, 4).rotation.y = pi / 4;
-      if (i === posts) continue;
-      const w = length / posts;
-      box(f, 0xffd79d, x + w / 2, 0.787, 0, w, 0.208, 0.127);
-      box(f, 0xf2bd82, x + w / 2, 0.352, 0, w, 0.172, 0.127);
-    }
-  }
-  for (const side of sides)
-    mount(o, 58, 0, side * 13, 0, (f) => run(f, 28, 14));
-  mount(o, 72, 0, 0, west, (f) => run(f, 26, 13));
+  for (const { x, z, w } of yardFences)
+    mount(o, x, 0, z, 0, (f) => picket(f, 2 * w, Math.round(w)));
 
   // A loose split rail in the lane, with white and yellow bindings to
   // make both ends and the jump height easy to see against the dirt.
@@ -375,7 +394,7 @@ function fences(o) {
 
 function meadow(o) {
   // Widen the lane into a soft-edged threshing yard in front of the doors.
-  box(o, 0x9bc94b, 67, -0.073, 0, 50, 0.118, 38);
+  box(o, 0x9bc94b, 76.5, -0.073, 0, 68, 0.118, 80);
   const points = [],
     colors = [];
   for (let i = 0; i < 54; i++) {
@@ -423,75 +442,23 @@ function meadow(o) {
     new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
   );
   road.receiveShadow = true;
-  // The town's tree belt opens toward the farm. Let the fields roll
-  // on beyond the low fence instead of ending at a bare horizon.
-  for (let i = -4; i <= 4; i++) {
+  // Let the fields roll on beyond the last fence instead of ending at a
+  // bare horizon.
+  for (let i = -5; i <= 5; i++) {
     const h = 4.1 + 1.72 * Math.cos(1.64 * i);
     rock(
       o,
       i % 2 ? 0x70aa43 : 0x96b944,
-      94 + Math.sin(i * 3) * 3,
+      118 + Math.sin(i * 3) * 2,
       -1,
-      i * 6.1,
+      i * 8.4,
       9.5,
       h,
       8.6,
     );
   }
-  for (let i = 0; i < 38; i++) {
-    const x = 86 + Math.cos(i * 2.813) * 2.1,
-      z = (i - 18.5) * 1.24;
-    const h = 1.53 + 1.07 * Math.sin(i * 7.591);
-    rock(
-      o,
-      i % 2 ? 0x337842 : 0x4a9638,
-      x,
-      h * 0.41,
-      z,
-      1.794,
-      h * 0.886,
-      1.733,
-    );
-    if (i % 4 === 0) {
-      cone(o, oak, x, 1.51, z, 0.296, 3, 0.56, 6);
-      rock(o, 0x73aa2f, x, 3.4, z, 1.944, 1.881, 1.775);
-      rock(o, 0x96c132, x + 0.418, 4.74, z + 0.48, 1.523, 1.512, 1.418);
-    }
-  }
   bake(o, { cast: false });
   o.add(road);
-}
-
-function sunflower(o) {
-  cone(o, 0x55802c, 0, 0.662, 0, 0.047, 1.36, 0.82, 5);
-  for (const s of sides)
-    piece(
-      o,
-      leaf,
-      s > 0 ? 0x448235 : 0x69a620,
-      0.16 * s,
-      0.72 + 0.174 * s,
-      0,
-      0.127,
-      0.333,
-      0.11,
-    ).rotation.z = -s * 1.12;
-  for (let i = 0; i < 11; i++) {
-    const a = (i * 2 * pi) / 11;
-    piece(
-      o,
-      leaf,
-      i % 2 ? 0xffd51b : 0xffab17,
-      0.26 * Math.sin(a),
-      1.302 + 0.26 * Math.cos(a),
-      0,
-      0.114,
-      0.19,
-      0.076,
-    ).rotation.z = -a;
-  }
-  disc(o, 0x763716, 0, 1.302, 0.026, 0.218, 0.187, 10);
-  disc(o, 0x9b511d, 0, 1.302, 0.128, 0.159, 0.046, 8);
 }
 
 function appleTree(o) {
@@ -543,36 +510,15 @@ function appleTree(o) {
 }
 
 function garden(farm) {
-  // Repeat the crop models, including each coloured vegetable and leaf,
-  // with one draw per species.
-  function plant(build, place) {
-    const root = new T.Group();
-    build(root);
-    const matrices = [];
-    place((x, z, yaw = 0, scale = 1) => {
-      const m = new T.Matrix4().makeRotationY(yaw);
-      m.scale(new T.Vector3(scale, scale, scale));
-      m.setPosition(x, 0, z);
-      matrices.push(m);
-    });
-    const mesh = bake(root);
-    const rows = new T.InstancedMesh(
-      mesh.geometry,
-      mesh.material,
-      matrices.length,
-    );
-    matrices.forEach((matrix, i) => rows.setMatrixAt(i, matrix));
-    rows.castShadow = rows.receiveShadow = true;
-    farm.add(rows);
-  }
+  const plant = (build, place) => sow(farm, build, place);
   plant(sunflower, (add) => {
     for (const [x, z] of [
       [46, 4.16],
       [46.4, -4.31],
       [58.15, -4.11],
       [58.57, 4.54],
-      [66, 5.43],
-      [65.93, -5.43],
+      [69.3, 5.7],
+      [69.3, -4.4],
       [60.55, 8.56],
     ]) {
       for (let i = 0; i < 3; i++)
@@ -612,7 +558,8 @@ function garden(farm) {
       z = 12.6 * Math.sin(i * 13.81);
     if (
       Math.abs(z) < (x < 55 ? 2.68 : 5.55) ||
-      (x > 50 && x < 58 && Math.abs(z) > 5.75)
+      (x > 50 && x < 58 && Math.abs(z) > 5.75) ||
+      Math.abs(x - lanes[0].x1) < lanes[0].half + 0.3
     )
       continue;
     for (const s of sides)
@@ -641,129 +588,37 @@ function garden(farm) {
       );
   }
   bake(earth, { cast: false });
-  plant(
-    (o) => {
-      for (let i = -1; i <= 1; i++) {
-        const x = i * 0.138,
-          h = 1 + 0.112 * i;
-        piece(o, leaf, 0xc78f26, x, h * 0.434, 0, 0.037, h * 0.55, 0.043);
-        piece(
-          o,
-          leaf,
-          i ? 0xffc832 : 0xffdf5a,
-          x,
-          h * 0.933,
-          0,
-          0.097,
-          0.247,
-          0.072,
-        ).rotation.z = -i * 0.259;
-        piece(
-          o,
-          leaf,
-          0xdda123,
-          x + 0.097,
-          h * 0.485,
-          0,
-          0.047,
-          0.25,
-          0.07,
-        ).rotation.z = -0.59;
-      }
-    },
-    (add) => {
-      for (let i = 0; i < 4; i++)
-        for (let j = 0; j < 12; j++)
-          for (let k = 0; k < 2; k++)
-            add(
-              50.74 + j * 0.578,
-              -6.226 - i * 1.404 - k * 0.435,
-              j * 1.714 + i,
-              0.924 + 0.102 * Math.sin(k + i * 4 + j * 5),
-            );
-    },
-  );
-  plant(
-    (o) => {
-      for (let j = 0; j < 6; j++) {
-        const a = (j * pi) / 3;
-        piece(
-          o,
-          leaf,
-          j % 2 ? 0x498b3a : 0x78b532,
-          0.235 * Math.sin(a),
-          0.19,
-          0.235 * Math.cos(a),
-          0.125,
-          0.128,
-          0.264,
-        ).rotation.y = a;
-      }
-      cone(o, 0xf37318, 0, 0.216, 0, 0.146, 0.332, 1.565, 7);
-      for (let i = -1; i <= 1; i++)
-        piece(
-          o,
-          leaf,
-          i ? 0x66a531 : 0x468434,
-          i * 0.078,
-          0.511,
-          0,
-          0.088,
-          0.27,
-          0.074,
-        ).rotation.z = -i * 0.469;
-    },
-    (add) => {
-      for (let i = 0; i < 2; i++)
-        for (let j = 0; j < 9; j++)
+  plant(wheat, (add) => {
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 12; j++)
+        for (let k = 0; k < 2; k++)
           add(
-            50.838 + j * 0.779,
-            6.45 + i * 2.808,
-            j * 2.3,
-            0.99 + 0.143 * Math.sin(i + j * 2),
+            50.74 + j * 0.578,
+            -6.226 - i * 1.404 - k * 0.435,
+            j * 1.714 + i,
+            0.924 + 0.102 * Math.sin(k + i * 4 + j * 5),
           );
-    },
-  );
-  plant(
-    (o) => {
-      for (let j = 0; j < 5; j++) {
-        const a = (j * 2 * pi) / 5;
-        piece(
-          o,
-          leaf,
-          j % 2 ? 0x38783f : 0x679927,
-          0.326 * Math.sin(a),
-          0.133,
-          0.326 * Math.cos(a),
-          0.161,
-          0.087,
-          0.305,
-        ).rotation.y = a;
-        piece(
-          o,
-          pumpkin,
-          j % 2 ? 0xff9311 : 0xfa6614,
-          0.184 * Math.sin(a),
-          0.396,
-          0.184 * Math.cos(a),
-          0.241,
-          0.278,
-          0.268,
+  });
+  plant(carrots, (add) => {
+    for (let i = 0; i < 2; i++)
+      for (let j = 0; j < 9; j++)
+        add(
+          50.838 + j * 0.779,
+          6.45 + i * 2.808,
+          j * 2.3,
+          0.99 + 0.143 * Math.sin(i + j * 2),
         );
-      }
-      cone(o, 0x457539, 0, 0.704, 0, 0.073, 0.222, 0.67, 6).rotation.z = 0.27;
-    },
-    (add) => {
-      for (let j = 0; j < 6; j++)
-        for (let i = 0; i < 2; i++)
-          add(
-            51 + j * 1.142,
-            7.854 + i * 2.808,
-            j,
-            1 + 0.136 * Math.sin(3 * i + j * 5),
-          );
-    },
-  );
+  });
+  plant(pumpkins, (add) => {
+    for (let j = 0; j < 6; j++)
+      for (let i = 0; i < 2; i++)
+        add(
+          51 + j * 1.142,
+          7.854 + i * 2.808,
+          j,
+          1 + 0.136 * Math.sin(3 * i + j * 5),
+        );
+  });
 }
 
 function obscures(site, p, c) {
@@ -835,7 +690,9 @@ export function makeFarm(scene) {
     bale(hay, 0, 0.753, 0);
     bake(hay);
   }
+  const farmland = makeFarmland(farm);
   return (p, camera, time = 0) => {
+    farmland(p, camera.position);
     rotor.rotation.z = 0.63 - 0.529 * time;
     house.visible = !obscures(barn, p, camera.position);
     tower.visible = !obscures(mill, p, camera.position);

@@ -1,17 +1,27 @@
 import * as T from "three";
 import { ground } from "../terrain.js";
-import { makeRoutines } from "./routines.js";
+import { makeRoutines, atPost } from "./routines.js";
+import { makeBadge } from "./badge.js";
 import { makeResident } from "./resident.js";
 import { poseResident } from "./gestures.js";
 
 const { smoothstep, clamp } = T.MathUtils;
 
-export function makeTownsfolk(scene, camera, player, motion, cart) {
+export function makeTownsfolk(
+  scene,
+  camera,
+  player,
+  motion,
+  cart,
+  orders,
+  onWork,
+) {
   const routines = makeRoutines();
-  const people = routines.residents.map((r) => ({
-    r,
-    rig: makeResident(scene, r.person),
-  }));
+  const people = routines.residents.map((r) => {
+    const rig = makeResident(scene, r.person);
+    return { r, rig, badge: makeBadge(scene, rig.crown * r.person.scale) };
+  });
+  const byName = new Map(routines.residents.map((r) => [r.person.name, r]));
   let focus,
     blend = 0;
   const target = new T.Vector3(),
@@ -92,6 +102,7 @@ export function makeTownsfolk(scene, camera, player, motion, cart) {
   }
 
   function update(dt) {
+    if (orders) for (const { r } of people) r.duty = orders.duty(r.person.name);
     routines.advance(dt, player, motion.state, cart, focus?.r, camera.position);
     frameGreeting(dt);
     camera.updateMatrixWorld();
@@ -103,7 +114,7 @@ export function makeTownsfolk(scene, camera, player, motion, cart) {
     );
     const dx = camera.position.x - player.x,
       dz = camera.position.z - player.z;
-    for (const { r, rig } of people) {
+    for (const { r, rig, badge } of people) {
       const x = r.x - player.x,
         z = r.z - player.z;
       const d = Math.hypot(x, z);
@@ -115,12 +126,18 @@ export function makeTownsfolk(scene, camera, player, motion, cart) {
       // Keep offscreen routines running but skip the pose and face upload
       // unless the resident can be seen or casts a nearby shadow.
       bounds.center.copy(hero.position).y += 1.6;
-      hero.visible = !behind && (d < 19 || frustum.intersectsSphere(bounds));
+      const seen = d < 19 || (d < 58 && frustum.intersectsSphere(bounds));
+      hero.visible = !behind && seen;
+      const notice = seen && orders?.badge(r.person.name);
+      badge(notice, r, d, routines.time);
+      // Each stroke of work begins with a fresh gesture.
+      if (r.gesture === "work" && r.progress < (r.stroke ?? 1)) onWork?.(r, d);
+      r.stroke = r.gesture === "work" ? r.progress : 1;
       if (!hero.visible) continue;
       hero.rotation.y = r.yaw;
       body.castShadow = face.surface.castShadow = d < 19;
       poseResident(rig, r);
-      rig.sign(r, d);
+      rig.sign(r, notice ? Infinity : d);
     }
   }
   function resetFocus() {
@@ -135,6 +152,8 @@ export function makeTownsfolk(scene, camera, player, motion, cart) {
     cancel,
     resetFocus,
     farmer: routines.farmer,
-    celebrate: () => routines.celebrate(player, camera.position),
+    find: (name) => byName.get(name),
+    present: (name) => atPost(byName.get(name)),
+    celebrate: (person) => routines.celebrate(player, camera.position, person),
   };
 }
