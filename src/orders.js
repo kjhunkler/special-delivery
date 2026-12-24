@@ -90,7 +90,9 @@ export function makeOrders() {
   // the guide would circle the market and never lead out to the farms.
   const cost = (p, o, key) =>
     apart(p, homes.get(o[key])) -
-    (key === "from" ? 4 * Math.min(25, delivered - jobs.get(o.from).last) : 0);
+    (key === "from" ? 4 * Math.min(25, delivered - jobs.get(o.from).last) : 0) +
+    // The goblin woods can wait until the courier knows the job.
+    (homes.get(o[key]).x < -42 && delivered < 8 ? 90 : 0);
   function choose(p, cart, reserved) {
     if (tracked) {
       const order = [load, ...bag].find((o) => o?.id === tracked);

@@ -13,7 +13,7 @@ import {
 } from "../src/village/layout.js";
 import { makeRamparts } from "../src/village/ramparts.js";
 
-test("the enclosing walls have a passage only at the wheat gate and cut away for the camera", () => {
+test("the enclosing walls have a passage at the wheat and pine gates and cut away for the camera", () => {
   const scene = new Group(),
     update = makeRamparts(scene);
   scene.updateMatrixWorld();
@@ -23,8 +23,8 @@ test("the enclosing walls have a passage only at the wheat gate and cut away for
       normal = new Vector3(Math.sin(a), 0, Math.cos(a));
     const ray = new Raycaster(center, normal);
     const hit = ray.intersectObject(scene)[0];
-    if (Math.abs(i - 90) <= 3) {
-      assert.equal(hit, undefined, "east gate obstructed at " + i);
+    if (Math.abs(i - 90) <= 3 || Math.abs(i - 270) <= 3) {
+      assert.equal(hit, undefined, "side gate obstructed at " + i);
       continue;
     }
     assert.ok(hit, "gap at " + i);
@@ -70,16 +70,50 @@ test("the cart can take the straight route from the market to the castle door", 
   }
 });
 
-test("the remaining west and south gates stay closed", () => {
-  for (const [x, z, dx, dz] of [
-    [0, 0, -1, 0],
-    [0, 27, 0, 1],
-  ]) {
-    const p = new Vector3(x, 0, z),
-      m = makeMotion(p);
-    for (let i = 0; i < 240; i++) m.advance(0.05, dx, dz, 0);
-    assert.ok(Math.abs(p.x * dx + p.z * dz - 41.6) < 0.001);
-  }
+test("only the south gate stays closed", () => {
+  const p = new Vector3(0, 0, 27),
+    m = makeMotion(p);
+  for (let i = 0; i < 240; i++) m.advance(0.05, 0, 1, 0);
+  assert.ok(Math.abs(p.z - 41.6) < 0.001);
+});
+
+test("the courier and the cart pass through both side gates and back", () => {
+  for (const fps of [20, 30, 60, 120])
+    for (const side of [-1, 1])
+      for (const out of [1, -1])
+        for (const hauling of [false, true]) {
+          const dir = side * out;
+          const p = new Vector3(side * (out > 0 ? 38 : 49), 0, 0.1),
+            cart = makeCart();
+          if (hauling)
+            cart.restore({ x: p.x, z: p.z, yaw: (dir * Math.PI) / 2 });
+          const m = makeMotion(p, cart);
+          if (hauling) {
+            p.x += dir * 1.7;
+            m.action("pickup");
+          }
+          for (let i = 0; i < fps * 4; i++) m.advance(1 / fps, dir, 0, 0);
+          assert.equal(cart.held, hauling);
+          assert.ok(
+            out > 0 ? p.x * side > 47 : p.x * side < 40,
+            JSON.stringify({ fps, side, out, hauling, x: p.x }),
+          );
+        }
+});
+
+test("the walls slide a traveller along either side of an open gate", () => {
+  for (const side of [-1, 1])
+    for (const radius of [0.4, 1.13]) {
+      const at = (x, z) => {
+        const p = { x: side * x, z };
+        constrainWalls(p, radius);
+        return [p.x * side, p.z];
+      };
+      assert.deepEqual(at(43.5, 0), [43.5, 0]);
+      assert.deepEqual(at(41.9, 9), [42 - radius, 9]);
+      assert.deepEqual(at(45.2, -9), [45.325 + radius, -9]);
+      assert.deepEqual(at(43.6, 2.5), [43.6, 2.45 - radius]);
+    }
 });
 
 test("local and online saves round trip across town within the deployed reducer's range", () => {

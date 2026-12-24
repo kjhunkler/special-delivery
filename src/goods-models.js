@@ -527,6 +527,91 @@ const shapes = {
       straw.rotation.set(0, face ? 0.04 : a, face ? Math.sin(a) : 0.05);
     }
   },
+  wood(o) {
+    const lie = Math.PI / 2;
+    const log = (y, z, i) => {
+      const long = 0.5 + 0.03 * Math.sin(i * 2.6);
+      cone(
+        o,
+        i % 2 ? 0x8f5128 : 0xa9622f,
+        0,
+        y,
+        z,
+        0.076,
+        long,
+        1,
+        8,
+      ).rotation.z = lie;
+      cone(o, 0xffdc9a, 0, y, z, 0.057, long + 0.012, 1, 8).rotation.z = lie;
+    };
+    log(0.215, 0, 0);
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      log(0.215 + 0.15 * Math.sin(a), 0.15 * Math.cos(a), i + 1);
+      const b = a + Math.PI / 6;
+      for (const x of [-0.13, 0.13])
+        box(
+          o,
+          0xffd35c,
+          x,
+          0.215 + 0.207 * Math.sin(b),
+          0.207 * Math.cos(b),
+          0.034,
+          0.022,
+          0.245,
+        ).rotation.x = Math.PI / 2 - b;
+    }
+  },
+  berry(o) {
+    form(
+      o,
+      0xc98645,
+      [
+        [0, 0],
+        [0, 0.15],
+        [0.19, 0.22],
+        [0.19, 0.19],
+        [0.15, 0],
+      ],
+      12,
+    );
+    for (const [y, r] of [
+      [0.06, 0.182],
+      [0.165, 0.226],
+    ])
+      cone(o, 0x8a4a22, 0, y, 0, r, 0.028, 1, 12);
+    piece(
+      o,
+      new T.TorusGeometry(0.2, 0.017, 4, 10, Math.PI),
+      0xd99a4e,
+      0,
+      0.18,
+      0,
+      1,
+      1.35,
+      1,
+    );
+    const berries = [[0, 0.265, 0]];
+    for (let i = 0; i < 5; i++)
+      berries.push([
+        0.09 * Math.sin(i * 1.257),
+        0.24,
+        0.09 * Math.cos(i * 1.257),
+      ]);
+    for (let i = 0; i < 9; i++)
+      berries.push([
+        0.155 * Math.sin(i * 0.698),
+        0.2,
+        0.155 * Math.cos(i * 0.698),
+      ]);
+    berries.forEach(([x, y, z], i) => {
+      const r = i % 2 ? 0.058 : 0.053;
+      nub(o, i % 2 ? 0x4676e0 : 0xe5383b, x, y, z, r, r, r).rotation.y = i;
+    });
+    for (const s of sides)
+      nub(o, leaf, s * 0.1, 0.29, s * 0.07, 0.07, 0.018, 0.045).rotation.z =
+        s * 0.4;
+  },
   honey(o) {
     form(
       o,

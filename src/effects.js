@@ -68,6 +68,12 @@ export function makeEffects(scene, hero) {
     const { aiming, hit, combo, phase, speed, air, landing, roll, facing } =
       state;
     aim.visible = aiming;
+    // The arrow stretches to the length of the lunge it will become.
+    const { charge = 0 } = state;
+    aim.scale.set(1 + 0.35 * charge, 1, 0.75 + 1.5 * charge);
+    mark.color.setHex(
+      charge >= 1 && Math.floor(state.time * 12) % 2 ? 0xffffff : 0xffea72,
+    );
     swing.visible = hit > 0.12 && hit < 0.94;
     const sign = combo === 1 ? -1 : 1;
     swing.position.y = 0.97;

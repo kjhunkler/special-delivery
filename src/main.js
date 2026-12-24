@@ -19,6 +19,13 @@ import { makeHud } from "./hud.js";
 import { makeSound } from "./sound.js";
 import { makeAnimals } from "./folk/animals.js";
 import { bagSize } from "./goods.js";
+import { makeCombat } from "./combat/combat.js";
+import { makePurse } from "./combat/coins.js";
+import { makeCombatFx } from "./combat/fx.js";
+import { makeTroop } from "./combat/troop.js";
+import { makeReactions } from "./combat/reactions.js";
+import { clearVillage } from "./village/layout.js";
+import { blocked } from "./forest/woods.js";
 const $ = (q) => document.querySelector(q),
   canvas = $("canvas"),
   dialog = $("dialog"),
@@ -71,12 +78,34 @@ const lobby = new T.Vector3();
 const insideMotion = makeMotion(lobby, null, clearRoom);
 const errand = makeErrand(scene, room, rig, quest, townsfolk, orders);
 const hud = makeHud(orders, quest, sound, closePack);
+const combat = makeCombat({ clear: clearVillage, blocked });
+const purse = makePurse();
+const troop = makeTroop(scene, combat.goblins);
+const fx = makeCombatFx(scene, combat, purse, troop.crown);
+const react = makeReactions({
+  combat,
+  purse,
+  fx,
+  sound,
+  hud,
+  cart,
+  player: p,
+  motion: outside,
+  shake: (amount) => orbit.jolt(amount),
+  earn(streak) {
+    if (streak) save();
+    else orders.earn(1);
+  },
+});
 let inside = false,
   position = p,
   motion = outside;
 function primary() {
   const s = motion.state;
-  if (s.aiming || position.y || s.roll || s.hit) return motion.primary;
+  if (s.aiming || position.y || s.roll || s.hit || s.lunge || s.recoil)
+    return motion.primary === "pickup" ? "attack" : motion.primary;
+  // The sword stays in hand while goblins are about.
+  if (fighting() && !cart.held) return "attack";
   const errands =
     !cart.held &&
     quest.interaction(
@@ -86,6 +115,10 @@ function primary() {
       orders.bag.length < bagSize,
     );
   return errands || job()?.mode || motion.primary;
+}
+function fighting() {
+  const foe = !inside && combat.target;
+  return !!foe && Math.hypot(foe.x - p.x, foe.z - p.z) < 8;
 }
 const reserved = () => (quest.stage === "seeds" ? 1 : 0);
 function job() {
@@ -152,7 +185,7 @@ function use(mode) {
     }
     if (mode === "pickup") sound.play("cartLift");
     if (mode === "drop") sound.play("drop");
-    return motion.action(mode);
+    return mode === "attack" ? strike() : motion.action(mode);
   }
   if (mode !== primary()) return;
   if (["collect", "hand", "load", "unload"].includes(mode)) return trade(mode);
@@ -169,6 +202,43 @@ function use(mode) {
     hud.refresh(inside ? 0 : 10);
     save();
   }
+}
+function strike() {
+  const { slam } = motion.state;
+  motion.action("attack");
+  if (!slam && motion.state.slam) sound.play("slam-fall");
+}
+// Holding the sword without dragging aims at the nearest goblin, or the
+// way the courier is walking.
+function holdAim() {
+  const foe = !inside && combat.target;
+  if (foe) return motion.aim(Math.atan2(foe.x - p.x, foe.z - p.z));
+  const [x, z] = direction(
+    dx + keys.has("KeyD") - keys.has("KeyA"),
+    dy + keys.has("KeyS") - keys.has("KeyW"),
+    orbit.yaw,
+  );
+  motion.aim(Math.hypot(x, z) > 0.2 ? Math.atan2(x, z) : motion.state.facing);
+}
+function letGo() {
+  if (!motion.release()) return false;
+  sound.play("lunge");
+  return true;
+}
+let swordKey = 0;
+function charge(t) {
+  const button = $("#attack");
+  for (const v of pointers.values())
+    if (v.type === "attack" && v.primary === "attack" && !v.aimed)
+      if (t - v.start > 240) holdAim();
+  if (keys.has("KeyJ") && t - swordKey > 300 && primary() === "attack")
+    holdAim();
+  const level = motion.state.charge;
+  button.classList.toggle("charging", level > 0);
+  if (level >= 1 && !button.classList.contains("ready"))
+    sound.play("charge-ready");
+  button.classList.toggle("ready", level >= 1);
+  button.style.setProperty("--charge", level);
 }
 let lastMode;
 function updatePrimary() {
@@ -323,7 +393,8 @@ window.onpointermove = (e) => {
       "translate(" + dx * r + "px," + dy * r + "px)";
   }
   if (v.type === "attack" && v.primary === "attack") {
-    motion.aim(Math.hypot(x, y) > 12 ? orbit.yaw + Math.atan2(x, y) : null);
+    v.aimed = Math.hypot(x, y) > 12;
+    if (v.aimed) motion.aim(orbit.yaw + Math.atan2(x, y));
   }
 };
 window.onpointerup = window.onpointercancel = (e) => {
@@ -344,8 +415,10 @@ window.onpointerup = window.onpointercancel = (e) => {
     stick.firstElementChild.removeAttribute("style");
   }
   if (v.type === "attack") {
+    const lunged = e.type === "pointerup" && letGo();
     motion.aim(null);
     $("#attack").classList.remove("held");
+    if (lunged) return;
     // A drag that started with the sword must never pick up a cart in passing.
     if (e.type === "pointerup") use(v.primary);
   }
@@ -362,10 +435,14 @@ onkeydown = (e) => {
   }[e.code];
   if (type) {
     e.preventDefault();
+    if (type === "attack") swordKey = performance.now();
     action(type);
   }
 };
-onkeyup = (e) => keys.delete(e.code);
+onkeyup = (e) => {
+  keys.delete(e.code);
+  if (e.code === "KeyJ" && !letGo()) motion.aim(null);
+};
 onblur = () => {
   reset();
   save();
@@ -386,8 +463,12 @@ let last = performance.now(),
   cartX = cart.x,
   cartZ = cart.z;
 function frame(t) {
-  const dt = dialog.open ? 0 : Math.min(0.05, (t - last) / 1000);
+  const real = dialog.open ? 0 : Math.min(0.05, (t - last) / 1000);
   last = t;
+  // Everything holds still for an instant when a blow connects.
+  const dt = real * react.pace(real);
+  if (real) charge(t);
+  motion.target = inside ? null : combat.target;
   motion.advance(
     dt,
     dx + keys.has("KeyD") - keys.has("KeyA"),
@@ -402,11 +483,17 @@ function frame(t) {
     quest.cross(position, inside)
   )
     crossDoor();
+  if (!inside) {
+    combat.advance(dt, p, motion.state, cart);
+    purse.advance(dt, p, clearVillage, !combat.target);
+    react.update();
+  }
   updatePrimary();
   $("#jump").disabled = $("#roll").disabled = cart.held;
   const elevation = ground(position.x, position.z);
   rig.hero.position.set(position.x, elevation + position.y, position.z);
-  orbit.update(position, dt, elevation, inside ? 0 : cart.lift);
+  orbit.assist(position, fighting() ? combat.target : null, real);
+  orbit.update(position, real, elevation, inside ? 0 : cart.lift);
   if (inside) {
     camera.updateMatrixWorld();
     room.update(camera, motion.state.time);
@@ -418,6 +505,8 @@ function frame(t) {
     townsfolk.update(dt);
     animals.update(dt);
     parcels.update(dt, p);
+    troop.update(dt, camera, p);
+    fx.update(real, p, motion.state.time);
     updateStreet(p, camera, motion.state.time, cart.held);
   }
   cart.load = orders.load;
@@ -431,6 +520,8 @@ function frame(t) {
     cartSpeed: dt && travel < 2 ? travel / dt : 0,
     x: p.x,
     z: p.z,
+    charge: motion.state.charge,
+    danger: inside ? 0 : combat.danger,
   });
   const grips =
     !inside &&

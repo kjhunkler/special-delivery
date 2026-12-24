@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { makeSound, soundNames } from "../src/sound.js";
 
 const kinds = "chicken cow sheep pig horse duck dog cat pigeon".split(" ");
+const foes = "slinger scrapper guard bomber brute".split(" ");
+const moods = "idle alert attack hurt stunned fall".split(" ");
 const idle = { phase: 0, speed: 0, rise: 0, landing: 0, roll: 0, hit: 0 };
 
 function fakeAudio(state = "running") {
@@ -93,7 +95,7 @@ function fakeAudio(state = "running") {
       return { getChannelData: () => new Float32Array(length) };
     }
   }
-  // The three ambience loops never stop.
+  // The ambience and charge loops never stop.
   log.played = () => log.sources.filter((s) => s.stopped).length;
   log.finish = () => {
     for (const s of log.sources) if (s.stopped) s.onended?.();
@@ -138,7 +140,8 @@ test("sound is a silent no-op without a context or before unlock", () => {
     if (unlock) sound.unlock();
     for (const name of soundNames) sound.play(name);
     for (const kind of kinds) sound.animal(kind);
-    sound.update(0.02, { state: { ...idle } });
+    sound.goblin("brute", "attack");
+    sound.update(0.02, { state: { ...idle }, charge: 1, danger: 1 });
     sound.pause();
     sound.resume();
     sound.muted = true;
@@ -153,6 +156,7 @@ test("every sound schedules valid values and cleans up", () => {
   const calls = [
     ...soundNames.map((n) => () => sound.play(n, { pan: 0.4, distance: 3 })),
     ...kinds.map((k) => () => sound.animal(k, 3)),
+    ...foes.flatMap((k) => moods.map((m) => () => sound.goblin(k, m, 3, -0.5))),
     () => sound.play("greet", { pitch: NaN, pan: NaN, distance: NaN }),
   ];
   for (const call of calls) {
@@ -166,6 +170,9 @@ test("every sound schedules valid values and cleans up", () => {
   sound.play("tap", { distance: 21 });
   sound.play("toString");
   sound.animal("cow", 21);
+  sound.goblin("brute", "attack", 21);
+  sound.goblin("dragon", "attack");
+  sound.goblin("brute", "toString");
   assert.equal(log.played(), before);
 });
 
@@ -204,6 +211,7 @@ test("cart wheels and ambience follow the place and stop on pause", () => {
   const levels = () =>
     log.sources
       .filter((s) => !s.stopped)
+      .slice(0, 4)
       .map((_, i) => log.gains[2 + i].gain.target ?? 0);
   const state = { ...idle };
   sound.update(0.01, { state, x: 0, z: 13, hauling: true, cartSpeed: -3 });
@@ -213,13 +221,16 @@ test("cart wheels and ambience follow the place and stop on pause", () => {
   sound.update(0.01, { state, x: 60, z: 0, hauling: true, cartSpeed: 0 });
   [wheels, water, breeze] = levels();
   assert.ok(wheels === 0 && water === 0 && breeze > townBreeze);
+  sound.update(0.01, { state, x: -60, z: 0 });
+  const forest = levels();
+  assert.ok(forest[1] === 0 && forest[2] > townBreeze && forest[3] > 0);
   sound.pause();
-  assert.deepEqual(levels(), [0, 0, 0]);
+  assert.deepEqual(levels(), [0, 0, 0, 0]);
   sound.resume();
   sound.update(0.01, { state, x: 60, z: 0 });
   assert.ok(levels()[2] > 0);
   sound.update(0.01, { state, x: 60, z: 0, inside: true });
-  assert.deepEqual(levels(), [0, 0, 0]);
+  assert.deepEqual(levels(), [0, 0, 0, 0]);
 });
 
 test("mute persists, silences the master and blocks new voices", () => {
@@ -263,4 +274,82 @@ test("unlock and resume recover a suspended or interrupted context", () => {
     assert.equal(context.state, "running");
     assert.equal(log.contexts.length, 1);
   }
+});
+
+test("each new swing serial is heard once, except lunges and slams", () => {
+  const { sound, log } = setup();
+  const state = { ...idle, swing: 4 };
+  const advance = (change) => {
+    log.finish();
+    const before = log.played();
+    Object.assign(state, change);
+    sound.update(0.001, { state });
+    return log.played() - before;
+  };
+  assert.equal(advance({}), 0);
+  assert.equal(advance({ swing: 5, hit: 0.1 }), 1);
+  assert.equal(advance({ hit: 0.6 }), 0);
+  assert.equal(advance({ hit: 0.05 }), 0);
+  assert.equal(advance({ swing: 6 }), 1);
+  assert.equal(advance({ swing: 7, attack: "lunge", lunge: 0.1 }), 0);
+  assert.equal(advance({ swing: 8, attack: "slam", slam: true }), 0);
+  assert.ok(advance({ rise: 0.2 }) > 0);
+  assert.equal(advance({ attack: "swing", slam: false }), 0);
+  assert.equal(advance({ swing: 9 }), 1);
+});
+
+test("the danger drum follows the audio clock and fades away", () => {
+  const { sound, log } = setup();
+  const [context] = log.contexts;
+  const run = (seconds, extra) => {
+    const before = log.played();
+    for (let t = 0; t < seconds; t += 0.05) {
+      context.currentTime += 0.05;
+      sound.update(0.05, { x: 0, ...extra });
+    }
+    log.finish();
+    return log.played() - before;
+  };
+  // Birds may join in, but they are far rarer than drum beats.
+  const birds = 20;
+  assert.ok(run(4, { danger: 0 }) < birds);
+  const calm = run(8, { danger: 0.2 });
+  assert.ok(calm > birds);
+  assert.ok(run(8, { danger: 1 }) > calm);
+  run(2, { danger: 0 });
+  assert.ok(run(2, { danger: 0 }) < birds);
+  run(1, { danger: 1 });
+  assert.equal(run(2, { danger: 1, inside: true }), 0);
+  sound.pause();
+  assert.equal(run(2, { danger: 1 }), 0);
+  sound.resume();
+  sound.muted = true;
+  assert.equal(run(2, { danger: 1 }), 0);
+});
+
+test("the charge hum follows the charge and rests at zero", () => {
+  const { sound, log } = setup();
+  const targets = () => log.gains.map((g) => g.gain.target ?? 0);
+  const level = (charge) => {
+    sound.update(0.01, { inside: true, charge });
+    return Math.max(...targets());
+  };
+  assert.equal(level(0), 0);
+  const half = level(0.5);
+  assert.ok(half > 0);
+  assert.ok(level(1) > half);
+  assert.equal(level(0), 0);
+  assert.ok(level(1) > 0);
+  sound.pause();
+  assert.equal(Math.max(...targets()), 0);
+});
+
+test("coins take turns and push ambience aside", () => {
+  const { sound, log } = setup();
+  for (let i = 0; i < 9; i++) sound.play("coin-land");
+  assert.equal(log.played(), 3);
+  for (let i = 0; i < 17; i++) sound.play("tap");
+  const before = log.played();
+  for (let i = 0; i < 12; i++) sound.play("coin-pick", { pitch: 1 + i / 12 });
+  assert.equal(log.played(), before + 12 * 4);
 });

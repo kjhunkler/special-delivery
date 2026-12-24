@@ -29,12 +29,14 @@ function paintFace(mood, skin) {
     c.stroke();
   }
   const happy = mood === "joy",
-    focused = mood === "focus";
+    focused = mood === "focus",
+    scared = mood === "scared";
   for (const s of [-1, 1]) {
     c.save();
     c.scale(s, 1);
     oval(231, 132, 69, happy ? 48 : 37, happy ? "#f77e56" : "#fb9460");
-    if (focused) curve(89, -55, 153, -82, 212, -90, 23, "#794024");
+    if (scared) curve(92, -112, 150, -150, 208, -92, 23, "#794024");
+    else if (focused) curve(89, -55, 153, -82, 212, -90, 23, "#794024");
     else {
       const y = happy ? -99 : -84;
       curve(101, y, 156, y - 27, 205, y - 5, 22, "#794024");
@@ -49,6 +51,9 @@ function paintFace(mood, skin) {
       c.quadraticCurveTo(151, 8, 85, 53);
       c.quadraticCurveTo(70, 62, 72, 47);
       c.fill();
+    } else if (scared) {
+      oval(152, 18, 62, 74, "#fff8e6");
+      oval(146, 22, 25, 31, ink);
     } else if (mood === "tuck") {
       curve(205, 0, 154, 18, 103, 29, 21);
       curve(103, 29, 154, 32, 205, 50, 21);
@@ -80,7 +85,11 @@ function paintFace(mood, skin) {
     // Reuse the mouth outline for a crisp edge at gameplay size.
     c.stroke(mouth);
   } else if (mood === "tuck") oval(0, 205, 33, 34, ink);
-  else if (focused) curve(-58, 203, -12, 189, 59, 199, 17);
+  else if (scared) {
+    // A wobbly open mouth.
+    oval(0, 214, 62, 45, ink);
+    oval(0, 236, 38, 19, "#f57660");
+  } else if (focused) curve(-58, 203, -12, 189, 59, 199, 17);
   else curve(-91, 182, 0, 267, 91, 182, 18);
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
@@ -96,7 +105,13 @@ export function expressionFor({
   time,
   wave,
   effort,
+  scare = 0,
+  slam,
+  lunge,
+  recoil,
 }) {
+  if (scare > 0.12) return "scared";
+  if (slam || lunge || recoil > 0.2) return "focus";
   if (roll > 0 || landing > 0.45) return "tuck";
   if (hit > 0 || aiming || effort > 0.58) return "focus";
   if (air > 0.08 || wave > 0.06) return "joy";

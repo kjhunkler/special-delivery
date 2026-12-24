@@ -306,7 +306,7 @@ export function makeErrand(scene, room, rig, quest, townsfolk, orders) {
       !cart.held &&
       Math.abs(p.x - rail.x) < 2.6 &&
       Math.abs(p.z) < 3.4;
-    document.querySelector("#jump").classList.toggle("prompt", jump);
+    document.querySelector("#jump").classList.toggle("prompt", !!jump);
     if (jump) name = "leap";
     next = goal;
     if (goal && !inside) {

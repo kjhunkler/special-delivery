@@ -79,6 +79,9 @@ function hairline(head, { style, hair }) {
     "gourd",
     "bough",
     "veil",
+    "bycocket",
+    "lumber",
+    "toadstool",
   ].includes(style);
   const sweep = [
     "bun",
@@ -88,6 +91,7 @@ function hairline(head, { style, hair }) {
     "topknot",
     "cap",
     "veil",
+    "lumber",
   ].includes(style)
     ? 1
     : -1;
@@ -183,7 +187,7 @@ function hairStyles(head, { style, hair, cloth, trim, accent }) {
       -0.26;
     curl(head, accent, -0.35, 0.58, -0.313, 0.055, 0.055, 0.055);
   }
-  if (style === "bob" || style === "wreath" || style === "braid") {
+  if (["bob", "wreath", "braid", "toadstool"].includes(style)) {
     for (let i = -3; i <= 3; i++) {
       const a = i * 0.497;
       rock(
@@ -269,7 +273,7 @@ function hairStyles(head, { style, hair, cloth, trim, accent }) {
     for (const side of sides)
       rock(head, hair, side * 0.36, -0.15, -0.02, 0.12, 0.25, 0.17);
   }
-  if (style === "beard") {
+  if (style === "beard" || style === "lumber") {
     form(
       head,
       dark,
@@ -327,7 +331,7 @@ function hairStyles(head, { style, hair, cloth, trim, accent }) {
       }
       curl(head, accent, side * 0.404, -0.422, 0.104, 0.093, 0.052, 0.102);
     }
-    if (style === "beard")
+    if (style === "beard" || style === "lumber")
       rock(
         head,
         hair,
@@ -721,6 +725,116 @@ function headwear(head, { style, cloth, trim, accent }) {
         0.05,
       ).rotation.z = 0.5;
     }
+  } else if (style === "bycocket") {
+    // A forester's cap, pointed at the front and turned up at the back.
+    const brim = hat(cloth, [
+      [0.19, 0.42, 0.4],
+      [0.23, 0.55, 0.68, 0.09],
+      [0.28, 0.54, 0.66, 0.09],
+      [0.33, 0.42, 0.41],
+    ]);
+    const p = brim.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++)
+      p.setY(i, p.getY(i) + 0.5 * Math.max(0, -p.getZ(i) - 0.22));
+    brim.geometry.computeVertexNormals();
+    hat(tint(cloth, 1.18), [
+      [0.28, 0.44, 0.43],
+      [0.5, 0.32, 0.39, 0.02],
+      [0.63, 0.1, 0.3, 0.02],
+      [0.65, 0],
+    ]);
+    band(head, trim, 0.35, 0.09, 0.442, 0.44);
+    // One long red feather sweeping back.
+    for (let i = 0; i < 5; i++)
+      piece(
+        head,
+        point,
+        i % 2 ? 0xff7a4a : 0xe5432f,
+        0.42 + i * 0.012,
+        0.42 + i * 0.1,
+        0.05 - i * 0.105,
+        0.045,
+        0.14,
+        0.13 - i * 0.012,
+      ).rotation.x = -0.75;
+    curl(head, accent, 0.43, 0.36, 0.12, 0.06, 0.06, 0.06);
+  } else if (style === "lumber") {
+    // A knitted cap with ear flaps and a big bobble.
+    hat(trim, [
+      [0.2, 0.47, 0.44],
+      [0.4, 0.44, 0.41],
+      [0.55, 0.27, 0.26],
+      [0.6, 0],
+    ]);
+    band(head, accent, 0.26, 0.15, 0.493, 0.465);
+    for (let i = 0; i < 9; i++) {
+      const a = (i * Math.PI * 2) / 9;
+      box(
+        head,
+        0xd9963a,
+        0.495 * Math.sin(a),
+        0.26,
+        0.465 * Math.cos(a),
+        0.035,
+        0.15,
+        0.035,
+      ).rotation.y = a;
+    }
+    for (const side of sides) {
+      rock(head, trim, side * 0.435, 0.06, -0.04, 0.075, 0.19, 0.16);
+      curl(head, accent, side * 0.44, -0.16, -0.03, 0.06, 0.07, 0.06);
+    }
+    for (let i = 0; i < 5; i++)
+      curl(
+        head,
+        i % 2 ? ivory : accent,
+        0.09 * Math.sin(i * 1.26),
+        0.67 + 0.03 * (i % 2),
+        0.09 * Math.cos(i * 1.26),
+        0.12,
+        0.13,
+        0.12,
+      );
+  } else if (style === "toadstool") {
+    // The cap of a toadstool with pale gills under its rim.
+    hat(0xf3dfcb, [
+      [0.23, 0.37],
+      [0.25, 0.64],
+      [0.29, 0.66],
+    ]);
+    hat(0x3fa3b8, [
+      [0.25, 0.7],
+      [0.36, 0.69],
+      [0.54, 0.55],
+      [0.7, 0.3],
+      [0.75, 0],
+    ]);
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4 + 0.3,
+        far = i % 3;
+      const r = [0.63, 0.46, 0.2][far];
+      rock(
+        head,
+        0xfff2d2,
+        r * Math.sin(a),
+        [0.43, 0.6, 0.71][far],
+        r * Math.cos(a),
+        0.085,
+        0.06,
+        0.085,
+      );
+    }
+    piece(
+      head,
+      point,
+      0x86c96b,
+      -0.33,
+      0.26,
+      0.4,
+      0.13,
+      0.05,
+      0.06,
+    ).rotation.z = 0.4;
   } else if (style === "veil") {
     // The net hangs behind the ears and leaves the whole face open.
     const net = hat(ivory, [

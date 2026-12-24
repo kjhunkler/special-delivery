@@ -9,12 +9,14 @@ const ink = 0x30283d,
   slate = 0x233d67,
   gold = 0xffb932;
 const sides = [-1, 1];
+// The wheat and pine gates stand open. The sun gate is still shut.
+const passes = new Set(["wheat", "pine"]);
 const flat = new PlaneGeometry();
 const blues = [0x244579, 0x315c93, 0x3f71ab];
 
 function curtain(o, span, emblem) {
   // +Z points into town. The stonework sits behind the walkable boundary.
-  const open = emblem === "wheat";
+  const open = passes.has(emblem);
   if (!open) box(o, stone, 0, 2.5, -1, span, 5.4, 2);
   const gap = emblem ? 5.4 : 0;
   for (const s of sides) {
@@ -247,7 +249,7 @@ function crest(o, emblem, color) {
 
 // 5.2 wide through the full depth of the towers. The low, elliptical
 // arch clears a jump at the sides and the cart camera on the centreline.
-function wheatPass(o) {
+function passage(o) {
   const corner = (a, extra) => [
     (2.6 + extra) * Math.cos(a),
     3.55 + (1.23 + extra) * Math.sin(a),
@@ -291,7 +293,7 @@ function wheatPass(o) {
         3.46,
       );
   }
-  // From the farm, the crown on the return arch points home.
+  // From the farm or the forest, the crown on the return arch points home.
   mount(o, 0, 0, -3.1, Math.PI, (outer) => {
     for (const s of sides) towerFace(outer, s * 4.186, 0xb3253c);
     crest(outer, "crown", slate);
@@ -303,7 +305,7 @@ function gate(o, emblem, color) {
     gateTower(o, s * 4.186);
     towerFace(o, s * 4.186, color);
   }
-  const open = emblem === "wheat";
+  const open = passes.has(emblem);
   const depth = open ? 3.13 : 2.494;
   box(o, stone, 0, 5.97, 0.015 - depth / 2, 5.793, 2.351, depth);
   box(o, light, 0, 7.164, 0.015 - depth / 2, 5.83, 0.237, depth + 0.295);
@@ -319,7 +321,7 @@ function gate(o, emblem, color) {
       depth - 0.11,
     );
   crest(o, emblem, color);
-  if (open) return wheatPass(o);
+  if (open) return passage(o);
   const shape = new Shape();
   shape.moveTo(-2.17, 0);
   shape.lineTo(2.17, 0);
@@ -368,12 +370,14 @@ function gate(o, emblem, color) {
 
 // Clip the player-to-camera line against the wall thickness. The arch
 // is convex, so the view is clear if both ends fit inside its opening.
-function eastVisible(p, camera) {
+// `side` is 1 for the wheat gate in the east, -1 for the pine in the west.
+function passVisible(p, camera, side) {
   const inner = 41.65,
     outer = 45.52;
-  if (Math.max(p.x, camera.x) < inner || Math.min(p.x, camera.x) > outer)
-    return true;
-  const dx = camera.x - p.x;
+  const from = p.x * side,
+    to = camera.x * side;
+  if (Math.max(from, to) < inner || Math.min(from, to) > outer) return true;
+  const dx = to - from;
   function clear(t) {
     const z = p.z + t * (camera.z - p.z);
     if (Math.abs(z) > 2.35) return false;
@@ -381,7 +385,7 @@ function eastVisible(p, camera) {
     return y < 3.48 + 1.21 * Math.sqrt(1 - (z / 2.45) ** 2);
   }
   if (!dx) return clear(0) && clear(1);
-  const at = (x) => Math.max(0, Math.min(1, (x - p.x) / dx));
+  const at = (x) => Math.max(0, Math.min(1, (x - from) / dx));
   return clear(at(inner)) && clear(at(outer));
 }
 
@@ -411,13 +415,13 @@ export function makeRamparts(scene) {
     walls.push({ wall, nx, nz, offset });
   }
   return (p, camera) => {
-    // The farm lies outside the convex ring. Its camera can cross the
-    // extended corner planes, but only the east wall can be in the way.
+    // The farm and the forest lie outside the convex ring. A camera there
+    // can cross the extended corner planes, but only the wall with the
+    // gate on that side can be in the way.
     const { x, z } = camera.position;
     for (const { wall, nx, nz, offset } of walls)
-      wall.visible =
-        wall.name === "wheat"
-          ? eastVisible(p, camera.position)
-          : p.x > 42 || nx * x + nz * z + offset > 0.349;
+      wall.visible = passes.has(wall.name)
+        ? passVisible(p, camera.position, -nx)
+        : Math.abs(p.x) > 42 || nx * x + nz * z + offset > 0.349;
   };
 }

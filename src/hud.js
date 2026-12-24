@@ -74,5 +74,17 @@ export function makeHud(orders, quest, sound, close) {
     sound.play("tap");
     refresh();
   };
-  return { refresh, full: () => restart(bag, "full") };
+  // Coins arrive in quick succession, so only touch what changes.
+  function coin() {
+    for (const el of document.querySelectorAll(".coins"))
+      el.textContent = orders.coins;
+    restart(purse, "coin");
+  }
+  const fright = $("#fright");
+  return {
+    coin,
+    scare: () => restart(fright, "shown"),
+    refresh,
+    full: () => restart(bag, "full"),
+  };
 }

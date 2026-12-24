@@ -23,21 +23,30 @@ body {
   color: #fff4d4;
   --u: clamp(59px, 11vmin, 98px);
 }
-#hearts,
 #pad,
 #stick {
   position: fixed;
 }
-#hearts {
-  left: max(20px, env(safe-area-inset-left));
-  top: max(20px, env(safe-area-inset-top));
-  font: bold 32px/1 Georgia;
-  color: #ff6453;
-  -webkit-text-stroke: 1px #fff2cb;
-  text-shadow: 0 3px #752d23;
-  background: #102e3eba;
-  padding: 6px 17px 10px;
-  border-radius: 30px;
+#fright {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse, #0000 38%, #2a0f45aa 78%, #17062ee8);
+}
+#fright.shown {
+  animation: fright 1.1s ease-out;
+}
+@keyframes fright {
+  8% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0.55;
+  }
+  45% {
+    opacity: 0.85;
+  }
 }
 button,
 #stick,
@@ -341,7 +350,7 @@ dialog::backdrop {
 #purse {
   position: fixed;
   left: max(20px, env(safe-area-inset-left));
-  top: calc(max(20px, env(safe-area-inset-top)) + 58px);
+  top: max(20px, env(safe-area-inset-top));
   padding: 5px 16px 5px 9px;
   border-radius: 30px;
   background: #102e3eba;
@@ -350,6 +359,19 @@ dialog::backdrop {
 }
 #purse.paid {
   animation: paid 0.7s ease-out;
+}
+#purse.coin {
+  animation: paid 0.22s ease-out;
+}
+/* The rim of the sword button fills as a lunge builds. */
+#pad #attack.charging {
+  box-shadow:
+    0 0 0 calc(3px + 8px * var(--charge)) #ffd749,
+    0 0 calc(26px * var(--charge)) #ffb52e,
+    0 4px 0 #35222488;
+}
+#pad #attack.charging.ready {
+  background: #e08a16;
 }
 @keyframes paid {
   35% {

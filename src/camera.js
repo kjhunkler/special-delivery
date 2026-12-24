@@ -26,10 +26,39 @@ export function followCamera(camera, view = views.outdoor, heading = 0) {
     z,
     rise = 0,
     distance = view.distance;
+  // In a fight: how far drawn back, the lean toward the foe, how long the
+  // player's own dragging has priority, and the shake of a heavy blow.
+  let engaged = 0,
+    leanX = 0,
+    leanZ = 0,
+    manual = 0,
+    shake = 0,
+    time = 0;
   return {
     orbit(dx, dy) {
+      manual = 1.4;
       targetYaw -= dx * 0.008;
       targetPitch = MathUtils.clamp(targetPitch + dy * 0.005, 0.07, 0.96);
+    },
+    jolt(amount) {
+      shake = Math.max(shake, amount);
+    },
+    // Bring the foe into view beyond the courier. Leave a wide dead zone,
+    // since the walking stick turns with the camera.
+    assist(p, foe, dt) {
+      manual = Math.max(0, manual - dt);
+      engaged = MathUtils.damp(engaged, foe ? 1 : 0, foe ? 3.4 : 1.6, dt);
+      const dx = foe ? foe.x - p.x : 0,
+        dz = foe ? foe.z - p.z : 0;
+      const d = Math.hypot(dx, dz);
+      const lean = d ? Math.min(1.5, d * 0.3) / d : 0;
+      leanX = MathUtils.damp(leanX, dx * lean, 3.6, dt);
+      leanZ = MathUtils.damp(leanZ, dz * lean, 3.6, dt);
+      if (!foe || manual || d < 1.1) return;
+      const delta = Math.atan2(-dx, -dz) - targetYaw;
+      const off = Math.atan2(Math.sin(delta), Math.cos(delta));
+      const excess = Math.max(0, Math.abs(off) - 0.42);
+      targetYaw += Math.sign(off) * excess * (1 - Math.exp(-2.3 * dt));
     },
     get yaw() {
       return yaw;
@@ -51,20 +80,28 @@ export function followCamera(camera, view = views.outdoor, heading = 0) {
       x = follow(x, p.x, 17);
       z = follow(z, p.z, 17);
       rise = follow(rise, elevation + p.y * 0.36, 8);
-      pitch = follow(pitch, targetPitch + 0.093 * pull, 13);
+      pitch = follow(pitch, targetPitch + 0.093 * pull + 0.085 * engaged, 13);
       yaw = follow(yaw, targetYaw, 23);
       distance = follow(
         distance,
-        (camera.aspect < 1 ? view.portrait : view.distance) + 0.83 * pull,
+        (camera.aspect < 1 ? view.portrait : view.distance) +
+          0.83 * pull +
+          1.35 * engaged,
         9,
       );
       const d = distance * Math.cos(pitch);
+      time += dt;
+      shake = Math.max(0, shake - dt * 1.7);
+      const jolt = shake * shake * 0.5;
+      const cx = x + leanX + jolt * Math.sin(time * 71),
+        cy = jolt * Math.sin(time * 83 + 1),
+        cz = z + leanZ + jolt * Math.sin(time * 67 + 2);
       camera.position.set(
-        x + d * Math.sin(yaw),
-        view.height + distance * Math.sin(pitch) + rise,
-        z + d * Math.cos(yaw),
+        cx + d * Math.sin(yaw),
+        view.height + distance * Math.sin(pitch) + rise + cy,
+        cz + d * Math.cos(yaw),
       );
-      camera.lookAt(x, view.focus + rise - 0.37 * pull, z);
+      camera.lookAt(cx, view.focus + rise - 0.37 * pull + cy, cz);
     },
   };
 }

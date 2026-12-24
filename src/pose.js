@@ -282,7 +282,23 @@ export function pose(rig, state, grips) {
   if (pull && grips) {
     for (const [i, limb] of limbs.entries()) grasp(limb, torso, grips[i], pull);
   }
-  sword.visible = hit > 0 || aiming;
+  const { charge = 0, lunge = 0, slam, recoil = 0, scare = 0 } = state;
+  if (scare > 0) {
+    // Thrown back with both hands up, then a shiver.
+    const jolt = smoothstep(scare, 0.35, 0.95);
+    const shiver = 0.05 * sine(time * 46) * scare;
+    torso.rotation.x -= 0.38 * jolt;
+    torso.rotation.z += shiver;
+    head.rotation.x += 0.26 * jolt;
+    head.rotation.y += shiver;
+    for (const [i, limb] of limbs.entries()) {
+      const s = i ? 1 : -1;
+      limb.shoulder.rotation.x = lerp(limb.shoulder.rotation.x, -1.2, jolt);
+      limb.shoulder.rotation.z = lerp(limb.shoulder.rotation.z, s * 0.7, jolt);
+      limb.elbow.rotation.x = lerp(limb.elbow.rotation.x, -1.5, jolt);
+    }
+  }
+  sword.visible = hit > 0 || aiming || lunge > 0 || slam || recoil > 0.02;
   if (sword.visible) {
     const arm = limbs[0],
       extend = aiming ? 0.82 : strike;
@@ -291,8 +307,47 @@ export function pose(rig, state, grips) {
     arm.elbow.rotation.x = -0.44;
     sword.rotation.x = 1.19 + 0.19 * strike;
     sword.rotation.y = side * (hit - 0.5) * 0.85;
+    if (aiming) {
+      // Draw the blade back past the hip as the lunge builds.
+      const pull = smoothstep(charge, 0.12, 0.9);
+      const tremble = charge >= 1 ? 0.03 * sine(time * 60) : 0;
+      torso.rotation.y -= 0.62 * pull;
+      torso.rotation.x += 0.2 * pull;
+      head.rotation.y += 0.58 * pull;
+      root.position.y -= 0.05 * pull;
+      arm.shoulder.rotation.x = lerp(arm.shoulder.rotation.x, 0.74, pull);
+      arm.elbow.rotation.x = lerp(-0.44, -1.32, pull);
+      sword.rotation.x = lerp(sword.rotation.x, 0.5, pull) + tremble;
+      sword.rotation.y = 0.3 * pull;
+    } else if (slam || lunge || recoil) {
+      const down = slam ? 0 : 1;
+      const stab = state.attack === "lunge" && !slam;
+      const hold = slam || lunge ? 1 : smoothstep(recoil, 0, 0.5);
+      const reach = stab ? -1.52 : lerp(-2.75, -0.86, down);
+      arm.shoulder.rotation.x = lerp(arm.shoulder.rotation.x, reach, hold);
+      arm.shoulder.rotation.z = lerp(arm.shoulder.rotation.z, -0.08, hold);
+      arm.elbow.rotation.x = stab ? -0.06 : -0.3;
+      sword.rotation.x = stab ? 1.52 : lerp(1.05, 1.52, down);
+      sword.rotation.y = 0;
+      torso.rotation.x += (stab ? 0.3 : slam ? -0.3 : 0.42) * hold;
+      torso.rotation.y += (stab ? 0.45 : 0) * hold;
+      head.rotation.x -= (stab ? 0.25 : slam ? -0.2 : 0.2) * hold;
+      if (!stab) {
+        const other = limbs[1];
+        other.shoulder.rotation.x = lerp(
+          other.shoulder.rotation.x,
+          reach,
+          hold,
+        );
+        other.shoulder.rotation.z = lerp(other.shoulder.rotation.z, -0.3, hold);
+      }
+    }
     sword.scale.setScalar(
-      aiming ? 1 : smoothstep(Math.min(hit, 1 - hit), 0, 0.13),
+      aiming || slam || lunge
+        ? 1
+        : recoil > 0.02 && !hit
+          ? smoothstep(recoil, 0, 0.2)
+          : smoothstep(Math.min(hit, 1 - hit), 0, 0.13),
     );
   }
 }

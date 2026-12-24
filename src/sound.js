@@ -28,6 +28,40 @@ function pluck(s, note, at = 0, gain = 0.16, dur = 0.4) {
 const melody = (s, notes, step, gain, dur) =>
   notes.forEach((note, i) => pluck(s, note, i * step, gain, dur));
 
+// Skin and wood rather than sub-bass, which a tablet's speaker cannot play.
+function drum(s, at, gain, pitch = 1) {
+  s.tone(150 * pitch, { at, to: 78 * pitch, dur: 0.24, gain });
+  s.tone(255 * pitch, {
+    at,
+    to: 150 * pitch,
+    dur: 0.09,
+    gain: gain * 0.4,
+    type: "triangle",
+  });
+  s.hiss(330 * pitch, { at, dur: 0.05, gain: gain * 0.3 });
+}
+const crack = (s, note, at, gain, dur = 0.05) =>
+  s.hiss(note, { at, to: note * 0.5, dur, gain, attack: 0.002 });
+const knock = (s, note, at, gain, dur = 0.07) =>
+  s.tone(note, {
+    at,
+    to: note * 0.62,
+    dur,
+    gain,
+    attack: 0.002,
+    type: "triangle",
+  });
+// Partials of a dented lid.
+const lid = (s, note, at, gain) =>
+  [1, 2.32, 3.55, 5.1].forEach((k, i) =>
+    s.tone(note * k, {
+      at,
+      dur: 0.36 - i * 0.07,
+      gain: (gain * 0.75) / (i + 1),
+      attack: 0.002,
+    }),
+  );
+
 const sounds = {
   pickup(s) {
     s.hiss(700, { to: 1200, dur: 0.12, gain: 0.08 });
@@ -126,8 +160,305 @@ const sounds = {
     for (let i = 0; i < 5; i++)
       s.tone(2093 + i * 262, { at: 0.7 + i * 0.09, dur: 0.35, gain: 0.018 });
   },
+  hit(s) {
+    crack(s, 2500, 0, 0.34);
+    knock(s, 560, 0, 0.32);
+    knock(s, 910, 0.004, 0.12, 0.045);
+    thump(s, 0.014, 0.9, 0.42);
+  },
+  "hit-heavy"(s) {
+    crack(s, 2100, 0, 0.36, 0.07);
+    knock(s, 410, 0, 0.36, 0.1);
+    thump(s, 0.01, 0.68, 0.55);
+    for (const [at, note] of [
+      [0.03, 1300],
+      [0.065, 900],
+      [0.105, 1100],
+    ])
+      crack(s, note, at, 0.24, 0.045);
+    s.tone(1047, { at: 0.02, dur: 0.5, gain: 0.05 });
+    s.tone(1571, { at: 0.02, dur: 0.38, gain: 0.03 });
+  },
+  clank(s) {
+    crack(s, 2900, 0, 0.14, 0.03);
+    lid(s, 590, 0, 0.24);
+    thump(s, 0, 1.3, 0.2);
+  },
+  "guard-break"(s) {
+    crack(s, 1900, 0, 0.32, 0.09);
+    lid(s, 440, 0, 0.26);
+    thump(s, 0, 0.75, 0.46);
+    s.tone(720, { at: 0.05, to: 250, dur: 0.34, gain: 0.12, type: "triangle" });
+    // The lid rattles to rest.
+    [0.25, 0.37, 0.46, 0.53].forEach((at, i) =>
+      lid(s, 610 + i * 25, at, 0.09 - i * 0.017),
+    );
+  },
+  lunge(s) {
+    s.hiss(420, { to: 2300, dur: 0.32, gain: 0.55, attack: 0.1, q: 1.3 });
+    s.hiss(2300, { at: 0.11, to: 4300, dur: 0.2, gain: 0.14, attack: 0.07 });
+    s.tone(660, { at: 0.05, to: 1320, dur: 0.24, gain: 0.05, attack: 0.08 });
+  },
+  slam(s) {
+    s.tone(150, { to: 48, dur: 0.44, gain: 0.55 });
+    knock(s, 270, 0, 0.3, 0.18);
+    s.hiss(800, { to: 170, dur: 0.42, gain: 0.5, type: "lowpass" });
+    for (let i = 0; i < 4; i++)
+      crack(s, between(700, 1500), between(0.1, 0.34), 0.07, 0.04);
+  },
+  "slam-fall"(s) {
+    s.tone(1180, { to: 500, dur: 0.3, gain: 0.1, attack: 0.05 });
+    s.hiss(1600, { to: 700, dur: 0.3, gain: 0.08, attack: 0.12 });
+  },
+  "charge-ready"(s) {
+    [1568, 2093, 2637].forEach((note, i) =>
+      s.tone(note, { at: i * 0.055, dur: 0.4, gain: 0.055 - i * 0.012 }),
+    );
+  },
+  sling(s) {
+    s.tone(170, {
+      to: 340,
+      dur: 0.13,
+      gain: 0.2,
+      type: "triangle",
+      wobble: 34,
+    });
+    s.hiss(650, { at: 0.03, to: 1900, dur: 0.18, gain: 0.26, attack: 0.05 });
+  },
+  acorn(s) {
+    knock(s, 1050, 0, 0.26, 0.055);
+    crack(s, 1900, 0, 0.14, 0.03);
+    knock(s, 860, 0.085, 0.1, 0.04);
+    knock(s, 940, 0.145, 0.05, 0.035);
+  },
+  deflect(s) {
+    knock(s, 620, 0, 0.26);
+    crack(s, 2600, 0, 0.16, 0.04);
+    s.tone(1760, { dur: 0.5, gain: 0.13 });
+    s.tone(2637, { at: 0.03, dur: 0.38, gain: 0.05 });
+    s.hiss(900, { at: 0.02, to: 2600, dur: 0.2, gain: 0.12, attack: 0.05 });
+  },
+  fuse(s) {
+    s.hiss(3000, { to: 4600, dur: 1, gain: 0.12, attack: 0.08, hold: 0.8 });
+    for (let i = 0; i < 9; i++)
+      crack(s, between(2000, 4200), i * 0.105 + between(0, 0.06), 0.1, 0.03);
+  },
+  boom(s) {
+    s.tone(165, { to: 46, dur: 0.5, gain: 0.5, attack: 0.012 });
+    s.tone(340, { to: 150, dur: 0.16, gain: 0.2, attack: 0.01 });
+    s.hiss(950, {
+      to: 180,
+      dur: 0.75,
+      gain: 0.5,
+      attack: 0.03,
+      type: "lowpass",
+    });
+    s.hiss(480, { at: 0.12, to: 1100, dur: 0.5, gain: 0.12, attack: 0.14 });
+  },
+  stomp(s) {
+    s.tone(120, { to: 44, dur: 0.38, gain: 0.55 });
+    knock(s, 205, 0, 0.36, 0.17);
+    s.hiss(480, { to: 130, dur: 0.34, gain: 0.46, type: "lowpass" });
+    thump(s, 0.13, 0.7, 0.12);
+  },
+  poof(s) {
+    s.hiss(480, { to: 1800, dur: 0.34, gain: 0.34, attack: 0.05 });
+    s.tone(300, { to: 820, dur: 0.15, gain: 0.15, attack: 0.02 });
+    [1319, 1760, 2349].forEach((note, i) =>
+      s.tone(note, { at: 0.13 + i * 0.06, dur: 0.24, gain: 0.03 }),
+    );
+  },
+  ouch(s) {
+    s.throat([330, 465, 310], {
+      dur: 0.27,
+      gain: 0.36,
+      vowels: [
+        [760, 1300],
+        [700, 1150],
+        [420, 850],
+      ],
+    });
+    thump(s, 0, 1.15, 0.18);
+  },
+  scare(s) {
+    for (const [note, gain] of [
+      [147, 0.11],
+      [156, 0.09],
+      [294, 0.05],
+      [311, 0.04],
+    ])
+      s.tone(note, {
+        to: note * 0.96,
+        dur: 0.85,
+        gain,
+        attack: 0.14,
+        type: "triangle",
+        wobble: 9,
+      });
+    for (const [at, gain] of [
+      [0.12, 0.34],
+      [0.28, 0.2],
+      [0.72, 0.28],
+      [0.88, 0.16],
+    ])
+      drum(s, at, gain, 0.8);
+  },
+  "coin-drop"(s) {
+    for (let i = 0; i < 9; i++) {
+      const at = i * 0.045 + between(0, 0.04);
+      s.tone(between(2000, 3500), { at, dur: 0.13, gain: 0.05 - i * 0.003 });
+    }
+  },
+  "coin-land"(s) {
+    s.tone(2750, { to: 2600, dur: 0.05, gain: 0.03 });
+  },
+  "coin-pick"(s) {
+    s.tone(988, { dur: 0.09, gain: 0.15, attack: 0.003 });
+    s.tone(1976, { dur: 0.05, gain: 0.03, attack: 0.003 });
+    s.tone(1319, { at: 0.06, dur: 0.3, gain: 0.17, attack: 0.003 });
+    s.tone(2638, { at: 0.06, dur: 0.16, gain: 0.04, attack: 0.003 });
+  },
+  "coin-streak"(s) {
+    melody(s, [1047, 1319, 1568, 2093], 0.05, 0.09, 0.32);
+    for (let i = 0; i < 4; i++)
+      s.tone(2637 + i * 350, { at: 0.2 + i * 0.05, dur: 0.22, gain: 0.018 });
+  },
+  danger(s) {
+    drum(s, 0, 0.36);
+    drum(s, 0.13, 0.42, 0.85);
+    for (const note of [220, 311])
+      s.tone(note, {
+        at: 0.13,
+        to: note * 1.03,
+        dur: 0.5,
+        gain: 0.13,
+        attack: 0.03,
+        type: "triangle",
+        wobble: 8,
+      });
+  },
+  victory(s) {
+    const horn = (note, at, dur, gain) => {
+      s.throat([note, note], {
+        at,
+        dur,
+        gain,
+        attack: 0.02,
+        vowels: [[note * 1.1, 1500]],
+      });
+      pluck(s, note, at, gain * 0.6, dur);
+    };
+    [392, 523, 659].forEach((note, i) => horn(note, i * 0.12, 0.13, 0.17));
+    horn(784, 0.36, 0.24, 0.2);
+    horn(659, 0.62, 0.13, 0.17);
+    [523, 659, 784, 1047].forEach((note) => horn(note, 0.76, 0.74, 0.1));
+    for (const at of [0, 0.36, 0.76]) drum(s, at, 0.26);
+    for (let i = 0; i < 4; i++)
+      s.tone(2093 + i * 350, { at: 0.86 + i * 0.09, dur: 0.24, gain: 0.018 });
+  },
 };
 export const soundNames = Object.keys(sounds);
+
+// Crowded sounds take turns: the newest replaces the oldest of its name.
+// Quiet ones are skipped instead, and make way for everything else. `gain`
+// balances them against the sounds of the town.
+const traits = {
+  hit: { gain: 1.6, cap: 3 },
+  "hit-heavy": { gain: 1.9, cap: 2 },
+  clank: { gain: 1.5, cap: 2 },
+  "guard-break": { gain: 1.6, cap: 2 },
+  lunge: { gain: 1.3, cap: 1 },
+  slam: { gain: 1.9, cap: 1 },
+  "slam-fall": { cap: 1 },
+  "charge-ready": { gain: 1.4, cap: 1 },
+  sling: { gain: 1.5, cap: 3 },
+  acorn: { gain: 1.7, cap: 3 },
+  deflect: { gain: 1.5, cap: 2 },
+  fuse: { cap: 3 },
+  boom: { gain: 1.8, cap: 3 },
+  stomp: { gain: 1.8, cap: 2 },
+  poof: { gain: 1.6, cap: 3 },
+  ouch: { cap: 1 },
+  scare: { gain: 0.8, cap: 1 },
+  "coin-drop": { gain: 1.4, cap: 2 },
+  "coin-land": { gain: 2.2, cap: 3, quiet: true },
+  "coin-pick": { cap: 4, steady: true },
+  "coin-streak": { cap: 1 },
+  danger: { gain: 0.8, cap: 1 },
+  victory: { gain: 0.8, cap: 1 },
+};
+
+// `note` is the pitch in hertz, `mouth` scales the vowels, `rasp` roughens.
+const goblins = {
+  slinger: { note: 390, mouth: 1.3, pace: 0.85, gain: 0.26 },
+  scrapper: { note: 320, mouth: 1.2, pace: 0.9, gain: 0.28 },
+  bomber: { note: 350, mouth: 1.05, pace: 1.05, gain: 0.27, rasp: 13 },
+  guard: { note: 140, mouth: 0.95, pace: 1.1, gain: 0.4, rasp: 27 },
+  brute: { note: 76, mouth: 0.7, pace: 1.5, gain: 0.52, rasp: 19 },
+};
+const vowels = [
+  [720, 1250],
+  [480, 1750],
+  [340, 2100],
+  [500, 900],
+  [360, 780],
+];
+// Each syllable: length in seconds, loudness, then its pitch contour.
+const moods = {
+  idle: () =>
+    Array.from({ length: 2 + Math.floor(Math.random() * 3) }, () => [
+      between(0.08, 0.16),
+      0.22,
+      between(0.75, 1),
+      between(0.75, 1.05),
+    ]),
+  alert: () => [
+    [0.09, 0.75, 1, 1.15],
+    [0.22, 1, 1.15, 1.75, 1.6],
+  ],
+  attack: () => [
+    [0.08, 0.7, 0.9, 1.1],
+    [0.32, 1.15, 1.2, 1.6, 1.05],
+  ],
+  hurt: () => [[between(0.13, 0.18), 1, 1.75, 1.35, 0.95]],
+  stunned: () => [
+    [0.22, 0.6, 1, 1.25, 0.9],
+    [0.24, 0.55, 0.9, 1.1, 0.8],
+    [0.34, 0.5, 0.8, 0.95, 0.6],
+  ],
+  fall: () => [
+    [0.12, 0.9, 1.3, 1.7],
+    [0.5, 0.95, 1.7, 1.2, 0.8, 0.5],
+  ],
+};
+function jabber(s, { note, mouth, pace, gain, rasp }, mood) {
+  let at = 0;
+  const lift = between(0.92, 1.1);
+  const say = () =>
+    vowels[Math.floor(Math.random() * vowels.length)].map(
+      (f) => f * mouth * between(0.92, 1.08),
+    );
+  for (const [length, level, ...contour] of moods[mood]()) {
+    const dur = length * pace * between(0.9, 1.12);
+    s.throat(
+      contour.map((k) => note * k * lift * between(0.96, 1.04)),
+      {
+        at,
+        dur,
+        gain: gain * level,
+        // Loud cries open wide.
+        vowels:
+          mood === "attack" || mood === "fall"
+            ? [say(), vowels[0].map((f) => f * mouth)]
+            : [say(), say()],
+        wobble: mood === "stunned" ? 7 : rasp,
+      },
+    );
+    if (rasp)
+      s.hiss(620 * mouth, { at, dur, gain: gain * level * 0.3, attack: 0.03 });
+    at += dur * (mood === "idle" ? between(0.9, 1.5) : 0.95);
+  }
+}
 
 const animals = {
   chicken(s) {
@@ -239,6 +570,12 @@ const steps = {
     s.hiss(between(420, 620), { dur: 0.09, gain, attack: 0.015 });
     s.tone(120, { to: 75, dur: 0.07, gain: gain * 0.6 });
   },
+  leaves(s, gain) {
+    s.tone(125, { to: 78, dur: 0.08, gain: gain * 0.75 });
+    s.hiss(between(380, 540), { dur: 0.09, gain: gain * 0.7, attack: 0.015 });
+    for (const at of [0.01, between(0.045, 0.08)])
+      s.hiss(between(1900, 3000), { at, dur: 0.05, gain: gain * 0.3 });
+  },
   wood(s, gain) {
     s.tone(235, { to: 150, dur: 0.08, gain, type: "triangle" });
     s.hiss(700, { dur: 0.035, gain: gain * 0.4 });
@@ -283,6 +620,31 @@ const cricket = (s) => {
   for (let i = 0; i < 4; i++)
     s.tone(3900, { at: i * 0.055, dur: 0.045, gain: 0.009, attack: 0.015 });
 };
+const owl = (s) => {
+  for (const [at, dur, gain] of [
+    [0, 0.34, 0.09],
+    [0.62, 0.15, 0.07],
+    [0.82, 0.5, 0.09],
+  ]) {
+    s.tone(355, { at, to: 325, dur, gain, attack: 0.07, wobble: 6 });
+    s.tone(710, { at, to: 650, dur, gain: gain * 0.12, attack: 0.07 });
+  }
+};
+const timber = (s) => {
+  const note = between(105, 150);
+  s.tone(note, {
+    to: note * between(1.2, 1.45),
+    dur: between(0.5, 0.9),
+    gain: 0.06,
+    attack: 0.2,
+    type: "triangle",
+    wobble: between(13, 19),
+  });
+};
+const twig = (s) => {
+  crack(s, 1900, 0, 0.12, 0.035);
+  if (Math.random() < 0.5) crack(s, 1500, between(0.05, 0.11), 0.07, 0.03);
+};
 
 function deviceStorage() {
   // Merely reading localStorage throws when a browser blocks site data.
@@ -313,10 +675,17 @@ export function makeSound({
     landing = 0,
     roll = 0,
     hit = 0,
+    swung = 0,
     rolled = 0,
     nextBird = 1.5,
     nextCricket = 2,
-    nextMill = 3;
+    nextMill = 3,
+    nextOwl = 4,
+    nextTimber = 7,
+    nextTwig = 5,
+    // Follows `danger`, so that the drum fades rather than stops.
+    fear = 0,
+    nextBeat = 0;
 
   function build() {
     if (!Context) return;
@@ -345,6 +714,8 @@ export function makeSound({
       wheels: makeLoop("lowpass", 150),
       water: makeLoop("bandpass", 1000),
       breeze: makeLoop("lowpass", 420),
+      leaves: makeLoop("bandpass", 1500),
+      charge: makeHum(),
     };
   }
   function makeFilter(type, frequency, q) {
@@ -367,12 +738,33 @@ export function makeSound({
     source.start(0, Math.random() * 2);
     return { filter, gain, level: 0 };
   }
+  function makeHum() {
+    const gain = ctx.createGain(),
+      voices = [
+        [1, "triangle", 1],
+        [3.01, "sine", 0.3],
+        [4.02, "sine", 0.22],
+      ].map(([ratio, type, level]) => {
+        const osc = ctx.createOscillator(),
+          part = ctx.createGain();
+        osc.type = type;
+        osc.frequency.value = 220 * ratio;
+        part.gain.value = level;
+        osc.connect(part);
+        part.connect(gain);
+        osc.start(0);
+        return { osc, ratio };
+      });
+    gain.gain.value = 0;
+    gain.connect(mix);
+    return { gain, voices, level: 0, ease: 0.05, note: 220 };
+  }
   // Skip changes too small to hear instead of queueing one every frame.
   function setLevel(loop, level) {
     if (level === loop.level || (level && Math.abs(level - loop.level) < 0.003))
       return;
     loop.level = level;
-    loop.gain.gain.setTargetAtTime(level, ctx.currentTime, 0.18);
+    loop.gain.gain.setTargetAtTime(level, ctx.currentTime, loop.ease ?? 0.18);
   }
   function hush() {
     if (ctx) for (const loop of Object.values(loops)) setLevel(loop, 0);
@@ -392,37 +784,71 @@ export function makeSound({
     (ctx.state === "running" ||
       (ctx.state !== "closed" && performance.now() - woken < 400));
 
+  // A replaced voice fades at once. Its sources end by themselves.
+  function release(voice) {
+    voices.delete(voice);
+    voice.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.012);
+  }
+  function admit(name, cap, quiet) {
+    if (quiet && voices.size >= maxQuiet) return false;
+    const same = name ? [...voices].filter((v) => v.name === name) : [];
+    if (same.length >= cap) {
+      if (quiet) return false;
+      release(same[0]);
+    } else if (voices.size >= maxVoices) {
+      const least =
+        [...voices].find((v) => v.quiet) ?? (cap < Infinity && same[0]);
+      if (!least) return false;
+      release(least);
+    }
+    return true;
+  }
+
   function perform(
     recipe,
-    { distance = 0, pan = 0, pitch = 1, limit = maxVoices } = {},
+    {
+      distance = 0,
+      pan = 0,
+      pitch = 1,
+      name,
+      cap = Infinity,
+      quiet = false,
+      steady = false,
+      gain = 1,
+      // Outside the voice count, for the one drum that paces itself.
+      apart = false,
+    } = {},
     ...details
   ) {
     const level = near(distance);
-    if (level <= 0 || !audible() || voices.size >= limit) return;
+    if (level <= 0 || !audible()) return;
+    if (!apart && !admit(name, cap, quiet)) return;
     const now = ctx.currentTime,
-      tune = clamp(finite(pitch, 1), 0.25, 4) * between(0.975, 1.025),
+      tune =
+        clamp(finite(pitch, 1), 0.25, 4) * (steady ? 1 : between(0.975, 1.025)),
       hz = (f) => clamp(f * tune, 20, 12000);
     const bus = ctx.createGain(),
-      voice = [bus];
-    bus.gain.value = level;
+      nodes = [bus],
+      voice = { bus, name, quiet };
+    bus.gain.value = level * gain;
     const side = clamp(finite(pan, 0), -1, 1);
     if (side && ctx.createStereoPanner) {
       const panner = ctx.createStereoPanner();
       panner.pan.value = side;
       bus.connect(panner);
       panner.connect(mix);
-      voice.push(panner);
+      nodes.push(panner);
     } else bus.connect(mix);
-    voices.add(voice);
+    if (!apart) voices.add(voice);
 
     let pending = 0;
-    function run(source, nodes, start, stop, offset) {
+    function run(source, chain, start, stop, offset) {
       pending++;
       source.onended = () => {
         source.onended = null;
-        for (const node of [source, ...nodes]) node.disconnect();
+        for (const node of [source, ...chain]) node.disconnect();
         if (--pending) return;
-        for (const node of voice) node.disconnect();
+        for (const node of nodes) node.disconnect();
         voices.delete(voice);
       };
       if (offset === undefined) source.start(start);
@@ -519,17 +945,17 @@ export function makeSound({
     );
   }
   const quietly = (recipe, options, ...details) =>
-    perform(recipe, { limit: maxQuiet, ...options }, ...details);
+    perform(recipe, { ...options, quiet: true }, ...details);
 
   function follow(state, floor, dt, cartSpeed) {
     const step = Math.floor(finite(state.phase, 0) / Math.PI);
     // The post office has a courier motion of its own. Pick up its pose
     // quietly rather than playing the difference between the two.
     const fresh = state !== last;
-    const was = { stepped, rise, landing, roll, hit };
+    const was = { stepped, rise, landing, roll, hit, swung };
     last = state;
     stepped = step;
-    ({ rise = 0, landing = 0, roll = 0, hit = 0 } = state);
+    ({ rise = 0, landing = 0, roll = 0, hit = 0, swing: swung = 0 } = state);
     if (fresh) return;
     if (step !== was.stepped)
       quietly(
@@ -540,8 +966,13 @@ export function makeSound({
     if (rise > 0 && was.rise <= 0) perform(jump);
     if (landing > was.landing) perform(land);
     if (roll > 0 && !was.roll) perform(tumble);
-    // A chained swing restarts the count without passing through rest.
-    if (hit > 0 && (!was.hit || hit < was.hit))
+    // Without a serial number, a chained swing restarts the count without
+    // passing through rest.
+    const struck =
+      state.swing === undefined
+        ? hit > 0 && (!was.hit || hit < was.hit)
+        : swung > was.swung;
+    if (struck && state.attack !== "lunge" && state.attack !== "slam")
       perform(swing, {}, state.combo ?? 0);
     rolled += cartSpeed * dt;
     if (rolled > 2.6) {
@@ -552,14 +983,20 @@ export function makeSound({
 
   function surround(dt, inside, x, z, time) {
     const farm = inside ? 0 : clamp((x - 41) / 8, 0, 1),
-      town = inside ? 0 : 1 - farm;
+      forest = inside ? 0 : clamp((-x - 41) / 8, 0, 1),
+      town = inside ? 0 : 1 - farm - forest;
     setLevel(
       loops.water,
       town * 0.075 * near(Math.hypot(x - fountain.x, z - fountain.z)),
     );
     const gust = 0.65 + 0.35 * Math.sin(time * 0.43) * Math.sin(time * 0.17);
-    setLevel(loops.breeze, (farm * 0.085 + town * 0.014) * gust);
+    setLevel(
+      loops.breeze,
+      (farm * 0.085 + town * 0.014 + forest * 0.12) * gust,
+    );
+    setLevel(loops.leaves, forest * 0.02 * gust * gust);
     if (inside) return;
+    if (forest >= 0.5) return lurk(dt);
     if ((nextBird -= dt) <= 0) {
       nextBird = between(3, 9) * (1 + farm);
       quietly(bird, { distance: between(0, 9), pan: between(-0.7, 0.7) });
@@ -576,6 +1013,55 @@ export function makeSound({
     }
   }
 
+  function lurk(dt) {
+    const afar = () => ({
+      distance: between(3, 10),
+      pan: between(-0.8, 0.8),
+    });
+    if ((nextOwl -= dt) <= 0) {
+      nextOwl = between(11, 24);
+      quietly(owl, afar());
+    }
+    if ((nextTimber -= dt) <= 0) {
+      nextTimber = between(6, 14);
+      quietly(timber, afar());
+    }
+    if ((nextTwig -= dt) <= 0) {
+      nextTwig = between(6, 16);
+      quietly(twig, afar());
+    }
+  }
+  function hum(charge) {
+    const { charge: loop } = loops,
+      note = 220 * 2 ** charge;
+    if (charge && Math.abs(note - loop.note) > 2) {
+      loop.note = note;
+      for (const { osc, ratio } of loop.voices)
+        osc.frequency.setTargetAtTime(note * ratio, ctx.currentTime, 0.05);
+    }
+    setLevel(loop, charge && 0.012 + 0.045 * charge);
+  }
+  function dread(dt, danger) {
+    fear += clamp(danger - fear, -dt * 0.7, dt * 1.6);
+    if (fear < 0.02) return;
+    const now = ctx.currentTime;
+    if (nextBeat < now) nextBeat = now + 0.03;
+    // Beats are booked a little ahead, so slow frames cannot shake them.
+    while (nextBeat < now + 0.12) {
+      const beat = 1.05 - 0.35 * fear;
+      perform(
+        (s, at, gain) => {
+          drum(s, at, gain);
+          drum(s, at + beat * 0.27, gain * 0.6, 0.88);
+        },
+        { apart: true },
+        nextBeat - now,
+        0.02 + 0.1 * fear,
+      );
+      nextBeat += beat;
+    }
+  }
+
   return {
     unlock() {
       if (!ctx) build();
@@ -583,7 +1069,17 @@ export function makeSound({
     },
     play(name, options) {
       if (Object.hasOwn(sounds, name))
-        perform(sounds[name], { ...options, limit: maxVoices });
+        perform(sounds[name], { ...options, ...traits[name], name });
+    },
+    goblin(kind, mood, distance = 0, pan = 0) {
+      if (!Object.hasOwn(goblins, kind) || !Object.hasOwn(moods, mood)) return;
+      const quiet = mood === "idle";
+      perform(
+        jabber,
+        { distance, pan, name: "goblin-" + mood, cap: quiet ? 2 : 3, quiet },
+        goblins[kind],
+        mood,
+      );
     },
     animal(kind, distance = 0) {
       if (Object.hasOwn(animals, kind)) perform(animals[kind], { distance });
@@ -598,6 +1094,8 @@ export function makeSound({
         x = 0,
         z = 0,
         indoorsFloor = "wood",
+        charge = 0,
+        danger = 0,
       } = {},
     ) {
       if (!(dt > 0) || !Number.isFinite(dt) || paused) return;
@@ -607,11 +1105,20 @@ export function makeSound({
       if (state)
         follow(
           state,
-          inside ? indoorsFloor : x > 45 ? "dirt" : "cobble",
+          inside
+            ? indoorsFloor
+            : x > 45
+              ? "dirt"
+              : x < -45
+                ? "leaves"
+                : "cobble",
           dt,
           pace,
         );
+      if (muted || inside) fear = 0;
       if (ctx?.state !== "running" || muted) return;
+      hum(clamp(finite(charge, 0), 0, 1));
+      if (!inside) dread(dt, clamp(finite(danger, 0), 0, 1));
       const { wheels } = loops,
         level = 0.3 * Math.min(1, pace / 3.7);
       if (Math.abs(level - wheels.level) >= 0.003)
@@ -627,6 +1134,7 @@ export function makeSound({
     // of the audio hardware.
     pause() {
       paused = true;
+      fear = 0;
       hush();
       if (globalThis.document?.hidden && ctx?.state === "running")
         try {

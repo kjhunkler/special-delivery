@@ -8,7 +8,7 @@ function draw(c, { skin, hair, style, role }, mood) {
   const ink = skin < 0xc00000 ? "#1b1019" : "#301b24";
   const brows =
     "#" + new T.Color(hair).lerp(new T.Color(ink), 0.38).getHexString();
-  const brush = role === "guard" || role === "smith" || role === "baker";
+  const brush = ["guard", "smith", "baker", "woodcutter"].includes(role);
   const round = role === "child" || role === "potter";
   const specs = ["bun", "peaked", "wizard"].includes(style);
   const rosy = mood === "shy" || mood === "joy" || mood === "laugh";

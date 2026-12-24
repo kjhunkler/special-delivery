@@ -24,7 +24,12 @@ const runSpeed = 4.6,
   jumpSpeed = 6.6,
   greetingDuration = 2.35,
   rollTime = 0.48,
-  hitTime = 0.36;
+  hitTime = 0.36,
+  lungeTime = 0.3,
+  chargeTime = 0.85;
+// Holding an aim this long turns the release into a lunge.
+export const minCharge = 0.3;
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export function makeMotion(p, cart, clear = clearVillage) {
   const state = {
     time: 0,
@@ -47,6 +52,15 @@ export function makeMotion(p, cart, clear = clearVillage) {
     aiming: false,
     wave: 0,
     waveTurn: 0,
+    // What the sword is doing. The serial rises once for every blow, so
+    // that each goblin feels it at most once.
+    attack: "swing",
+    swing: 0,
+    charge: 0,
+    lunge: 0,
+    slam: false,
+    recoil: 0,
+    scare: 0,
   };
   let greetingEnd = 0;
   let vx = 0,
@@ -56,18 +70,83 @@ export function makeMotion(p, cart, clear = clearVillage) {
     roll = 0,
     hit = 0,
     chain = 0,
-    buffered = false;
+    buffered = false,
+    lunge = 0,
+    lungeReach = 0,
+    lead = 0,
+    pushX = 0,
+    pushZ = 0,
+    target = null;
   let desired = state.facing;
+  // Turn a blow toward a foe in reach, unless the stick or aim points away.
+  function lockOn(range, spread) {
+    if (!target) return Infinity;
+    const x = target.x - p.x,
+      z = target.z - p.z,
+      gap = Math.hypot(x, z) - target.radius;
+    const angle = Math.atan2(x, z);
+    if (gap > range || Math.abs(wrap(angle - desired)) > spread)
+      return Infinity;
+    desired = state.facing = angle;
+    return gap;
+  }
   function attack() {
+    // A short step closes the gap that the last blow knocked open.
+    const gap = lockOn(2.7, state.speed > 0.3 ? 1.5 : 3.2);
+    lead = gap < 9 ? MathUtils.clamp(gap - 0.75, 0, 1.6) : 0;
+    state.attack = "swing";
+    state.swing++;
     state.combo = chain > 0 ? (state.combo + 1) % 3 : 0;
     hit = hitTime;
     chain = 0.73;
     buffered = false;
   }
+  function calm() {
+    roll = hit = chain = lunge = lead = greetingEnd = 0;
+    state.charge = state.lunge = state.recoil = 0;
+    buffered = state.aiming = state.slam = false;
+  }
+  function slide(x, z) {
+    // Keep each sample shorter than the collision radius, even at 20 fps.
+    const steps = Math.ceil(Math.hypot(x, z) / 0.25);
+    for (let i = 0; i < steps; i++) {
+      move(p, x / steps, z / steps);
+      clear(p);
+    }
+  }
   return {
     state,
+    // The foe that blows home in on, as { x, z, radius }.
+    set target(foe) {
+      target = foe;
+    },
+    // Let go of an aimed sword. Reports whether it became a lunge.
+    release() {
+      const { aiming, charge } = state;
+      this.aim(null);
+      if (!aiming || charge < minCharge || p.y || cart?.held) return false;
+      lockOn(7, 0.5);
+      hit = chain = 0;
+      buffered = false;
+      lunge = lungeTime;
+      lungeReach = 2 + 3.4 * charge;
+      state.power = charge;
+      state.attack = "lunge";
+      state.swing++;
+      return true;
+    },
+    // Knocked back by a goblin. It smarts and it's scary, nothing more.
+    shove(x, z) {
+      calm();
+      const d = Math.hypot(x, z) || 1;
+      pushX = (7.5 * x) / d;
+      pushZ = (7.5 * z) / d;
+      state.scare = 1;
+      hairVelocity = -30;
+    },
     stop(facing) {
-      vx = vz = vy = roll = hit = chain = greetingEnd = 0;
+      calm();
+      vx = vz = vy = pushX = pushZ = state.scare = 0;
       state.speed =
         state.wave =
         state.roll =
@@ -80,7 +159,16 @@ export function makeMotion(p, cart, clear = clearVillage) {
     },
     get primary() {
       if (cart?.held) return "drop";
-      if (cart && !roll && !hit && !vy && !p.y && !state.aiming && cart.near(p))
+      if (
+        cart &&
+        !roll &&
+        !lunge &&
+        !hit &&
+        !vy &&
+        !p.y &&
+        !state.aiming &&
+        cart.near(p)
+      )
         return "pickup";
       return "attack";
     },
@@ -101,11 +189,18 @@ export function makeMotion(p, cart, clear = clearVillage) {
       greetingEnd = state.time + greetingDuration;
     },
     aim(angle) {
-      state.aiming = angle !== null && roll <= 0 && !cart?.held;
+      state.aiming =
+        angle !== null &&
+        roll <= 0 &&
+        !lunge &&
+        !state.slam &&
+        state.scare < 0.6 &&
+        !cart?.held;
+      if (!state.aiming) state.charge = 0;
       if (state.aiming) state.facing = desired = angle;
     },
     action(name) {
-      if (roll > 0) return;
+      if (roll > 0 || lunge > 0 || state.slam || state.scare > 0.7) return;
       if (cart?.held) {
         if (name === "drop") cart.drop();
         return;
@@ -125,20 +220,32 @@ export function makeMotion(p, cart, clear = clearVillage) {
       if (name === "roll" && p.y === 0) {
         roll = rollTime;
         state.facing = desired;
-        hit = chain = 0;
+        hit = chain = state.charge = state.recoil = 0;
         state.aiming = buffered = false;
       }
-      if (name === "attack") {
+      if (name === "attack" && p.y > 0) {
+        // Hang for a moment, then drive the sword into the ground.
+        state.slam = true;
+        state.aiming = buffered = false;
+        hit = chain = 0;
+        vy = 2.6;
+        lockOn(3.2, 3.2);
+      } else if (name === "attack") {
         if (hit <= 0) attack();
         else if (hit < 0.23) buffered = true;
       }
     },
     advance(dt, inputX, inputY, yaw) {
       if (dt <= 0) return;
-      const [x, z] = direction(inputX, inputY, yaw);
+      state.scare = Math.max(0, state.scare - dt / 1.1);
+      state.recoil = Math.max(0, state.recoil - dt / 0.38);
+      const rooted = lunge > 0 || state.recoil > 0.3 || state.scare > 0.72;
+      const [x, z] = rooted ? [0, 0] : direction(inputX, inputY, yaw);
+      if (state.aiming)
+        state.charge = Math.min(1, state.charge + dt / chargeTime);
       const moving = Math.hypot(x, z) > 0.07;
       state.time += dt;
-      if (moving || state.aiming || roll || hit || vy) greetingEnd = 0;
+      if (moving || state.aiming || roll || hit || vy || lunge) greetingEnd = 0;
       const remaining = greetingEnd - state.time;
       state.wave = MathUtils.smoothstep(
         Math.min(remaining, greetingDuration - remaining),
@@ -172,25 +279,53 @@ export function makeMotion(p, cart, clear = clearVillage) {
         roll = Math.max(0, roll - dt);
         const b = roll / rollTime;
         const distance = 4.15 * (a * a * (3 - 2 * a) - b * b * (3 - 2 * b));
-        // Keep each sample shorter than the collision radius, even at 20 fps.
-        const steps = Math.ceil(distance / 0.25);
-        for (let i = 0; i < steps; i++) {
-          move(
-            p,
-            (distance * Math.sin(state.facing)) / steps,
-            (distance * Math.cos(state.facing)) / steps,
-          );
-          clear(p);
+        slide(
+          distance * Math.sin(state.facing),
+          distance * Math.cos(state.facing),
+        );
+      } else if (lunge > 0) {
+        const a = lunge / lungeTime;
+        lunge = Math.max(0, lunge - dt);
+        const b = lunge / lungeTime;
+        const distance = lungeReach * (a * a - b * b);
+        slide(
+          distance * Math.sin(state.facing),
+          distance * Math.cos(state.facing),
+        );
+        if (!lunge) state.recoil = 0.55;
+      } else {
+        // Aiming slows the courier down to a careful step.
+        const pace = state.aiming ? 0.55 : 1;
+        move(p, vx * dt * pace, vz * dt * pace);
+        if (lead > 0) {
+          const close = Math.min(lead, dt * 9);
+          lead -= close;
+          slide(close * Math.sin(state.facing), close * Math.cos(state.facing));
         }
-      } else move(p, vx * dt, vz * dt);
+      }
+      if (pushX || pushZ) {
+        const k = (1 - Math.exp(-7 * dt)) / 7;
+        slide(pushX * k, pushZ * k);
+        pushX *= Math.exp(-7 * dt);
+        pushZ *= Math.exp(-7 * dt);
+        if (Math.hypot(pushX, pushZ) < 0.1) pushX = pushZ = 0;
+      }
+      state.lunge = lunge > 0 ? 1 - lunge / lungeTime : 0;
       state.roll = roll > 0 ? 1 - roll / rollTime : 0;
       const airborne = p.y > 0;
-      p.y = Math.max(0, p.y + vy * dt - 9 * dt * dt);
-      vy = p.y === 0 ? 0 : vy - 18 * dt;
+      const gravity = state.slam ? 62 : 18;
+      p.y = Math.max(0, p.y + vy * dt - (gravity / 2) * dt * dt);
+      vy = p.y === 0 ? 0 : vy - gravity * dt;
       state.rise = vy / jumpSpeed;
       if (airborne && p.y === 0) {
         state.landing = 1;
         hairVelocity = -43;
+        if (state.slam) {
+          state.slam = false;
+          state.recoil = 1;
+          state.attack = "slam";
+          state.swing++;
+        }
       }
       state.air = MathUtils.damp(state.air, p.y > 0 ? 1 : 0, 20, dt);
       if (cart) {

@@ -221,6 +221,54 @@ export const icons = {
       ) +
       line("M16 53V25L27 15M35 53V25L46 15", "#8a4a22", 3.5),
   ),
+  wood: draw(
+    [
+      [15, 46],
+      [38, 48],
+      [26, 27],
+    ]
+      .map(
+        ([x, y]) =>
+          line(`M${x} ${y} ${x + 13} ${y - 12}`, ink, 23.5) +
+          line(`M${x} ${y} ${x + 13} ${y - 12}`, "#a9622f", 16.5) +
+          line(`M${x + 7} ${y - 14} ${x + 12} ${y - 18}`, "#c98645", 3),
+      )
+      .join("") +
+      line("M26 14Q33 5 43 11L57 35Q60 43 54 49", ink, 9) +
+      line("M26 14Q33 5 43 11L57 35Q60 43 54 49", "#ffd35c", 4) +
+      [
+        [15, 46],
+        [38, 48],
+        [26, 27],
+      ]
+        .map(
+          ([x, y]) =>
+            dot(x, y, 10.5, "#ffdf9e") +
+            dot(x, y, 5.5, "none", 'stroke="#c98645" stroke-width="2.5"') +
+            dot(x, y, 1.6, "#c98645", bare),
+        )
+        .join(""),
+  ),
+  berry: draw(
+    path("M9 34C9 -4 55 -4 55 34", "none", 'stroke-width="8"') +
+      line("M9 34C9 -4 55 -4 55 34", "#d99a4e", 3) +
+      path("M41 23Q44 11 57 13 56 25 41 27Z", "#5fae42") +
+      [
+        [15, 32, "#3f6fd8"],
+        [49, 32, "#e5383b"],
+        [25, 23, "#e5383b"],
+        [38, 23, "#3f6fd8"],
+        [32, 34, "#4f83ee"],
+      ]
+        .map(
+          ([x, y, c]) =>
+            dot(x, y, 8, c) + dot(x - 2.5, y - 3, 2, "#ffffff", bare),
+        )
+        .join("") +
+      path("M5 37H59L53 55Q52 60 46 60H18Q12 60 11 55Z", "#c98645") +
+      line("M13 48H51", "#8a4a22", 3) +
+      line("M21 42V46M32 42V46M43 42V46M26 51V55M38 51V55", "#f0bd62", 4),
+  ),
   honey: draw(
     line("M43 17 57 4", ink, 8) +
       line("M43 17 57 4", "#c98645", 3.5) +
@@ -253,6 +301,45 @@ export const icons = {
       dot(25, 44, 9.5, "#fff0c9", 'stroke-width="2.5"') +
       path("M25 35V53M16 44H34", "none", 'stroke-width="3"') +
       dot(25, 44, 3.5, "#ffc15b", 'stroke-width="2.5"'),
+  ),
+  goblin: draw(
+    path(
+      "M16 27Q8 14 1 14 2 34 16 41ZM48 27Q56 14 63 14 62 34 48 41Z",
+      "#6db33f",
+    ) +
+      path(
+        "M14 32Q8 24 5 19 7 31 14 37ZM50 32Q56 24 59 19 57 31 50 37Z",
+        "#f2a08a",
+        bare,
+      ) +
+      path(
+        "M32 9C47 9 53 20 52 33 51 48 42 58 32 58S13 48 12 33C11 20 17 9 32 9Z",
+        "#7cc748",
+      ) +
+      path("M27 10Q28 3 34 3 32 7 37 10", "#4c8a2c") +
+      dot(23, 29, 6.5, "#ffe34d", 'stroke-width="2.5"') +
+      dot(41, 29, 6.5, "#ffe34d", 'stroke-width="2.5"') +
+      dot(24.5, 30, 2.6, ink, bare) +
+      dot(39.5, 30, 2.6, ink, bare) +
+      line("M16 21Q22 19 28 22M36 20Q42 14 48 17", ink, 4.5) +
+      path("M29 37Q32 33 35 37", "none", 'stroke-width="3"') +
+      path("M18 43Q31 47 47 37 45 52 33 52 22 52 18 43Z", "#7a2430") +
+      path("M36 43 40 49 43 40Z", "#ffffff", 'stroke-width="1.5"'),
+  ),
+  swords: draw(
+    [1, -1]
+      .map(
+        (side) =>
+          `<g transform="translate(${side > 0 ? 0 : 64} 0) scale(${side} 1)">` +
+          line("M50 50 58 58", ink, 9) +
+          line("M50 50 58 58", "#a9522f", 4) +
+          path("M5 5 17 8 49 40 40 49 8 17Z", "#e8c48a") +
+          line("M11 11 41 41", "#b97a3c", 3) +
+          line("M38 54 54 38", ink, 10) +
+          line("M38 54 54 38", "#ffc93c", 5) +
+          "</g>",
+      )
+      .join(""),
   ),
   bag: draw(
     path("M13 27C13 1 51 1 51 27", "none", 'stroke-width="9"') +

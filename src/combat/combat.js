@@ -1,0 +1,531 @@
+import { MathUtils } from "three";
+import { camps, havens, bounds } from "../forest/trails.js";
+import { kinds, acts } from "./foes.js";
+
+const { damp, clamp } = MathUtils;
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const ranged = (g) => g.kind === "slinger" || g.kind === "bomber";
+const down = (g) => g.act === "fall" || g.act === "gone";
+const busy = (g) => g.act === "windup" || g.act === "strike";
+
+// Who may attack at once. The others circle and wait for their turn, so
+// a child never faces two clubs coming down together.
+const turns = { near: 1, far: 1 };
+const respawn = 80;
+
+// Goblins, their missiles and the courier's blows, without any drawing.
+// `clear(p, radius)` resolves collisions, `blocked` tests a sight line.
+export function makeCombat({ clear, blocked, random = Math.random }) {
+  const goblins = [],
+    shots = [],
+    bombs = [];
+  let events = [];
+  camps.forEach((camp, c) => {
+    camp.foes.forEach((kind, i) => {
+      const a = (i / camp.foes.length) * Math.PI * 2 + c;
+      const spread = kind === "brute" ? 0.2 : 0.6;
+      const home = {
+        x: camp.x + Math.sin(a) * camp.r * spread,
+        z: camp.z + Math.cos(a) * camp.r * spread,
+      };
+      const g = { id: goblins.length, kind, camp: c, home, health: 0 };
+      goblins.push(g);
+      rise(g);
+    });
+  });
+  const rest = camps.map(() => 0);
+  let target = null,
+    danger = 0,
+    lastSwing = 0;
+
+  function rise(g) {
+    Object.assign(g, {
+      x: g.home.x,
+      z: g.home.z,
+      y: 0,
+      yaw: g.id * 2.4,
+      act: "idle",
+      t: 0,
+      walk: 0,
+      phase: 0,
+      flash: 0,
+      lean: 0,
+      look: 0,
+      aggro: false,
+      shieldUp: g.kind === "guard",
+      time: g.id * 1.7,
+      health: kinds[g.kind].health,
+      felt: 0,
+      cool: 0.4,
+      stun: 0,
+      pushX: 0,
+      pushZ: 0,
+      wander: 2 + (g.id % 4),
+      goal: g.home,
+      mark: null,
+    });
+  }
+  const say = (type, g, extra) =>
+    events.push({ type, kind: g.kind, x: g.x, z: g.z, foe: g, ...extra });
+  function begin(g, act) {
+    g.act = act;
+    g.t = 0;
+    if (act !== "windup" && act !== "strike") g.mark = null;
+  }
+  function notice(g) {
+    if (g.aggro || down(g)) return;
+    g.aggro = true;
+    begin(g, "alert");
+    say("alert", g);
+  }
+
+  function damage(g, amount, from, heavy) {
+    if (down(g)) return false;
+    notice(g);
+    const kind = kinds[g.kind];
+    const dx = g.x - from.x,
+      dz = g.z - from.z,
+      d = Math.hypot(dx, dz) || 1;
+    const facing = Math.cos(wrap(Math.atan2(-dx, -dz) - g.yaw)) > 0.2;
+    if (g.shieldUp && facing && !heavy) {
+      g.pushX = (dx / d) * 1.6;
+      g.pushZ = (dz / d) * 1.6;
+      say("clank", g);
+      return false;
+    }
+    const broken = g.shieldUp && facing;
+    g.health -= amount;
+    g.flash = 1;
+    g.lean = 1;
+    const weight = g.kind === "brute" ? 0.22 : heavy ? 1.5 : 1;
+    g.pushX = (dx / d) * 4.6 * weight;
+    g.pushZ = (dz / d) * 4.6 * weight;
+    if (g.health <= 0) {
+      begin(g, "fall");
+      say("fall", g, { coins: kind.coins });
+      return true;
+    }
+    say(broken ? "break" : "hit", g, { amount, heavy });
+    if (broken) stun(g, 1.3);
+    // The brute shrugs it off and keeps coming.
+    else if (g.act !== "stunned" && g.kind !== "brute") begin(g, "hurt");
+    return true;
+  }
+  function stun(g, seconds) {
+    if (down(g)) return;
+    begin(g, "stunned");
+    g.stun = g.kind === "brute" ? seconds * 0.6 : seconds;
+    say("stun", g);
+  }
+
+  function strikeCourier(from, p, state) {
+    if (state.roll > 0 || state.lunge > 0 || state.scare > 0) return false;
+    const dx = p.x - from.x,
+      dz = p.z - from.z;
+    // Protect the next moment even if two blows land in the same frame.
+    state.scare = 0.01;
+    events.push({ type: "ouch", x: p.x, z: p.z, dx, dz });
+    return true;
+  }
+
+  // Test the current blow against everyone it could reach.
+  function blows(p, state) {
+    const { attack, swing, hit, lunge, facing } = state;
+    let live = false,
+      amount = 1,
+      heavy = false;
+    if (attack === "slam") {
+      live = swing !== lastSwing;
+      if (live) events.push({ type: "slam", x: p.x, z: p.z });
+      amount = 3;
+      heavy = true;
+    } else if (attack === "lunge") {
+      live = lunge > 0 || swing !== lastSwing;
+      amount = 2 + Math.round(2 * (state.power ?? 0));
+      heavy = true;
+    } else {
+      live = hit > 0.14 && hit < 0.78;
+      // The third swing of a combination knocks a shield aside.
+      heavy = state.combo === 2;
+    }
+    lastSwing = swing;
+    if (!live) return;
+    for (const g of goblins) {
+      if (g.felt === swing || down(g)) continue;
+      const { radius } = kinds[g.kind];
+      const gap = apart(g, p) - radius;
+      if (attack === "slam" ? gap > 2.2 : gap > 1.65) continue;
+      const off = Math.abs(wrap(Math.atan2(g.x - p.x, g.z - p.z) - facing));
+      if (attack !== "slam" && gap > 0.2 && off > 1.25) continue;
+      g.felt = swing;
+      damage(g, amount, p, heavy);
+      if (attack === "slam") stun(g, 1.8);
+    }
+    for (const s of shots) {
+      if (s.friendly || apart(s, p) > 2.1) continue;
+      const off = Math.abs(wrap(Math.atan2(s.x - p.x, s.z - p.z) - facing));
+      if (attack !== "slam" && off > 1.5) continue;
+      // Bat it straight back at whoever threw it.
+      const d = apart(s, s.from) || 1;
+      s.friendly = true;
+      s.age = 0;
+      s.vx = (15 * (s.from.x - s.x)) / d;
+      s.vz = (15 * (s.from.z - s.z)) / d;
+      events.push({ type: "deflect", x: s.x, z: s.z });
+    }
+  }
+
+  function strike(g, p, state) {
+    begin(g, "strike");
+    const kind = kinds[g.kind];
+    if (g.kind === "slinger") {
+      const d = apart(g, p) || 1;
+      shots.push({
+        x: g.x,
+        z: g.z,
+        y: 1,
+        vx: (9 * (p.x - g.x)) / d,
+        vz: (9 * (p.z - g.z)) / d,
+        age: 0,
+        from: g,
+        friendly: false,
+      });
+      return say("sling", g);
+    }
+    if (g.kind === "bomber") {
+      const { x, z } = g.mark;
+      bombs.push({ from: { x: g.x, z: g.z }, x, z, t: 0, r: kind.area });
+      return say("lob", g);
+    }
+    say(g.kind === "brute" ? "stomp" : "swipe", g, { at: { ...g.mark } });
+    // A well-timed jump clears the ground shock of the great club.
+    if (g.kind === "brute" && p.y > 0.55) return;
+    if (apart(g.mark, p) < kind.area + 0.32) strikeCourier(g, p, state);
+  }
+
+  function walk(g, goal, dt, pace = 1, face = null) {
+    const dx = goal.x - g.x,
+      dz = goal.z - g.z,
+      d = Math.hypot(dx, dz);
+    if (d < 0.15) return true;
+    const step = Math.min(d, kinds[g.kind].speed * pace * dt);
+    const x = g.x,
+      z = g.z;
+    g.x += (dx / d) * step;
+    g.z += (dz / d) * step;
+    settle(g);
+    const moved = Math.hypot(g.x - x, g.z - z);
+    // Slide around a trunk instead of leaning on it.
+    if (moved < step * 0.4) {
+      const side = g.id % 2 ? 1 : -1;
+      g.x += (side * dz * step) / d;
+      g.z -= (side * dx * step) / d;
+      settle(g);
+    }
+    g.moving = pace;
+    turn(g, face ?? Math.atan2(dx, dz), dt, 9);
+    return false;
+  }
+  function turn(g, yaw, dt, rate) {
+    g.yaw += wrap(yaw - g.yaw) * (1 - Math.exp(-rate * dt));
+  }
+  function settle(g) {
+    const { radius } = kinds[g.kind];
+    clear(g, radius);
+    g.x = clamp(g.x, bounds.west + radius, -47.5);
+    for (const h of havens) {
+      const d = apart(g, h),
+        r = h.r + radius;
+      if (d >= r || !d) continue;
+      g.x = h.x + ((g.x - h.x) * r) / d;
+      g.z = h.z + ((g.z - h.z) * r) / d;
+    }
+  }
+
+  function fight(g, p, dt, attackers) {
+    const kind = kinds[g.kind];
+    const d = apart(g, p),
+      toward = Math.atan2(p.x - g.x, p.z - g.z);
+    g.cool -= dt;
+    const far = ranged(g);
+    const free = attackers[far ? "far" : "near"] < turns[far ? "far" : "near"];
+    const gap = d - (far ? 0 : kind.radius);
+    if (far) {
+      const seen = !blocked(g.x, g.z, p.x, p.z);
+      if (d < 3.4) {
+        const away = { x: 2 * g.x - p.x, z: 2 * g.z - p.z };
+        walk(g, away, dt, 0.85, toward);
+      } else if (d > kind.reach || !seen) walk(g, p, dt);
+      else turn(g, toward, dt, 8);
+      if (!free || g.cool > 0 || d > kind.reach + 0.8 || !seen) return;
+    } else {
+      if (gap > kind.reach * 0.8 && (free || gap > 3.4)) walk(g, p, dt);
+      else if (!free && gap < 2.7)
+        walk(g, { x: 2 * g.x - p.x, z: 2 * g.z - p.z }, dt, 0.6, toward);
+      else if (!free) {
+        const side = g.id % 2 ? 1.3 : -1.3;
+        const at = toward + Math.PI + side;
+        const ring = {
+          x: p.x + Math.sin(at) * 3.4,
+          z: p.z + Math.cos(at) * 3.4,
+        };
+        walk(g, ring, dt, 0.55, toward);
+      } else turn(g, toward, dt, 9);
+      if (!free || g.cool > 0 || gap > kind.reach) return;
+    }
+    attackers[far ? "far" : "near"]++;
+    begin(g, "windup");
+    say("windup", g);
+  }
+
+  function think(g, p, dt, attackers) {
+    const kind = kinds[g.kind],
+      camp = camps[g.camp];
+    if (g.act === "windup") {
+      g.t = Math.min(1, g.t + dt / kind.windup);
+      // Commit to a spot near the end. That's the moment to step aside.
+      if (g.t < 0.66 || !g.mark) {
+        turn(g, Math.atan2(p.x - g.x, p.z - g.z), dt, 8);
+        const reach = Math.min(kind.radius + kind.reach * 0.62, apart(g, p));
+        g.mark =
+          g.kind === "bomber"
+            ? { x: p.x, z: p.z }
+            : {
+                x: g.x + Math.sin(g.yaw) * reach,
+                z: g.z + Math.cos(g.yaw) * reach,
+              };
+        g.mark.r = kind.area;
+      }
+      if (g.t === 1) return "strike";
+      return;
+    }
+    if (g.act === "stunned") {
+      g.t += dt / g.stun;
+      if (g.t >= 1) begin(g, "chase");
+      return;
+    }
+    const length = acts[g.act];
+    if (length) {
+      g.t += dt / length;
+      if (g.t < 1) return;
+      if (g.act === "strike") {
+        g.cool = (ranged(g) ? 1.5 : 0.7) + random() * 0.9;
+        return void begin(g, "recover");
+      }
+      return void begin(g, "chase");
+    }
+    g.t += dt;
+    if (g.act === "chase") {
+      const safe = havens.some((h) => apart(h, p) < h.r);
+      if (safe || apart(camp, p) > camp.r + 11 || apart(g, p) > 17) {
+        g.aggro = false;
+        return void begin(g, "retreat");
+      }
+      return void fight(g, p, dt, attackers);
+    }
+    if (g.act === "retreat") {
+      if (walk(g, g.home, dt, 0.7) || g.t > 14) {
+        g.health = kind.health;
+        begin(g, "idle");
+      }
+      return;
+    }
+    g.wander -= dt;
+    if (g.wander < 0) {
+      const a = random() * Math.PI * 2,
+        r = random() * (camp.r - 1.5);
+      g.goal = { x: camp.x + Math.sin(a) * r, z: camp.z + Math.cos(a) * r };
+      g.wander = 4 + random() * 5;
+    }
+    walk(g, g.goal, dt, 0.4);
+  }
+
+  function advance(dt, p, state, cart) {
+    if (dt <= 0) return;
+    const inWoods = p.x < -44;
+    const hidden = havens.some((h) => apart(h, p) < h.r);
+    blows(p, state);
+
+    const attackers = { near: 0, far: 0 };
+    for (const g of goblins)
+      if (busy(g)) attackers[ranged(g) ? "far" : "near"]++;
+    let near = 0;
+    for (const g of goblins) {
+      if (g.act === "gone") continue;
+      const d = apart(g, p);
+      if (d > 48 && !g.aggro && g.act !== "fall") continue;
+      g.time += dt;
+      g.flash = Math.max(0, g.flash - dt * 6);
+      g.lean = damp(g.lean, 0, 7, dt);
+      g.moving = 0;
+      if (g.act === "fall") {
+        g.t += dt / acts.fall;
+        if (g.t >= 1) {
+          begin(g, "gone");
+          say("poof", g);
+          if (goblins.every((o) => o.camp !== g.camp || o.act === "gone")) {
+            rest[g.camp] = 0;
+            say("cleared", g);
+          }
+        }
+      } else {
+        const calm = !g.aggro && g.act !== "retreat";
+        if (calm && inWoods && !hidden && d < 8.5) {
+          if (!blocked(g.x, g.z, p.x, p.z))
+            for (const o of goblins)
+              if (o.camp === g.camp && apart(o, g) < 10) notice(o);
+        }
+        if (think(g, p, dt, attackers) === "strike") strike(g, p, state);
+      }
+      if (g.pushX || g.pushZ) {
+        g.x += g.pushX * dt;
+        g.z += g.pushZ * dt;
+        const k = Math.exp(-8 * dt);
+        g.pushX *= k;
+        g.pushZ *= k;
+        if (Math.hypot(g.pushX, g.pushZ) < 0.05) g.pushX = g.pushZ = 0;
+        settle(g);
+      }
+      if (down(g)) continue;
+      const { radius } = kinds[g.kind];
+      const part = (x, z, r) => {
+        const dx = g.x - x,
+          dz = g.z - z,
+          gap = Math.hypot(dx, dz);
+        if (gap >= r || !gap) return;
+        g.x = x + (dx * r) / gap;
+        g.z = z + (dz * r) / gap;
+        settle(g);
+      };
+      for (const o of goblins)
+        if (o !== g && !down(o) && Math.abs(o.x - g.x) < 2)
+          part(o.x, o.z, radius + kinds[o.kind].radius);
+      if (p.y < 1) part(p.x, p.z, radius + 0.42);
+      part(cart.x, cart.z, radius + 1.05);
+      g.walk = damp(g.walk, g.moving, 12, dt);
+      g.phase +=
+        g.moving *
+        kinds[g.kind].speed *
+        dt *
+        (kinds[g.kind].radius > 0.5 ? 3.5 : 4.5);
+      g.y = g.act === "alert" ? 0.5 * Math.sin(Math.PI * clamp(g.t, 0, 1)) : 0;
+      g.shieldUp =
+        g.kind === "guard" && ["idle", "alert", "chase"].includes(g.act);
+      if (g.aggro && d < 15) near++;
+    }
+
+    fly(dt, p, state);
+    burn(dt, p, state);
+
+    // Camps fill up again once the courier is well away.
+    camps.forEach((camp, c) => {
+      const crew = goblins.filter((g) => g.camp === c);
+      if (!crew.some((g) => g.act === "gone") || apart(camp, p) < 30) return;
+      rest[c] += dt;
+      if (rest[c] < respawn) return;
+      rest[c] = 0;
+      for (const g of crew) if (g.act === "gone") rise(g);
+    });
+
+    danger = damp(danger, near ? Math.min(1, 0.4 + 0.2 * near) : 0, 2.5, dt);
+    if (danger < 0.01) danger = 0;
+    aimAt(p, state);
+  }
+
+  function fly(dt, p, state) {
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const s = shots[i];
+      s.age += dt;
+      let done = s.age > 1.7;
+      const steps = Math.ceil((Math.hypot(s.vx, s.vz) * dt) / 0.4);
+      for (let j = 0; j < steps && !done; j++) {
+        const x = s.x,
+          z = s.z;
+        s.x += (s.vx * dt) / steps;
+        s.z += (s.vz * dt) / steps;
+        if (blocked(x, z, s.x, s.z)) done = true;
+        else if (s.friendly) {
+          const g = goblins.find(
+            (o) => !down(o) && apart(o, s) < kinds[o.kind].radius + 0.35,
+          );
+          if (g) {
+            damage(g, 2, s, true);
+            done = true;
+          }
+        } else if (apart(s, p) < 0.55 && p.y < 1.2) {
+          done = true;
+          strikeCourier({ x: s.x - s.vx, z: s.z - s.vz }, p, state);
+        }
+      }
+      s.y = 1 + 0.3 * Math.sin(Math.min(1, s.age * 1.4) * Math.PI);
+      if (!done) continue;
+      events.push({ type: "acorn", x: s.x, z: s.z });
+      shots.splice(i, 1);
+    }
+  }
+  function burn(dt, p, state) {
+    for (let i = bombs.length - 1; i >= 0; i--) {
+      const b = bombs[i];
+      const landed = b.t >= 0.36;
+      // Airborne for the first third, then a second or so of fizzing.
+      b.t += dt / 1.9;
+      if (!landed && b.t >= 0.36) events.push({ type: "fuse", x: b.x, z: b.z });
+      if (b.t < 1) continue;
+      bombs.splice(i, 1);
+      events.push({ type: "boom", x: b.x, z: b.z });
+      if (apart(b, p) < b.r + 0.2 && p.y < 1.3) strikeCourier(b, p, state);
+      // Careless goblins get caught as well.
+      for (const g of goblins)
+        if (!down(g) && apart(b, g) < b.r + 0.2) damage(g, 2, b, true);
+    }
+  }
+
+  // Prefer whoever is close and ahead, and stay with them.
+  function aimAt(p, state) {
+    let best = Infinity,
+      next = null;
+    for (const g of goblins) {
+      if (down(g) || !g.aggro) continue;
+      const d = apart(g, p);
+      if (d > 11) continue;
+      const off = Math.abs(
+        wrap(Math.atan2(g.x - p.x, g.z - p.z) - state.facing),
+      );
+      // A raised club matters more than whoever is merely standing around.
+      const threat = (busy(g) ? 2.2 : 0) + (g.kind === "brute" ? 1.2 : 0);
+      const score = d + off * 1.3 - threat - (g === target ? 1.6 : 0);
+      if (score < best) {
+        best = score;
+        next = g;
+      }
+    }
+    target = next;
+  }
+
+  return {
+    goblins,
+    shots,
+    bombs,
+    advance,
+    get target() {
+      return (
+        target && {
+          x: target.x,
+          z: target.z,
+          radius: kinds[target.kind].radius,
+          foe: target,
+        }
+      );
+    },
+    get danger() {
+      return danger;
+    },
+    // Everything that happened since the last call.
+    take() {
+      const list = events;
+      events = [];
+      return list;
+    },
+  };
+}

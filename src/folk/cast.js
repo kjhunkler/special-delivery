@@ -1,3 +1,4 @@
+import { stations as woods } from "../forest/trails.js";
 import { stations } from "../village/acres.js";
 
 // These names identify residents for future errands. Nothing in the game
@@ -422,5 +423,54 @@ export const cast = [
     "ponder shy dance",
     [[69.4, 17.3, 0.3, 5]],
     0.9,
+  ),
+
+  // Three neighbours in the lantern-lit clearings of the dark forest.
+  resident(
+    "Rowan",
+    "ranger",
+    "bycocket",
+    1.15,
+    0.97,
+    [0xb56b41, 0x5a2e26, 0x3f8f5c, 0x27483f, 0xffb83d],
+    "salute wave wink bow",
+    "salute ponder wink",
+    [
+      [...woods.Rowan, 8],
+      [-50.2, 3.6, 0.5, 5],
+    ],
+    1.3,
+  ),
+  resident(
+    "Bram",
+    "woodcutter",
+    "lumber",
+    1.17,
+    1.24,
+    [0xf5ab7c, 0x8a3f22, 0xc93f36, 0x34405e, 0xffc65c],
+    "laugh wave cheer clap",
+    "laugh doze ponder",
+    [
+      [...woods.Bram, 9],
+      [-74.7, -29.4, 2.3, 5],
+      [-79.5, -28.4, -1.7, 4],
+    ],
+    0.95,
+  ),
+  resident(
+    "Willow",
+    "herbalist",
+    "toadstool",
+    1.02,
+    1.03,
+    [0x8a4b34, 0xd9d3ea, 0x6d63b8, 0x37456b, 0x7fd8b0],
+    "bow shy wink dance",
+    "ponder dance shy",
+    [
+      [...woods.Willow, 8],
+      [-77.3, 29.3, 1.1, 5],
+      [-82.4, 28.6, -1.4, 4],
+    ],
+    0.94,
   ),
 ];

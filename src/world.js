@@ -5,13 +5,15 @@ import { makeStreet } from "./village/street.js";
 import { makeRamparts } from "./village/ramparts.js";
 import { makePaving } from "./village/paving.js";
 import { makeFarm } from "./village/farm.js";
+import { makeForest, dusk, warmth } from "./forest/forest.js";
 import { bounds } from "./village/acres.js";
 import { blocksView, keep } from "./village/layout.js";
 
 export const scene = new T.Scene();
 scene.background = new T.Color(0x96dffa);
 scene.fog = new T.FogExp2(0xfff5df, 0.0109);
-scene.add(new T.HemisphereLight(0xfff7e6, 0xe0ccdf, 1.68));
+const air = new T.HemisphereLight(0xfff7e6, 0xe0ccdf, 1.68);
+scene.add(air);
 const sun = new T.DirectionalLight(0xffe3ae, 2.24);
 sun.position.set(-19, 30, 14);
 sun.castShadow = true;
@@ -116,10 +118,11 @@ function sky() {
     const a = i * 2.4,
       r = 68 + rand() * 17,
       z = r * Math.cos(a);
-    // The eastern peaks stand back in a shallow arc behind the farmland,
-    // near enough for the camera's far plane to keep them whole.
+    // The peaks on either side stand back in a shallow arc behind the
+    // farmland and the forest, near enough for the camera's far plane to
+    // keep them whole.
     let x = r * Math.sin(a);
-    if (x > 38) x = 116 + (x - 38) * 0.17;
+    if (Math.abs(x) > 38) x = Math.sign(x) * (116 + (Math.abs(x) - 38) * 0.17);
     const h = 18 + rand() * 17;
     mountain(
       hills,
@@ -143,12 +146,12 @@ function sky() {
       );
     }
   }
-  // Two more ranges join them along the sides of the fields.
-  for (let i = 0; i < 12; i++) {
+  // Two more ranges on each side join them along the fields and woods.
+  for (let i = 0; i < 24; i++) {
     const side = i % 2 ? 1 : -1;
     mountain(
       hills,
-      50 + Math.floor(i / 2) * 11.5,
+      (i < 12 ? 1 : -1) * (50 + Math.floor((i % 12) / 2) * 11.5),
       side * (67 + 4 * Math.sin(i * 5)),
       19 + rand() * 13,
       pick([0x6889ad, 0x59759e, 0x647fa1]),
@@ -157,9 +160,8 @@ function sky() {
   }
   // Close the horizon beyond the walls. Roads continue through the three
   // gates and into a ring of pines below the mountains.
-  box(hills, 0x7cb644, 55, -0.33, 0, 325, 0.56, 240);
+  box(hills, 0x7cb644, 0, -0.33, 0, 435, 0.56, 240);
   box(hills, 0xe5b572, 0, -0.039, 60, 4.4, 0.015, 36);
-  box(hills, 0xe5b572, -60, -0.039, 0, 36, 0.015, 4.4);
   for (let i = 0; i < 336; i++) {
     const a = i * 2.4,
       r = 53 + rand() * 14;
@@ -168,7 +170,7 @@ function sky() {
     if (
       Math.abs(z) < 3.9 ||
       (z > 0 && Math.abs(x) < 4) ||
-      (x > 40 && Math.abs(z) < bounds.south + 4)
+      (Math.abs(x) > 40 && Math.abs(z) < bounds.south + (x > 0 ? 4 : 10))
     )
       continue;
     const h = 3.5 + rand() * 7.6;
@@ -190,12 +192,49 @@ function sky() {
   return skyDome;
 }
 
+// Daylight in town, and a dim blue-green dusk under the giant trees with a
+// touch of lantern light in its clearings. It depends only on where the
+// courier stands, so loading a save there needs nothing else.
+const color = (hex) => new T.Color(hex);
+const moods = [
+  [scene.background, color(0x3d7480), color(0x5d7a74)],
+  [scene.fog.color, color(0x3d7480), color(0x5d7a74)],
+  [air.color, color(0xb5dfe0), color(0xffe0b0)],
+  [air.groundColor, color(0x5c7b80), color(0x8d7a6c)],
+  [sun.color, color(0xa9d6ee), color(0xffd9a0)],
+  [rim.color, color(0x7fe3f2), color(0x9fdde0)],
+].map(([target, dim, warm]) => ({ target, dim, warm, day: target.clone() }));
+const levels = [
+  [scene.fog, "density", 0.027],
+  [air, "intensity", 1.75],
+  [sun, "intensity", 1.45],
+  [rim, "intensity", 0.95],
+].map(([target, key, dim]) => ({ target, key, dim, day: target[key] }));
+const night = color(0x4a8078),
+  noon = color(0xffffff);
+let shown = 0,
+  lit = 0;
+function setMood(p) {
+  const k = dusk(p),
+    glow = k * 0.62 * warmth(p);
+  if (k === shown && glow === lit) return;
+  shown = k;
+  lit = glow;
+  for (const { target, day, dim, warm } of moods)
+    target.copy(day).lerp(dim, k).lerp(warm, glow);
+  for (const { target, key, day, dim } of levels)
+    target[key] = day + (dim - day) * k;
+  dome.material.color.copy(noon).lerp(night, k);
+}
+
 const dome = sky();
 makePaving(scene);
 const wallView = makeRamparts(scene);
 const castle = makeCastle(scene);
-const streetView = makeStreet(scene);
+const streets = group(scene);
+const streetView = makeStreet(streets);
 const farmView = makeFarm(scene);
+const forestView = makeForest(scene);
 
 export function updateStreet(p, camera, time = 0, hauling = false) {
   dome.position.copy(camera.position);
@@ -203,7 +242,11 @@ export function updateStreet(p, camera, time = 0, hauling = false) {
   sun.target.position.set(p.x, 0, p.z);
   sun.position.set(p.x - 19, 30, p.z + 14);
   wallView(p, camera);
-  castle.visible = !blocksView(keep, p, camera.position);
+  // Deep in the forest the mist and the wall cover the whole town.
+  streets.visible = p.x > -78;
+  castle.visible = streets.visible && !blocksView(keep, p, camera.position);
   streetView(p, camera, time, hauling);
   farmView(p, camera, time);
+  forestView(p, camera, time);
+  setMood(p);
 }

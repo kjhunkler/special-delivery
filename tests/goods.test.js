@@ -8,7 +8,7 @@ import { makeCart } from "../src/cart.js";
 import { makeHandcart } from "../src/handcart.js";
 
 test("every good has a picture and a small model that shares its geometry", () => {
-  for (const id of [...goodIds, "coin", "cart", "bag"]) {
+  for (const id of [...goodIds, "coin", "cart", "bag", "goblin", "swords"]) {
     assert.ok(icons[id], id);
     const svg = decodeURIComponent(iconUrl(id).split(/,(.*)/s)[1]);
     assert.match(svg, /^<svg [^>]*width="128" height="128"/);
