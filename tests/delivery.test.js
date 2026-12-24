@@ -155,3 +155,20 @@ test("Barley steps into view for the celebration and returns to the yard", () =>
   for (let i = 0; i < 300; i++) r.advance(1 / 60, p, {}, cart, null, camera);
   assert.ok(distance(r.farmer, yard) < 0.05);
 });
+
+test("the introductory trail and seed pouch can be cancelled and taken again", () => {
+  for (const carrying of [false, true]) {
+    const quest = makeDelivery();
+    if (carrying) assert.ok(quest.exchange("take", counter, true, yard));
+    assert.ok(quest.cancel());
+    assert.ok(!quest.cancel());
+    const copy = makeDelivery();
+    copy.restore(quest.stage);
+    assert.equal(copy.stage, "available");
+    assert.ok(!copy.exchange("give", yard, false, yard));
+    assert.ok(copy.exchange("take", counter, true, yard));
+    assert.ok(copy.exchange("give", yard, false, yard));
+    assert.ok(!copy.cancel());
+    assert.equal(copy.stage, "delivered");
+  }
+});

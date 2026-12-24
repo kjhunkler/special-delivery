@@ -26,7 +26,6 @@ export function makeOrders({ random = Math.random } = {}) {
   let coins = 0,
     delivered = 0,
     serial = 0,
-    small = 0,
     load = null,
     tracked = null,
     target = null,
@@ -42,7 +41,6 @@ export function makeOrders({ random = Math.random } = {}) {
       batch: i,
       rest: 0,
       work: 0,
-      last: 0,
       turn: 0,
       active: false,
     };
@@ -93,7 +91,6 @@ export function makeOrders({ random = Math.random } = {}) {
   function collect(order) {
     const job = jobs.get(order.from);
     job.ready = null;
-    job.last = delivered;
     job.rest = 30;
     lull = Math.max(lull, 5);
   }
@@ -126,40 +123,22 @@ export function makeOrders({ random = Math.random } = {}) {
     return closest;
   }
 
-  // Makers seem closer the longer it is since the last visit. Otherwise
-  // the guide would circle the market and never lead out to the farms.
-  const cost = (p, o, key) =>
-    apart(p, homes.get(o[key])) -
-    (key === "from" ? 4 * Math.min(25, delivered - jobs.get(o.from).last) : 0) +
-    // The forest, mountains and marsh can wait until the courier knows the job.
-    (away(homes.get(o[key])) && delivered < 8 ? 90 : 0);
-  function choose(p, cart, reserved) {
-    if (tracked) {
-      const order = [load, ...bag].find((o) => o?.id === tracked);
-      if (order && (order !== load || cart.held)) return { order, to: true };
-    }
-    if (load && cart.held) return { order: load, to: true };
-    const nearest = (list, key) =>
-      list.reduce(
-        (a, b) => (!a || cost(p, b, key) < cost(p, a, key) ? b : a),
-        null,
-      );
-    if (bag.length) return { order: nearest(bag, "to"), to: true };
-    if (load) return { cart: true };
-    const ready = [...jobs.values()].map((j) => j.ready).filter(Boolean);
-    const big = nearest(
-      ready.filter((o) => o.count > 1),
-      "from",
-    );
-    if (big && cart.held) return { order: big, to: false };
-    if (big && small >= 3) return { cart: true };
-    const next =
-      reserved < bagSize &&
-      nearest(
-        ready.filter((o) => o.count === 1),
-        "from",
-      );
-    return next ? { order: next, to: false } : big ? { cart: true } : null;
+  // The trail follows accepted work only. Offers remain on residents.
+  function choose(p, cart) {
+    const selected = tracked && bag.find((o) => o.id === tracked);
+    if (selected) return { order: selected, to: true };
+    if (load && (cart.held || tracked === load.id || !bag.length))
+      return cart.held ? { order: load, to: true } : { cart: true };
+    if (!bag.length) return null;
+    const distance = (order) => apart(p, homes.get(order.to));
+    const nearest = bag.reduce((a, b) => (distance(a) <= distance(b) ? a : b));
+    // Keep a destination until another is clearly closer.
+    const order =
+      bag.includes(target) && distance(nearest) + 9 > distance(target)
+        ? target
+        : nearest;
+    target = order;
+    return { order, to: true };
   }
 
   // Give up on an order. Nobody minds, and nothing is paid.
@@ -213,10 +192,8 @@ export function makeOrders({ random = Math.random } = {}) {
       } else {
         if (mode === "unload") {
           load = null;
-          small = 0;
         } else {
           bag.splice(bag.indexOf(order), 1);
-          small++;
         }
         if (tracked === order.id) tracked = null;
         paid = reward(order);
@@ -257,31 +234,10 @@ export function makeOrders({ random = Math.random } = {}) {
         ready && { good: ready.good, mode: ready.count > 1 ? "load" : "ready" }
       );
     },
-    // Hold on to a suggestion while it stays useful, so that the footprints
-    // don't flip between two neighbours.
-    goal(p, cart, reserved = 0) {
-      const next = choose(p, cart, reserved);
-      const key = !next
-        ? ""
-        : next.cart
-          ? "cart"
-          : (next.to ? "to" : "from") + (next.to && next.order === load);
-      const { order } = target ?? {};
-      const valid =
-        order &&
-        (target.to
-          ? order === load || bag.includes(order)
-          : jobs.get(order.from).ready === order);
-      if (target?.key === key && valid && !tracked && next.order) {
-        const at = (t) => cost(p, t.order, t.to ? "to" : "from");
-        if (at(next) + 9 > at(target)) return target;
-      }
-      target = next && { ...next, key };
-      return target;
-    },
+    goal: choose,
     snapshot() {
       const ready = [...jobs.values()].map((j) => j.ready).filter(Boolean);
-      return { coins, delivered, small, bag, load, ready, tracked };
+      return { coins, delivered, bag, load, ready, tracked };
     },
     restore(saved) {
       if (!saved || typeof saved !== "object") return;
@@ -307,7 +263,6 @@ export function makeOrders({ random = Math.random } = {}) {
       const list = (v) => (Array.isArray(v) ? v : []);
       coins = whole(saved.coins);
       delivered = whole(saved.delivered);
-      small = whole(saved.small);
       bag.length = 0;
       for (const o of list(saved.bag)) {
         const order = bag.length < bagSize && valid(o, 1);

@@ -88,7 +88,7 @@ export function makeHud({ orders, hunts, quest, sound, pick, cancel }) {
       ),
     );
     if (quest.stage === "seeds")
-      held.unshift(card(picture("seeds"), "Seed pouch"));
+      held.unshift(card(picture("seeds"), "Seed pouch", "seed", "seeds"));
     [...$("#pips").children].forEach((pip, i) =>
       pip.classList.toggle("on", i < held.length),
     );
@@ -109,6 +109,10 @@ export function makeHud({ orders, hunts, quest, sound, pick, cancel }) {
         hunts.tracked === h.id,
       ),
     );
+    if (quest.stage === "waiting")
+      rows.unshift(
+        card(picture("letter"), "Post office visit", "seed", "waiting"),
+      );
     if (load)
       rows.unshift(
         card(

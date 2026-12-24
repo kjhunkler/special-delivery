@@ -107,6 +107,11 @@ export async function start(p, cart, quest, jobs, requests) {
   handcart = cart;
   orders = jobs;
   orders?.restore(local?.orders);
+  if (
+    delivery?.stage === "waiting" &&
+    (orders?.delivered || orders?.bag.length || orders?.load)
+  )
+    delivery.cancel();
   hunts = requests;
   hunts?.restore(local?.hunts);
   player = p;

@@ -12,7 +12,7 @@ A green bubble with a cart means the order fills the handcart. Bring the empty c
 
 After three deliveries, guards and mountain or forest folk sometimes ask for help: a red bubble shows a foe with one dot for each to defeat. Accept with the green hand. The dots under the purse fill as foes fall. Return to the same resident for the coins when their bubble turns gold. These requests take no room in the satchel, and two can run at once.
 
-To cancel a parcel, cartload or request, open the satchel and touch its small bin twice. Nothing is paid and nobody minds.
+When you finish or cancel your last quest, the footprints disappear. Look for picture bubbles above residents to choose another job. To cancel any quest, open the backpack and tap its red bin twice. You can also dismiss the first letter or return the seeds this way. Visit Quill at the post office to pick the seeds up again.
 
 The farmland beyond the wheat gate has ten farmers, crops, an orchard, a pond and animals in fenced pens. Jump a fence or use its gate. Tap an animal to say hello. Sound effects start with the first touch. The speaker in the satchel turns them off.
 

@@ -79,7 +79,7 @@ test("a cartload needs the empty cart beside its maker and pays for all six", ()
   assert.ok(!orders.exchange("unload", at(load.to), at, at(load.to)));
 });
 
-test("following the guide keeps earning coins, with cartloads along the way", () => {
+test("choosing offers then following the guide keeps earning coins, with cartloads along the way", () => {
   const orders = makeOrders();
   const cart = { x: 0, z: 0, held: false };
   let hauls = 0;
@@ -88,7 +88,21 @@ test("following the guide keeps earning coins, with cartloads along the way", ()
     orders.advance(4);
     const p = { x: 0, z: 0 };
     const goal = orders.goal(p, cart);
-    if (!goal) continue;
+    if (!goal) {
+      assert.ok(!orders.load && !orders.bag.length);
+      const offer = [...orders.jobs.values()].find((j) => j.ready)?.ready;
+      if (!offer) continue;
+      const atMaker = at(offer.from);
+      assert.ok(
+        orders.exchange(
+          offer.count > 1 ? "load" : "collect",
+          atMaker,
+          at,
+          atMaker,
+        ),
+      );
+      continue;
+    }
     if (goal.cart) {
       cart.held = true;
       continue;
@@ -255,4 +269,24 @@ test("a parcel or a cartload can be cancelled once, without pay, making room", (
   assert.ok(orders.load);
   assert.ok(orders.cancel(9));
   assert.equal(orders.load, null);
+});
+
+test("offers never restart guidance after the final handoff, cancellation or reload", () => {
+  const orders = makeOrders();
+  const cart = { ...far, held: false };
+  const guide = () => orders.goal(at("Quill"), cart);
+  assert.equal(guide(), null);
+  for (const order of singles(orders)) {
+    assert.ok(orders.exchange("collect", at(order.from), at, cart));
+    assert.equal(guide().order, order);
+    if (!orders.delivered)
+      assert.ok(orders.exchange("hand", at(order.to), at, cart));
+    else assert.ok(orders.cancel(order.id));
+    assert.equal(guide(), null);
+  }
+  for (let i = 0; i < 100; i++) orders.advance(1);
+  const copy = makeOrders();
+  copy.restore(orders.snapshot());
+  assert.ok([...copy.jobs.values()].some((j) => j.ready));
+  assert.equal(copy.goal(at("Quill"), { held: true }), null);
 });

@@ -12,7 +12,7 @@ export function clearRoom(p) {
   p.z = Math.max(-1.35, Math.min(4.23, p.z));
 }
 
-// One monotone state represents both the errand and the contents of the
+// One state represents both the errand and the contents of the
 // first satchel slot. A repeated or stale button release can't award twice.
 export function makeDelivery() {
   let stage = "waiting";
@@ -20,7 +20,7 @@ export function makeDelivery() {
     if (inside) {
       if (
         room &&
-        stage === "waiting" &&
+        (stage === "waiting" || stage === "available") &&
         p.z < 0.37 &&
         Math.abs(p.x - 0.4) < 2.35
       )
@@ -44,8 +44,14 @@ export function makeDelivery() {
     get stage() {
       return stage;
     },
+    cancel() {
+      if (stage !== "seeds" && stage !== "waiting") return false;
+      stage = "available";
+      return true;
+    },
     restore(value) {
-      if (value === "seeds" || value === "delivered") stage = value;
+      if (value === "available" || value === "seeds" || value === "delivered")
+        stage = value;
     },
     interaction,
     cross(p, inside) {

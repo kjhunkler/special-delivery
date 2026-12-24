@@ -248,7 +248,11 @@ export function makeErrand(
     const flying = elapsed >= 0 && elapsed < 0.72;
     const parent = inside ? room.scene : scene;
     bag.visible = false;
-    if (inside && quest.stage === "waiting" && room.counter.visible) {
+    if (
+      inside &&
+      (quest.stage === "waiting" || quest.stage === "available") &&
+      room.counter.visible
+    ) {
       bag.visible = true;
       bag.position.set(desk.x, 1.04 + 0.04 * Math.sin(time * 4), desk.z);
       bag.rotation.y = -0.23;
@@ -277,10 +281,10 @@ export function makeErrand(
     animateBag(inside, p);
     celebrate(party, time - celebrated);
     const stage = quest.stage;
-    const job = orders.goal(p, cart, stage === "seeds" ? 1 : 0);
+    const job = orders.goal(p, cart);
     // The seed pouch comes first, unless the courier already has a parcel
     // on the way or picked one out in the satchel.
-    const busy = !!job && (orders.bag.length > 0 || (orders.load && cart.held));
+    const busy = !!job;
     const seeds = stage === "seeds" && !(orders.tracked && busy);
     const starting = stage === "waiting" && !busy;
     // Requests to fight come after parcels in hand, or when picked out.
@@ -316,8 +320,8 @@ export function makeErrand(
       name = "good-cart";
       height = 2.5;
     } else if (job) {
-      const { order, to } = job;
-      const who = to ? order.to : order.from;
+      const { order } = job;
+      const who = order.to;
       goal = homes.get(who);
       person = townsfolk.find(who);
       name = "good-" + order.good;
@@ -344,7 +348,14 @@ export function makeErrand(
     }
     const winning = time < prizeUntil;
     const hide = camera.zoom > 1.05 || time - took < 0.78;
-    prints(inside ? room.scene : scene, p, hide ? null : next, time);
+    prints(
+      inside ? room.scene : scene,
+      p,
+      hide || (inside && stage !== "waiting" && !job && !seeds && !chase)
+        ? null
+        : next,
+      time,
+    );
     // Point at the next visible corner when a building blocks the destination.
     const pin = winning
       ? party

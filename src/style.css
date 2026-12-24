@@ -468,6 +468,10 @@ dialog::backdrop {
   border-radius: 50%;
   background: #4b3a48;
 }
+.pack .bin svg {
+  width: 100%;
+  height: 100%;
+}
 .pack .sure {
   border-color: #ff6a4d;
   background: #5c2028;

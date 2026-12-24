@@ -121,7 +121,8 @@ const hud = makeHud({
     closePack();
   },
   cancel(type, id) {
-    if (!(type === "hunt" ? hunts : orders).cancel(id)) return;
+    const task = type === "seed" ? quest : type === "hunt" ? hunts : orders;
+    if (!task.cancel(id)) return;
     sound.play("quest-cancel");
     hud.refresh();
     save();
@@ -206,6 +207,7 @@ function trade(mode) {
   const deal = orders.exchange(mode, p, townsfolk.find, cart, reserved());
   if (!deal) return;
   const { order, paid } = deal;
+  if (quest.stage === "waiting") quest.cancel();
   const person = townsfolk.find(paid ? order.to : order.from);
   motion.greet(Math.atan2(person.x - p.x, person.z - p.z));
   const mine = order.count > 1 ? bed : () => p;
