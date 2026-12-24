@@ -7,7 +7,7 @@ import { direction, makeMotion } from "./motion.js";
 import { followCamera, views } from "./camera.js";
 import { save, start } from "./save.js";
 import { ground } from "./terrain.js";
-import { makeCart } from "./cart.js";
+import { makeCart, drawLength } from "./cart.js";
 import { makeHandcart } from "./handcart.js";
 import { makeTownsfolk } from "./folk/townsfolk.js";
 import { makeSortingRoom } from "./village/sorting-room.js";
@@ -28,6 +28,10 @@ import { clearVillage } from "./village/layout.js";
 import { blocked as behindTree } from "./forest/woods.js";
 import { blocked as behindRock } from "./peaks/crags.js";
 import { makeHunts } from "./hunts.js";
+import { makeRoute } from "./route.js";
+import { underground } from "./caves/map.js";
+import { blocked as behindWall, boost, roadSpeed } from "./caves/cavern.js";
+import { arrival, crossing, outside as before } from "./caves/portals.js";
 const $ = (q) => document.querySelector(q),
   canvas = $("canvas"),
   dialog = $("dialog"),
@@ -98,7 +102,13 @@ const insideMotion = makeMotion(lobby, null, clearRoom);
 const combat = makeCombat({
   clear: clearVillage,
   blocked: (x1, z1, x2, z2) =>
-    (Math.max(z1, z2) > 43 ? behindRock : behindTree)(x1, z1, x2, z2),
+    (x1 > 200 ? behindWall : Math.max(z1, z2) > 43 ? behindRock : behindTree)(
+      x1,
+      z1,
+      x2,
+      z2,
+    ),
+  route: makeRoute,
 });
 const errand = makeErrand(
   scene,
@@ -242,6 +252,37 @@ function crossDoor() {
   canvas.setAttribute("aria-label", inside ? "Post office" : "Castle town");
   canvas.classList.add("arrival");
   save();
+}
+// Down into the deep roads, or back up. A held stick keeps working, and a
+// cart in hand comes along.
+function crossGround({ portal, deep }) {
+  const to = deep ? portal.above : portal.below;
+  const { x, z } = before(to, arrival);
+  townsfolk.resetFocus();
+  motion.aim(null);
+  Object.assign(p, { x, y: 0, z });
+  if (cart.held) {
+    const behind = before(to, arrival - drawLength);
+    cart.place(behind.x, behind.z, to.yaw);
+  }
+  motion.stop(to.yaw);
+  lookFrom(to.yaw + Math.PI);
+  canvas.classList.add("arrival");
+  sound.play(deep ? "ascend" : "descend");
+  save();
+}
+function lookFrom(heading) {
+  const deep = underground(p);
+  orbit = followCamera(camera, deep ? views.deep : views.outdoor, heading);
+  canvas.setAttribute("aria-label", deep ? "Deep roads" : "Castle town");
+}
+let carried = 0;
+function rideRoad() {
+  const level = (boost(p) - 1) / (roadSpeed - 1);
+  outside.pace = 1 + level * (roadSpeed - 1);
+  if (level > 0.6 !== carried > 0.6)
+    sound.play(level > 0.6 ? "road-on" : "road-off");
+  carried = level;
 }
 canvas.onanimationend = () => canvas.classList.remove("arrival");
 function fullBeside() {
@@ -537,7 +578,10 @@ document.onvisibilitychange = () => {
 addEventListener("pagehide", save);
 start(p, cart, quest, orders, hunts)
   .catch(() => ($("#status").textContent = "Playing locally"))
-  .finally(() => hud.refresh());
+  .finally(() => {
+    hud.refresh();
+    if (underground(p)) lookFrom(0);
+  });
 setInterval(save, 2500);
 if (import.meta.env.PROD && "serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js");
@@ -569,6 +613,9 @@ function frame(t) {
   )
     crossDoor();
   if (!inside) {
+    const way = dt && !position.y && crossing(p);
+    if (way) crossGround(way);
+    rideRoad();
     combat.advance(dt, p, motion.state, cart);
     purse.advance(dt, p, clearVillage, !combat.target);
     react.update();
@@ -607,6 +654,7 @@ function frame(t) {
     x: p.x,
     z: p.z,
     charge: motion.state.charge,
+    boost: inside ? 0 : carried,
     danger: inside ? 0 : combat.danger,
   });
   const grips =

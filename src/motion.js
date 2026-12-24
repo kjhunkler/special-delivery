@@ -76,7 +76,8 @@ export function makeMotion(p, cart, clear = clearVillage) {
     lead = 0,
     pushX = 0,
     pushZ = 0,
-    target = null;
+    target = null,
+    pace = 1;
   let desired = state.facing;
   // Turn a blow toward a foe in reach, unless the stick or aim points away.
   function lockOn(range, spread) {
@@ -119,6 +120,10 @@ export function makeMotion(p, cart, clear = clearVillage) {
     // The foe that blows home in on, as { x, z, radius }.
     set target(foe) {
       target = foe;
+    },
+    // How much faster than usual the ground carries the courier.
+    set pace(value) {
+      pace = value;
     },
     // Let go of an aimed sword. Reports whether it became a lunge.
     release() {
@@ -266,13 +271,23 @@ export function makeMotion(p, cart, clear = clearVillage) {
         dt,
       );
       const rate = moving ? 16 : 26;
-      vx = MathUtils.damp(vx, moving && !pulling ? x * runSpeed : 0, rate, dt);
-      vz = MathUtils.damp(vz, moving && !pulling ? z * runSpeed : 0, rate, dt);
+      vx = MathUtils.damp(
+        vx,
+        moving && !pulling ? x * runSpeed * pace : 0,
+        rate,
+        dt,
+      );
+      vz = MathUtils.damp(
+        vz,
+        moving && !pulling ? z * runSpeed * pace : 0,
+        rate,
+        dt,
+      );
       const oldX = p.x,
         oldZ = p.z,
         rolling = roll > 0;
       if (pulling) {
-        desired = state.facing = cart.advance(p, dt, x, z);
+        desired = state.facing = cart.advance(p, dt, x, z, pace);
       } else if (rolling) {
         // Integrate the easing curve over this frame to make travel independent of FPS.
         const a = roll / rollTime;
@@ -347,7 +362,7 @@ export function makeMotion(p, cart, clear = clearVillage) {
       const travel = rolling
         ? Math.hypot(vx, vz) * dt
         : Math.hypot(p.x - oldX, p.z - oldZ);
-      const speed = Math.min(1, travel / (runSpeed * dt));
+      const speed = Math.min(1, travel / (runSpeed * pace * dt));
       state.speed = MathUtils.damp(state.speed, speed, 20, dt);
       if (!rolling && p.y === 0)
         state.phase +=

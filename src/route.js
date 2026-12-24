@@ -5,28 +5,35 @@ import { bounds as acres } from "./village/acres.js";
 import { bounds as forest } from "./forest/trails.js";
 import { bounds as peaks } from "./peaks/trails.js";
 import { bounds as marsh } from "./swamp/trails.js";
+import { bounds as caves, underground } from "./caves/map.js";
 
 // One cell per world unit plus a closed border. Each destination keeps
 // just one byte per cell pointing back towards it. Both the search queue
 // and the two clearance maps are shared across all cached destinations.
-const left = forest.west - 1,
-  top = marsh.north - 1;
-const width = acres.east - left + 2;
-const size = width * (peaks.south - top + 2);
-const key = (x, z) => (z - top) * width + (x - left);
-const queue = new Uint32Array(size);
-const cells = [new Int8Array(size), new Int8Array(size)];
-const steps = [
-  1,
-  -1,
-  width,
-  -width,
-  width + 1,
-  1 - width,
-  width - 1,
-  -width - 1,
-];
-const end = steps.length + 1;
+// The deep roads have a small map of their own.
+function map({ west, east, north, south }) {
+  const left = west - 1,
+    top = north - 1,
+    width = east - left + 2,
+    size = width * (south - top + 2);
+  return {
+    left,
+    top,
+    width,
+    size,
+    cells: [new Int8Array(size), new Int8Array(size)],
+    steps: [1, -1, width, -width, width + 1, 1 - width, width - 1, -width - 1],
+  };
+}
+const land = map({
+  west: forest.west,
+  east: acres.east,
+  north: marsh.north,
+  south: peaks.south,
+});
+const deep = map(caves);
+const queue = new Uint32Array(Math.max(land.size, deep.size));
+const end = 9;
 const sample = { x: 0, y: 0, z: 0 };
 function open(x, z, cart) {
   sample.x = x;
@@ -35,10 +42,10 @@ function open(x, z, cart) {
   clearVillage(sample, cart ? 1.13 : 0.57);
   return x === sample.x && z === sample.z;
 }
-function flood(goal, cart) {
+function flood(goal, cart, { left, top, width, size, cells, steps }) {
   const known = cells[+cart],
     direction = new Uint8Array(size);
-  queue[0] = key(Math.round(goal.x), Math.round(goal.z));
+  queue[0] = (Math.round(goal.z) - top) * width + Math.round(goal.x) - left;
   direction[queue[0]] = end;
   let count = 1;
   for (let head = 0; head < count; head++) {
@@ -72,6 +79,9 @@ function flood(goal, cart) {
 }
 
 export function makeRoute(goal, cart = false) {
+  const grid = underground(goal) ? deep : land;
+  const { left, top, width, steps } = grid;
+  const key = (x, z) => (z - top) * width + (x - left);
   let direction, lastX, lastZ, lastAim;
   function straight(p, x, z) {
     const dx = x - p.x,
@@ -84,7 +94,7 @@ export function makeRoute(goal, cart = false) {
   }
   function find(p) {
     if (distance(p, goal) < 2 || straight(p, goal.x, goal.z)) return goal;
-    direction ??= flood(goal, cart);
+    direction ??= flood(goal, cart, grid);
     const x = Math.round(p.x),
       z = Math.round(p.z);
     let best = key(x, z);

@@ -4,6 +4,7 @@ import { ground } from "./terrain.js";
 import { desk, exit, doorstep, distance } from "./delivery.js";
 import { makeRoute } from "./route.js";
 import { homes } from "./orders.js";
+import { overhead, toward } from "./caves/portals.js";
 import { rail } from "./village/farm.js";
 import { makeResident } from "./folk/resident.js";
 import { cast } from "./folk/cast.js";
@@ -281,7 +282,7 @@ export function makeErrand(
     animateBag(inside, p);
     celebrate(party, time - celebrated);
     const stage = quest.stage;
-    const job = orders.goal(p, cart);
+    const job = orders.goal(inside ? p : overhead(p), cart);
     // The seed pouch comes first, unless the courier already has a parcel
     // on the way or picked one out in the satchel.
     const busy = !!job;
@@ -326,6 +327,15 @@ export function makeErrand(
       person = townsfolk.find(who);
       name = "good-" + order.good;
       height = 3.7;
+    }
+    // A goal on the other side of the ground is reached through a cave mouth.
+    if (goal && !inside) {
+      const leg = toward(p, goal);
+      if (leg.portal) {
+        ({ goal } = leg);
+        person = null;
+        height = 3.4;
+      }
     }
     const jump =
       goal &&

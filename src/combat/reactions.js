@@ -32,6 +32,8 @@ export function makeReactions({
       case "alert":
         voice("alert");
         return play("danger");
+      case "growl":
+        return play("growl-pack");
       case "windup":
         return voice("attack");
       case "sling":

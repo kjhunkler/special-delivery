@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Group, PerspectiveCamera, Vector3, Box3 } from "three";
 import { goodIds, cartSize } from "../src/goods.js";
-import { icons, iconUrl, installIcons } from "../src/goods-icons.js";
+import { icons, iconUrl, installIcons, symbolId } from "../src/goods-icons.js";
 import { makeGood, goodBadge, huntBadge } from "../src/goods-models.js";
 import { kinds, families } from "../src/combat/foes.js";
 import { makeCart } from "../src/cart.js";
@@ -59,6 +59,18 @@ test("every foe has a picture, named by its own symbol", () => {
     ...[...goodIds, "coin", "goblin", "cancel"].map((id) => "good-" + id),
   ])
     assert.ok(symbols.includes(id), id);
+});
+
+test("the cave and the way to each territory have a symbol", () => {
+  const ids = [
+    "cave",
+    ..."castle farm forest peaks marsh".split(" ").map((id) => "way-" + id),
+  ];
+  for (const id of ids) {
+    assert.equal(symbolId(id), "good-" + id);
+    assert.doesNotMatch(icons[id], /undefined|NaN/, id);
+  }
+  assert.equal(new Set(ids.map((id) => icons[id])).size, 6);
 });
 
 test("the cart shows exactly the goods on board and follows changes", () => {

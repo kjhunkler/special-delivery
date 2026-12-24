@@ -1,20 +1,40 @@
 import { MathUtils } from "three";
 import * as forest from "../forest/trails.js";
 import * as peaks from "../peaks/trails.js";
+import * as caves from "../caves/map.js";
 import { kinds, acts } from "./foes.js";
 
 const { damp, clamp } = MathUtils;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const ranged = (g) => kinds[g.kind].far;
+// How keen the foes of a region are: how far they see, how far beyond
+// their camp and from the courier they give chase, their pace in pursuit,
+// the rest between blows and how many may attack together.
+const wary = { sight: 8.5, leash: 11, lose: 17, pace: 1, rest: 1, near: 1 };
+const keen = { sight: 13, leash: 38, lose: 30, pace: 1.3, rest: 0.6, near: 2 };
 // Foes keep a few steps back from the town gate.
 const regions = [
   {
     ...forest,
+    ...wary,
     limits: { ...forest.bounds, east: -47.5 },
     open: (p) => p.x < -44,
   },
-  { ...peaks, limits: { ...peaks.bounds, north: 47.5 }, open: (p) => p.z > 44 },
+  {
+    ...peaks,
+    ...wary,
+    limits: { ...peaks.bounds, north: 47.5 },
+    open: (p) => p.z > 44 && !caves.underground(p),
+  },
+  // Down in the deep roads they are fierce and hard to shake off.
+  {
+    ...caves,
+    ...keen,
+    fierce: true,
+    limits: caves.bounds,
+    open: caves.underground,
+  },
 ];
 export const camps = regions.flatMap((region) =>
   region.camps.map((camp) => ({ ...camp, region })),
@@ -24,14 +44,15 @@ const sheltered = (p) =>
 const down = (g) => g.act === "fall" || g.act === "gone";
 const busy = (g) => g.act === "windup" || g.act === "strike";
 
-// Who may attack at once. The others circle and wait for their turn, so
-// a child never faces two clubs coming down together.
-const turns = { near: 1, far: 1 };
+// Only one with a sling or a bomb may attack at once. The others circle and
+// wait for their turn.
+const archers = 1;
 const respawn = 80;
 
 // Goblins, their missiles and the courier's blows, without any drawing.
 // `clear(p, radius)` resolves collisions, `blocked` tests a sight line.
-export function makeCombat({ clear, blocked, random = Math.random }) {
+// `route(goal)` finds the way around corners, as a function of a position.
+export function makeCombat({ clear, blocked, route, random = Math.random }) {
   const goblins = [],
     shots = [],
     bombs = [];
@@ -44,7 +65,14 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
         x: camp.x + Math.sin(a) * camp.r * spread,
         z: camp.z + Math.cos(a) * camp.r * spread,
       };
-      const g = { id: goblins.length, kind, camp: c, home, health: 0 };
+      const g = {
+        id: goblins.length,
+        kind,
+        camp: c,
+        home,
+        health: 0,
+        fierce: !!camp.region.fierce,
+      };
       goblins.push(g);
       rise(g);
     });
@@ -71,6 +99,8 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
       shieldUp: !!kinds[g.kind].guard,
       cracked: 0,
       dash: null,
+      aim: null,
+      think: 0,
       time: g.id * 1.7,
       health: kinds[g.kind].health,
       felt: 0,
@@ -233,6 +263,30 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
     if (apart(g.mark, p) < kind.area + 0.32) strikeCourier(g, p, state);
   }
 
+  // Around corners take the way that the tunnels allow. All pursuers share
+  // one map to the courier, renewed as he moves on.
+  let hunted = null,
+    huntedAt = null;
+  function pursue(p) {
+    if (!huntedAt || apart(huntedAt, p) > 2) {
+      huntedAt = { x: Math.round(p.x), z: Math.round(p.z) };
+      hunted = route(huntedAt);
+    }
+    return hunted;
+  }
+  function travel(g, goal, dt, pace, way) {
+    // On open ground they simply run straight ahead.
+    if (!route || !g.fierce || !blocked(g.x, g.z, goal.x, goal.z))
+      return walk(g, goal, dt, pace);
+    g.think -= dt;
+    if (!g.aim || g.think <= 0 || apart(g, g.aim) < 0.5) {
+      g.aim = way()(g);
+      g.think = 0.3 + 0.02 * (g.id % 8);
+    }
+    walk(g, g.aim, dt, pace);
+    return false;
+  }
+
   function walk(g, goal, dt, pace = 1, face = null) {
     const dx = goal.x - g.x,
       dz = goal.z - g.z,
@@ -293,23 +347,25 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
   }
 
   function fight(g, p, dt, attackers) {
-    const kind = kinds[g.kind];
+    const kind = kinds[g.kind],
+      { pace, near } = camps[g.camp].region;
+    const chase = () => travel(g, p, dt, pace, () => pursue(p));
     const d = apart(g, p),
       toward = Math.atan2(p.x - g.x, p.z - g.z);
     g.cool -= dt;
     const far = ranged(g);
-    const free = attackers[far ? "far" : "near"] < turns[far ? "far" : "near"];
+    const free = far ? attackers.far < archers : attackers.near < near;
     const gap = d - (far ? 0 : kind.radius);
     if (far) {
       const seen = !blocked(g.x, g.z, p.x, p.z);
       if (d < 3.4) {
         const away = { x: 2 * g.x - p.x, z: 2 * g.z - p.z };
         walk(g, away, dt, 0.85, toward);
-      } else if (d > kind.reach || !seen) walk(g, p, dt);
+      } else if (d > kind.reach || !seen) chase();
       else turn(g, toward, dt, 8);
       if (!free || g.cool > 0 || d > kind.reach + 0.8 || !seen) return;
     } else {
-      if (gap > kind.reach * 0.8 && (free || gap > 3.4)) walk(g, p, dt);
+      if (gap > kind.reach * 0.8 && (free || gap > 3.4)) chase();
       else if (!free && gap < 2.7)
         walk(g, { x: 2 * g.x - p.x, z: 2 * g.z - p.z }, dt, 0.6, toward);
       else if (!free) {
@@ -362,21 +418,27 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
       if (g.t < 1) return;
       if (g.act === "strike") {
         g.dash = null;
-        g.cool = (ranged(g) ? 1.5 : 0.7) + random() * 0.9;
+        g.cool = ((ranged(g) ? 1.5 : 0.7) + random() * 0.9) * camp.region.rest;
         return void begin(g, "recover");
       }
       return void begin(g, "chase");
     }
     g.t += dt;
     if (g.act === "chase") {
-      if (sheltered(p) || apart(camp, p) > camp.r + 11 || apart(g, p) > 17) {
+      const { leash, lose } = camp.region;
+      if (
+        sheltered(p) ||
+        apart(camp, p) > camp.r + leash ||
+        apart(g, p) > lose
+      ) {
         g.aggro = false;
         return void begin(g, "retreat");
       }
       return void fight(g, p, dt, attackers);
     }
     if (g.act === "retreat") {
-      if (walk(g, g.home, dt, 0.7) || g.t > 14) {
+      g.back ??= () => (g.wayHome ??= route(g.home));
+      if (travel(g, g.home, dt, 0.7, g.back) || g.t > (g.fierce ? 40 : 14)) {
         g.health = kind.health;
         begin(g, "idle");
       }
@@ -421,10 +483,13 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
         }
       } else {
         const calm = !g.aggro && g.act !== "retreat";
-        if (calm && !hidden && d < 8.5 && camps[g.camp].region.open(p)) {
-          if (!blocked(g.x, g.z, p.x, p.z))
+        const { sight, open, fierce } = camps[g.camp].region;
+        if (calm && !hidden && d < sight && open(p)) {
+          if (!blocked(g.x, g.z, p.x, p.z)) {
+            if (fierce) say("growl", g);
             for (const o of goblins)
-              if (o.camp === g.camp && apart(o, g) < 10) notice(o);
+              if (o.camp === g.camp && apart(o, g) < sight + 2) notice(o);
+          }
         }
         if (think(g, p, dt, attackers, state) === "strike") strike(g, p, state);
       }
@@ -481,7 +546,10 @@ export function makeCombat({ clear, blocked, random = Math.random }) {
       for (const g of crew) if (g.act === "gone") rise(g);
     });
 
-    danger = damp(danger, near ? Math.min(1, 0.4 + 0.2 * near) : 0, 2.5, dt);
+    const threat = near
+      ? Math.min(1, 0.4 + 0.2 * near) * (caves.underground(p) ? 1.3 : 1)
+      : 0;
+    danger = damp(danger, threat, 2.5, dt);
     if (danger < 0.01) danger = 0;
     aimAt(p, state);
   }

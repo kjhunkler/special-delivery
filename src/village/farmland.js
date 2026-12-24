@@ -23,6 +23,7 @@ import {
   wheat,
   wildflowers,
 } from "./crops.js";
+import { clearOfMouths } from "../caves/sites.js";
 import { beam, disc, mount, panel, planter } from "./details.js";
 
 const pi = Math.PI,
@@ -642,10 +643,16 @@ const near = (list, gap) => (x, z) =>
   list.some((o) => Math.hypot(o.x - x, o.z - z) < gap);
 
 function planting(land, zone) {
-  const [pumpkinField, carrotField, appleField, cornField, wheatField, meadow] =
-    ["pumpkin", "carrot", "apple", "corn", "wheat", "honey"].map((crop) =>
-      fields.find((f) => f.crop === crop),
-    );
+  const [pumpkinField, carrotField, appleField, cornField, grain, meadow] = [
+    "pumpkin",
+    "carrot",
+    "apple",
+    "corn",
+    "wheat",
+    "honey",
+  ].map((crop) => fields.find((f) => f.crop === crop));
+  // The root cellar stands where the wheat would meet the lane.
+  const wheatField = { ...grain, z2: -23.3 };
   const beside = near([...scarecrows, ...hives], 0.8);
   // Ploughed ridges run along each row.
   for (const [f, step, alongX] of [
@@ -707,6 +714,7 @@ function grasses(land) {
         z < l.z1 - l.half - 0.3 ||
         z > l.z2 + l.half + 0.3,
     ) &&
+    clearOfMouths(x, z, 0.4) &&
     // The yard has its own grass and flowers.
     (x > 72.4 || Math.abs(z) > 13.4) &&
     busy.every(

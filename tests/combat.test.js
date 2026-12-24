@@ -7,6 +7,10 @@ import { makePurse } from "../src/combat/coins.js";
 import { kinds } from "../src/combat/foes.js";
 import { followCamera } from "../src/camera.js";
 import { makeCart } from "../src/cart.js";
+import { makeRoute } from "../src/route.js";
+import { clearVillage } from "../src/village/layout.js";
+import { blocked as behindWall } from "../src/caves/cavern.js";
+import { bends, hall, caverns } from "../src/caves/map.js";
 import { makeReactions } from "../src/combat/reactions.js";
 import { havens } from "../src/forest/trails.js";
 
@@ -297,4 +301,48 @@ test("a rolling golem bowls down its marked lane and can be sidestepped", () => 
   for (let i = 0; i < 60; i++) d.step(1 / 60);
   assert.ok(Math.hypot(d.foe.x - x, d.foe.z - z) > 6);
   assert.equal(d.count("ouch"), 0);
+});
+
+test("foes in the deep roads see further, chase around corners and stop at the hall", () => {
+  const combat = makeCombat({
+    clear: clearVillage,
+    blocked: behindWall,
+    route: makeRoute,
+  });
+  const state = { facing: 0, swing: 0 };
+  const { northeast } = caverns;
+  const pack = combat.goblins.filter(
+    (g) => Math.hypot(g.home.x - northeast.x, g.home.z - northeast.z) < 9,
+  );
+  for (const g of combat.goblins) if (!pack.includes(g)) g.act = "gone";
+  const p = { x: northeast.x, y: 0, z: northeast.z + 9 };
+  const run = (seconds, goal) => {
+    const way = makeRoute(goal);
+    for (let i = 0; i < seconds * 20; i++) {
+      const aim = way(p),
+        d = Math.hypot(aim.x - p.x, aim.z - p.z);
+      if (d > 0.3) {
+        p.x += ((aim.x - p.x) / d) * 0.19;
+        p.z += ((aim.z - p.z) / d) * 0.19;
+      }
+      state.scare = 1;
+      combat.advance(0.05, p, state, away);
+      combat.take();
+    }
+  };
+  run(1, p);
+  assert.ok(pack.every((g) => g.aggro && g.fierce));
+  // Out of sight behind the bend, a surface foe would have given up here.
+  run(9, bends.farm);
+  const near = pack.filter((g) => Math.hypot(g.x - p.x, g.z - p.z) < 9);
+  assert.ok(near.length >= 2, String(near.length));
+  run(12, { x: hall.x + 5, z: hall.z });
+  assert.ok(pack.every((g) => !g.aggro));
+  for (const g of pack) assert.ok(Math.hypot(g.x - hall.x, g.z - hall.z) > 12);
+  run(35, { x: hall.x + 5, z: hall.z });
+  for (const g of pack)
+    assert.ok(
+      Math.hypot(g.x - northeast.x, g.z - northeast.z) < northeast.r,
+      g.kind,
+    );
 });

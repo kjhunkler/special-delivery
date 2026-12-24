@@ -38,10 +38,11 @@ function stage(goblins) {
   camera.lookAt(0, 1.5, 0);
   const troop = makeTroop(scene, goblins);
   const bodies = [];
-  scene.traverse((o) => o.isSkinnedMesh && bodies.push(o));
   const draw = (dt = 0) => {
     troop.update(dt, camera, player);
     scene.updateMatrixWorld(true);
+    bodies.length = 0;
+    scene.traverse((o) => o.isSkinnedMesh && bodies.push(o));
   };
   const snapshot = () => {
     const out = [];
@@ -89,7 +90,12 @@ test("every foe holds a finite pose through every act, and dt=0 is still", () =>
 
 test("a foe stays light and shares its shape with its kind", () => {
   for (const kind of Object.keys(kinds)) {
-    const { bodies, troop } = stage([goblin(kind), goblin(kind, { id: 2 })]);
+    const { bodies, troop, draw } = stage([
+      goblin(kind),
+      goblin(kind, { id: 2 }),
+    ]);
+    assert.equal(bodies.length, 0);
+    draw();
     assert.equal(bodies.length, 2);
     assert.equal(bodies[0].geometry, bodies[1].geometry);
     assert.notEqual(bodies[0].material, bodies[1].material);
@@ -107,6 +113,7 @@ test("a windup holds still just before the blow", () => {
   for (const kind of Object.keys(kinds)) {
     const g = goblin(kind, { act: "windup", aggro: true, t: 0.95 });
     const { bodies, draw } = stage([g]);
+    draw();
     const arms = () => {
       draw();
       return bodies[0].skeleton.bones.flatMap((b) => b.quaternion.toArray());
@@ -126,10 +133,16 @@ test("goblins out of sight or against the lens are not drawn", () => {
     fighting = goblin("brute", { z: 1.5 });
   const { bodies, draw } = stage([far, behind, lens, fighting]);
   draw();
+  draw();
+  // The far one has no body yet.
   assert.deepEqual(
     bodies.map((b) => b.parent.visible),
-    [false, false, false, true],
+    [false, false, true],
   );
+  far.z = -4;
+  draw();
+  assert.equal(bodies.length, 4);
+  assert.equal(bodies[3].parent.visible, true);
 });
 
 test("a blow lights up only the goblin it hits", () => {
@@ -169,6 +182,7 @@ function outline({ bodies, draw }) {
 test("a crystal golem is visibly larger behind its crystals", () => {
   const g = goblin("crystal", { act: "chase", aggro: true, shieldUp: true });
   const s = stage([g]);
+  s.draw();
   const { bones } = s.bodies[0].skeleton;
   const core = bones.find((b) => b.name === "core");
   const covered = outline(s);
@@ -198,5 +212,47 @@ test("golems stand on the ground and end as rubble on it", () => {
       if (act === "fall" && kind !== "roller")
         assert.ok(max.y < heights[kind] * 0.7, `${kind} ${max.y}`);
     }
+  }
+});
+
+test("fierce foes differ only in colour and cost no more to draw", () => {
+  const draws = (scene) => {
+    let n = 0;
+    scene.traverseVisible((o) => (n += o.isMesh ? 1 : 0));
+    return n;
+  };
+  for (const kind of Object.keys(kinds)) {
+    const tame = goblin(kind, {
+      act: "chase",
+      aggro: true,
+      walk: 1,
+      time: 0.4,
+    });
+    const wild = { ...tame, id: 2, x: 2, fierce: true };
+    const s = stage([tame, wild]);
+    s.draw();
+    const [a, b] = s.bodies.map((o) => o.geometry.attributes);
+    assert.equal(a.position, b.position);
+    assert.notDeepEqual(a.color.array, b.color.array);
+    assert.ok(b.color.array.every(Number.isFinite));
+    const both = draws(s.scene);
+    const smoke = (foes) => {
+      const { scene, draw } = stage(foes);
+      draw();
+      return scene.getObjectByName("Goblin smoke");
+    };
+    const mild = smoke([tame, { ...tame, id: 2, x: 2 }]);
+    assert.ok(both <= draws(mild.parent) + 1, kind);
+    const violet = (mesh) =>
+      Array.from({ length: mesh.count }, (_, i) =>
+        mesh.getColorAt(i, new T.Color()),
+      ).filter((c) => c.b > 1).length;
+    assert.equal(violet(mild), 0);
+    assert.ok(violet(smoke([wild])) > 0);
+    // Smoke that follows in the same place is white again.
+    wild.act = "fall";
+    wild.t = 0.7;
+    s.draw();
+    assert.equal(violet(s.scene.getObjectByName("Goblin smoke")), 0);
   }
 });

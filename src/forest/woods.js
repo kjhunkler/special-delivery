@@ -1,3 +1,4 @@
+import { clearOfMouths, mouthWalls } from "../caves/sites.js";
 import { bounds, camps, havens, trails } from "./trails.js";
 
 // Everything solid among the trees. The same numbers place the scenery,
@@ -101,7 +102,7 @@ export const lamps = [
   lamp(-48, -6.2),
   lamp(-69, -24.5),
   lamp(-72.7, 29.7),
-  lamp(-78.6, -21.6),
+  lamp(-75.3, -21.8),
   lamp(-79, 21.5),
 ];
 // Picture signs, facing whoever is about to take that trail.
@@ -114,7 +115,7 @@ export const signs = [
     sign("lantern", -55.7, s * 24.2, -1, s),
   ]),
   sign("goblin", -65.6, -2.9, -1, 0),
-  sign("goblin", -82.2, -20.9, -17, 10),
+  sign("goblin", -82.9, -21, -17, 10),
   sign("goblin", -83.7, 19.9, -13, -12),
   sign("goblin", -70.3, -23.7, 13, 14),
   sign("goblin", -76.5, 20.3, 16, -14),
@@ -128,8 +129,8 @@ export const ruins = [
   round("pillar", -78.8, 16.9, 0.45, { top: 1.5 }),
   round("stone", -76.5, -12.4, 0.5, { top: 1.9 }),
   round("stone", -83.5, -14.7, 0.5, { top: 1.6 }),
-  round("stone", -80.9, -17.7, 0.5, { top: 2.2 }),
-  round("stone", -76.9, -16.4, 0.5, { top: 1.4 }),
+  round("stone", -83.6, -17.6, 0.5, { top: 2.2 }),
+  round("stone", -75.1, -16.1, 0.5, { top: 1.4 }),
 ];
 
 // Fallen trunks can be jumped, like the rail on the farm.
@@ -169,6 +170,8 @@ const placed = [
   block,
   logpile,
   target,
+  // The way down to the deep roads, a cave under giant roots.
+  ...mouthWalls("forest"),
 ];
 
 const { min, max, abs, hypot } = Math;
@@ -197,6 +200,7 @@ export function openGround(x, z, r, spare = gap) {
     trails.every((t) => fromTrail(t, x, z) > t.half + r + 0.45) &&
     camps.every((c) => hypot(x - c.x, z - c.z) > c.r + r + 0.35) &&
     havens.every((c) => hypot(x - c.x, z - c.z) > c.r + r + 0.3) &&
+    clearOfMouths(x, z, r) &&
     placed.every((o) => away(o, x, z) > r + spare)
   );
 }

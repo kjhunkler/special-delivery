@@ -47,6 +47,7 @@ function fakeAudio(state = "running") {
     }
     connect(target) {
       assert.ok(target);
+      (this.targets ??= []).push(target);
       log.nodes.add(this);
     }
     disconnect() {
@@ -87,6 +88,11 @@ function fakeAudio(state = "running") {
     }
     createBiquadFilter() {
       return new Node("frequency", "Q");
+    }
+    createDelay() {
+      const node = new Node("delayTime");
+      log.delays = [...(log.delays ?? []), node];
+      return node;
     }
     createStereoPanner() {
       return new Node("pan");
@@ -237,7 +243,7 @@ test("cart wheels and ambience follow the place and stop on pause", () => {
 });
 
 test("quests and golems have sounds of their own", () => {
-  for (const name of "roll hit-stone crack crumble crash quest-accept quest-tick quest-done quest-cancel quest-reward".split(
+  for (const name of "descend ascend road-on road-off growl-pack roll hit-stone crack crumble crash quest-accept quest-tick quest-done quest-cancel quest-reward".split(
     " ",
   ))
     assert.ok(soundNames.includes(name), name);
@@ -393,4 +399,103 @@ test("coins take turns and push ambience aside", () => {
   const before = log.played();
   for (let i = 0; i < 12; i++) sound.play("coin-pick", { pitch: 1 + i / 12 });
   assert.equal(log.played(), before + 12 * 4);
+});
+
+test("the deep has an ambience of its own, whatever lies above", () => {
+  const { sound, log } = setup();
+  const state = { ...idle };
+  const levels = (x, z, extra) => {
+    sound.update(0.01, { state, x, z, ...extra });
+    return log.gains.map((g) => g.gain.target ?? 0);
+  };
+  // Wheels, water, breeze, leaves and wind belong to the surface.
+  const surface = (l) => l.slice(2, 7);
+  const sum = (l) => l.reduce((a, b) => a + b, 0);
+  const farm = levels(190, 0);
+  assert.ok(sum(surface(farm)) > 0);
+  assert.equal(sum(farm), sum(surface(farm)));
+  for (const z of [-60, 0, 60]) {
+    const deep = levels(300, z);
+    assert.equal(sum(surface(deep)), 0);
+    assert.ok(sum(deep) > 0);
+  }
+  // Crystals sing in the hall alone.
+  assert.ok(sum(levels(300, 0)) > sum(levels(300, 60)));
+  assert.equal(sum(levels(300, 0, { inside: true })), 0);
+  assert.deepEqual(levels(190, 0), farm);
+  const before = log.played();
+  for (let i = 0; i < 40; i++) {
+    sound.update(0.5, { state, x: 300 });
+    log.finish();
+  }
+  assert.ok(log.played() > before);
+});
+
+test("the echo is fed only down below and dies away", () => {
+  const { sound, log } = setup();
+  const state = { ...idle };
+  assert.equal(log.delays.length, 1);
+  const [delay] = log.delays;
+  const send = log.gains.find((g) => g.targets?.includes(delay));
+  const feedback = log.gains.findLast((g) => g.targets?.includes(delay));
+  assert.notEqual(send, feedback);
+  assert.ok(feedback.gain.value > 0 && feedback.gain.value < 0.6);
+  const fed = (x) => {
+    sound.update(0.0001, { state, x });
+    const from = log.gains.length;
+    sound.play("tap");
+    const wet = log.gains.slice(from).some((g) => g.targets.includes(send));
+    log.finish();
+    return wet;
+  };
+  assert.equal(fed(0), false);
+  assert.equal(send.gain.target ?? 0, 0);
+  assert.equal(fed(300), true);
+  assert.ok(send.gain.target > 0);
+  assert.equal(fed(100), false);
+  assert.equal(send.gain.target, 0);
+  assert.equal(log.delays.length, 1);
+});
+
+test("a fast road rushes with the courier's speed and spaces his steps", () => {
+  const { sound, log } = setup();
+  const levels = (speed, boost) => {
+    sound.update(0.0001, { state: { ...idle, speed }, x: 250, boost });
+    return log.gains.reduce((sum, g) => sum + (g.gain.target ?? 0), 0);
+  };
+  const still = levels(1, 0);
+  assert.equal(levels(0, 1), still);
+  const half = levels(1, 0.5);
+  assert.ok(half > still);
+  assert.ok(levels(1, 1) > half);
+  assert.equal(levels(1, NaN), still);
+  const steps = (boost) => {
+    const state = { ...idle, speed: 1 };
+    let heard = 0;
+    for (let i = 0; i < 200; i++) {
+      state.phase += Math.PI * 0.1;
+      const from = log.gains.length;
+      sound.update(0.01, { state, x: 250, boost });
+      if (log.gains.length > from) heard++;
+      log.finish();
+    }
+    return heard;
+  };
+  assert.ok(steps(0) >= 19);
+  const carried = steps(1);
+  assert.ok(carried >= 5 && carried <= 12, String(carried));
+});
+
+test("the drum quickens a little beyond full danger", () => {
+  const beats = (danger) => {
+    const { sound, log } = setup();
+    const [context] = log.contexts;
+    for (let t = 0; t < 40; t += 0.05) {
+      context.currentTime += 0.05;
+      sound.update(0.05, { x: 30, inside: false, danger });
+    }
+    return log.played();
+  };
+  assert.ok(beats(1.3) > beats(1) * 1.05);
+  assert.ok(beats(9) < beats(1) * 1.35);
 });

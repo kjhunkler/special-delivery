@@ -3,6 +3,7 @@ import { bake, group, rock } from "../model.js";
 import { ground } from "../terrain.js";
 import { mount } from "../village/details.js";
 import { hides } from "../village/acreage.js";
+import { clearOfMouths } from "../caves/sites.js";
 import { bounds } from "./trails.js";
 import { edge, makeLand } from "./land.js";
 import * as props from "./props.js";
@@ -206,7 +207,7 @@ function edges(land, tall, cuts) {
 function greenery(land) {
   const spots = [];
   for (const { i, x, z } of scatter(0.43)) {
-    if (edge(x, z) < 0.5) continue;
+    if (edge(x, z) < 0.5 || !clearOfMouths(x, z, 0.4)) continue;
     const y = ground(x, z);
     if (y > 5.6) continue;
     spots.push({ x, z, yaw: i, size: 1.15 + 0.4 * sin(i * 5) });

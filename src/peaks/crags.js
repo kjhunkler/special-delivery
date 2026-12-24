@@ -1,3 +1,4 @@
+import { clearOfMouths, mouthWalls } from "../caves/sites.js";
 import { bounds, camps, havens, paths } from "./trails.js";
 
 // Everything solid in the mountains. The same numbers place the scenery,
@@ -47,7 +48,8 @@ const gap = 0.95;
 const open = (x, z, r) =>
   paths.every((t) => fromPath(t, x, z) > t.half + r + 0.45) &&
   camps.every((c) => hypot(x - c.x, z - c.z) > c.r + r + 0.25) &&
-  havens.every((c) => hypot(x - c.x, z - c.z) > c.r + r - 0.45);
+  havens.every((c) => hypot(x - c.x, z - c.z) > c.r + r - 0.45) &&
+  clearOfMouths(x, z, r);
 const roomy = (x, z, r) =>
   open(x, z, r) && placed.every((o) => away(o, x, z) > r + gap);
 
@@ -61,6 +63,8 @@ export const packs = add(round("packs", -5.6, 56.9, 0.5, thin));
 // The mine, with its rails running out to an ore cart.
 export const mine = add(slab("mine", -28.6, 87, 2.4, 1.9, pi, { top: 4.6 }));
 export const tub = add(slab("tub", -28.7, 84.25, 0.5, 0.6, 0, thin));
+// The way down to the deep roads.
+add(...mouthWalls("peaks"));
 export const chalet = add(
   slab("chalet", 28.4, 91.4, 2.1, 1.75, pi, { top: 4.6 }),
 );
@@ -148,7 +152,7 @@ for (const [x, z] of [
   [-31.6, 81.6],
   [-22, 82.4],
   [31.6, 82.2],
-  [21.6, 81.4],
+  [19.8, 79.3],
 ])
   if (open(x, z, 0.3)) cairns.push(add(round("cairn", x, z, 0.3, thin)));
 // Crystals cluster round the mine, the crystal camp and the caves.

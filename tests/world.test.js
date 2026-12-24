@@ -83,3 +83,45 @@ test("stationary street views reuse instance buffers and nearby trees regain the
   assert.ok(view(0, 0).visible.has("tree0"));
   assert.notDeepEqual(versions(), once);
 });
+
+test("the deep roads replace the world above, and coming back restores it", () => {
+  const read = () => {
+    const lights = [];
+    scene.traverse((o) => {
+      if (o.isLight)
+        lights.push([
+          o.color.toArray(),
+          o.groundColor?.toArray(),
+          o.intensity,
+          o.shadow?.intensity,
+          o.position.toArray(),
+          o.target?.position.toArray(),
+        ]);
+    });
+    return structuredClone([
+      scene.background.toArray(),
+      scene.fog.color.toArray(),
+      scene.fog.density,
+      lights,
+    ]);
+  };
+  const above = ["Surface", "Town walls", "Royal keep"];
+  for (const [x, z] of [
+    [0, 0],
+    [70, 6],
+    [-74, 2],
+    [2, 80],
+    [8, -91],
+  ]) {
+    const seen = view(x, z).visible,
+      before = read();
+    assert.ok(seen.has("Surface") && !seen.has("Deep roads"));
+    const { visible, density } = view(354, 3);
+    assert.ok(visible.has("Deep roads") && density > 0.03);
+    for (const name of [...above, "Town", "Wheatfields", "Dark forest"])
+      assert.ok(!visible.has(name), name);
+    assert.notDeepEqual(read(), before);
+    view(x, z);
+    assert.deepEqual(read(), before);
+  }
+});

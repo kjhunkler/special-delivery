@@ -7,7 +7,10 @@ const maxVoices = 20,
   silence = 0.0001,
   volume = 0.6;
 const fountain = { x: 0, z: 13.35 },
-  mill = { x: 61.7, z: -8.43 };
+  mill = { x: 61.7, z: -8.43 },
+  hall = { x: 300, z: 0 };
+// The deep roads lie far to the east of the land above.
+const below = (x) => x > 200;
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const finite = (v, fallback) => (Number.isFinite(v) ? v : fallback);
@@ -456,6 +459,67 @@ const sounds = {
       s.tone(note * 2.76, { at: 0.56 + i * 0.07, dur: 0.06, gain: 0.012 });
     }
   },
+  descend(s) {
+    [1.25, 1.08, 0.92, 0.78].forEach((pitch, i) => {
+      thump(s, i * 0.14, pitch, 0.34 - i * 0.03);
+      crack(s, 1500 * pitch, i * 0.14, 0.09, 0.035);
+    });
+    s.hiss(1500, { to: 260, dur: 0.75, gain: 0.26, attack: 0.2 });
+    pluck(s, 294, 0.44, 0.15, 0.55);
+    pluck(s, 220, 0.56, 0.17, 0.7);
+  },
+  ascend(s) {
+    [0.85, 1, 1.16, 1.34].forEach((pitch, i) => {
+      thump(s, i * 0.13, pitch, 0.26 + i * 0.02);
+      crack(s, 1700 * pitch, i * 0.13, 0.08, 0.035);
+    });
+    s.hiss(380, { to: 2300, dur: 0.7, gain: 0.22, attack: 0.3 });
+    pluck(s, 587, 0.42, 0.13, 0.45);
+    pluck(s, 880, 0.53, 0.14, 0.65);
+    s.tone(1760, { at: 0.55, dur: 0.5, gain: 0.03 });
+  },
+  "road-on"(s) {
+    s.hiss(420, { to: 2400, dur: 0.42, gain: 0.26, attack: 0.18 });
+    [523, 784, 1175].forEach((note, i) =>
+      s.tone(note, {
+        at: 0.06 + i * 0.07,
+        to: note * 1.02,
+        dur: 0.36,
+        gain: 0.055 - i * 0.01,
+        attack: 0.04,
+      }),
+    );
+  },
+  "road-off"(s) {
+    s.hiss(1700, { to: 380, dur: 0.36, gain: 0.17, attack: 0.05 });
+    [784, 523].forEach((note, i) =>
+      s.tone(note, { at: i * 0.08, dur: 0.26, gain: 0.04, attack: 0.03 }),
+    );
+  },
+  "growl-pack"(s) {
+    // Three throats that join in one after another, the smallest last.
+    for (const [at, note, dur, gain, mouth] of [
+      [0, 82, 0.95, 0.42, 0.75],
+      [0.12, 124, 0.75, 0.3, 0.95],
+      [0.27, 196, 0.5, 0.18, 1.2],
+    ]) {
+      s.throat([note * 0.85, note, note * 1.35, note * 0.9], {
+        at,
+        dur,
+        gain,
+        attack: 0.09,
+        vowels: [
+          [340 * mouth, 820 * mouth],
+          [680 * mouth, 1250 * mouth],
+          [420 * mouth, 900 * mouth],
+        ],
+        wobble: 21 + note * 0.04,
+      });
+      s.hiss(520 * mouth, { at, dur, gain: gain * 0.28, attack: 0.1 });
+    }
+    drum(s, 0.02, 0.26, 0.85);
+    drum(s, 0.5, 0.2, 0.8);
+  },
 };
 export const soundNames = Object.keys(sounds);
 
@@ -496,6 +560,11 @@ const traits = {
   "coin-streak": { cap: 1 },
   danger: { gain: 0.8, cap: 1 },
   victory: { gain: 0.8, cap: 1 },
+  descend: { cap: 1 },
+  ascend: { cap: 1 },
+  "road-on": { cap: 1, steady: true },
+  "road-off": { cap: 1, steady: true },
+  "growl-pack": { gain: 1.2, cap: 1 },
 };
 
 // `note` is the pitch in hertz, `mouth` scales the vowels, `rasp` roughens.
@@ -770,10 +839,22 @@ const steps = {
     for (const at of [0, between(0.02, 0.04), between(0.055, 0.085)])
       s.hiss(between(1500, 2600), { at, dur: 0.035, gain: gain * 0.42 });
   },
+  // The echo of the cave does the rest.
+  cave(s, gain) {
+    s.tone(265, { to: 150, dur: 0.055, gain: gain * 0.85 });
+    s.hiss(between(1300, 1900), { dur: 0.04, gain: gain * 0.55 });
+    s.hiss(between(2100, 2700), { at: 0.03, dur: 0.03, gain: gain * 0.25 });
+  },
   wood(s, gain) {
     s.tone(235, { to: 150, dur: 0.08, gain, type: "triangle" });
     s.hiss(700, { dur: 0.035, gain: gain * 0.4 });
   },
+};
+// Along a fast road every step rings a little, up and down five notes.
+const chimes = [523, 587, 659, 784, 880, 784, 659, 587];
+const chimeStep = (s, floor, gain, note) => {
+  (steps[floor] ?? steps.cobble)(s, gain * 0.8);
+  s.tone(note, { dur: 0.22, gain: 0.03 });
 };
 const jump = (s) => {
   s.tone(250, { to: 430, dur: 0.17, gain: 0.15, attack: 0.02 });
@@ -861,6 +942,30 @@ const scree = (s) => {
     );
 };
 
+const drip = (s) => {
+  const note = between(820, 1350);
+  s.tone(note, { to: note * 1.7, dur: 0.06, gain: 0.09, attack: 0.004 });
+  if (Math.random() < 0.4)
+    s.tone(note * 1.2, {
+      at: between(0.12, 0.2),
+      to: note * 1.9,
+      dur: 0.05,
+      gain: 0.05,
+      attack: 0.004,
+    });
+};
+const rumble = (s) => {
+  s.hiss(260, {
+    to: 130,
+    dur: 2.2,
+    gain: 0.3,
+    attack: 0.8,
+    type: "lowpass",
+  });
+  s.tone(98, { to: 72, dur: 1.9, gain: 0.07, attack: 0.7, wobble: 5 });
+  pebbles(s, 0.9, 0.9, 3, 0.03, 620);
+};
+
 function deviceStorage() {
   // Merely reading localStorage throws when a browser blocks site data.
   try {
@@ -900,6 +1005,11 @@ export function makeSound({
     nextTwig = 5,
     nextEagle = 4,
     nextScree = 6,
+    nextDrip = 1,
+    nextRumble = 9,
+    deep = false,
+    sinceStep = 1,
+    chime = 0,
     // Follows `danger`, so that the drum fades rather than stops.
     fear = 0,
     nextBeat = 0;
@@ -934,7 +1044,46 @@ export function makeSound({
       leaves: makeLoop("bandpass", 1500),
       wind: makeLoop("bandpass", 640),
       charge: makeHum(),
+      hollow: makeLoop("bandpass", 210),
+      depth: makeHum(147, [
+        [1, "sine", 0.5],
+        [1.006, "sine", 0.4],
+        [1.502, "sine", 0.22],
+      ]),
+      // Pairs slightly out of tune beat against each other and shimmer.
+      crystal: makeHum(1319, [
+        [1, "sine", 0.2],
+        [1.0011, "sine", 0.2],
+        [1.4983, "sine", 0.11],
+        [1.4999, "sine", 0.11],
+        [2.0013, "sine", 0.06],
+      ]),
+      rush: makeLoop("bandpass", 1900),
+      glide: makeHum(784, [
+        [1, "sine", 0.24],
+        [1.0045, "sine", 0.24],
+        [1.4983, "sine", 0.14],
+        [1.5045, "sine", 0.14],
+      ]),
+      echo: makeEcho(),
     };
+    for (const name of ["hollow", "depth", "crystal"]) loops[name].ease = 0.25;
+  }
+  // Sounds are only fed in down below, so the surface stays dry.
+  function makeEcho() {
+    const gain = ctx.createGain(),
+      delay = ctx.createDelay(0.5),
+      filter = makeFilter("lowpass", 1500, 0),
+      feedback = ctx.createGain();
+    gain.gain.value = 0;
+    delay.delayTime.value = 0.17;
+    feedback.gain.value = 0.36;
+    gain.connect(delay);
+    delay.connect(filter);
+    filter.connect(mix);
+    filter.connect(feedback);
+    feedback.connect(delay);
+    return { gain, level: 0, ease: 0.06 };
   }
   function makeFilter(type, frequency, q) {
     const filter = ctx.createBiquadFilter();
@@ -956,17 +1105,20 @@ export function makeSound({
     source.start(0, Math.random() * 2);
     return { filter, gain, level: 0 };
   }
-  function makeHum() {
+  function makeHum(
+    note = 220,
+    parts = [
+      [1, "triangle", 1],
+      [3.01, "sine", 0.3],
+      [4.02, "sine", 0.22],
+    ],
+  ) {
     const gain = ctx.createGain(),
-      voices = [
-        [1, "triangle", 1],
-        [3.01, "sine", 0.3],
-        [4.02, "sine", 0.22],
-      ].map(([ratio, type, level]) => {
+      voices = parts.map(([ratio, type, level]) => {
         const osc = ctx.createOscillator(),
           part = ctx.createGain();
         osc.type = type;
-        osc.frequency.value = 220 * ratio;
+        osc.frequency.value = note * ratio;
         part.gain.value = level;
         osc.connect(part);
         part.connect(gain);
@@ -975,7 +1127,7 @@ export function makeSound({
       });
     gain.gain.value = 0;
     gain.connect(mix);
-    return { gain, voices, level: 0, ease: 0.05, note: 220 };
+    return { gain, voices, level: 0, ease: 0.05, note };
   }
   // Skip changes too small to hear instead of queueing one every frame.
   function setLevel(loop, level) {
@@ -1057,6 +1209,7 @@ export function makeSound({
       panner.connect(mix);
       nodes.push(panner);
     } else bus.connect(mix);
+    if (deep && !apart) bus.connect(loops.echo.gain);
     if (!apart) voices.add(voice);
 
     let pending = 0;
@@ -1165,7 +1318,7 @@ export function makeSound({
   const quietly = (recipe, options, ...details) =>
     perform(recipe, { ...options, quiet: true }, ...details);
 
-  function follow(state, floor, dt, cartSpeed) {
+  function follow(state, floor, dt, cartSpeed, boost) {
     const step = Math.floor(finite(state.phase, 0) / Math.PI);
     // The post office has a courier motion of its own. Pick up its pose
     // quietly rather than playing the difference between the two.
@@ -1174,13 +1327,22 @@ export function makeSound({
     last = state;
     stepped = step;
     ({ rise = 0, landing = 0, roll = 0, hit = 0, swing: swung = 0 } = state);
+    sinceStep += dt;
     if (fresh) return;
-    if (step !== was.stepped)
-      quietly(
-        steps[floor] ?? steps.cobble,
-        {},
-        0.1 + 0.1 * clamp(finite(state.speed, 0), 0, 1),
-      );
+    // However fast the road, steps keep to a rhythm one can hum.
+    if (step !== was.stepped && sinceStep >= 0.21 * boost) {
+      sinceStep = 0;
+      const gain = 0.1 + 0.1 * clamp(finite(state.speed, 0), 0, 1);
+      if (boost > 0.3)
+        quietly(
+          chimeStep,
+          { steady: true },
+          floor,
+          gain,
+          chimes[chime++ % chimes.length],
+        );
+      else quietly(steps[floor] ?? steps.cobble, {}, gain);
+    }
     if (rise > 0 && was.rise <= 0) perform(jump);
     if (landing > was.landing) perform(land);
     if (roll > 0 && !was.roll) perform(tumble);
@@ -1200,8 +1362,9 @@ export function makeSound({
   }
 
   function surround(dt, inside, x, z, time) {
-    // The four regions always add up to one. South wins at the corners.
-    const outside = inside ? 0 : 1,
+    // The deep excludes all else. The four regions above it always add up to
+    // one. South wins at the corners.
+    const outside = inside || deep ? 0 : 1,
       mountain = outside * clamp((z - 41) / 8, 0, 1),
       rest = outside - mountain,
       farm = rest * clamp((x - 41) / 8, 0, 1),
@@ -1220,7 +1383,15 @@ export function makeSound({
     );
     setLevel(loops.leaves, forest * 0.02 * gust * gust);
     setLevel(loops.wind, mountain * 0.06 * gust * gust);
+    setLevel(loops.hollow, deep ? 0.1 * gust : 0);
+    setLevel(loops.depth, deep ? 0.02 : 0);
+    setLevel(
+      loops.crystal,
+      deep ? 0.04 * near(Math.hypot(x - hall.x, z - hall.z)) : 0,
+    );
+    setLevel(loops.echo, deep ? 0.42 : 0);
     if (inside) return;
+    if (deep) return delve(dt);
     if (mountain >= 0.5) return soar(dt);
     if (forest >= 0.5) return lurk(dt);
     if ((nextBird -= dt) <= 0) {
@@ -1251,6 +1422,16 @@ export function makeSound({
     if ((nextScree -= dt) <= 0) {
       nextScree = between(6, 15);
       quietly(scree, afar());
+    }
+  }
+  function delve(dt) {
+    if ((nextDrip -= dt) <= 0) {
+      nextDrip = between(1.5, 5);
+      quietly(drip, afar());
+    }
+    if ((nextRumble -= dt) <= 0) {
+      nextRumble = between(18, 40);
+      quietly(rumble, { distance: between(2, 6), pan: between(-0.6, 0.6) });
     }
   }
   function lurk(dt) {
@@ -1334,31 +1515,38 @@ export function makeSound({
         indoorsFloor = "wood",
         charge = 0,
         danger = 0,
+        // How much a fast road carries the courier, from 0 to 1.
+        boost = 0,
       } = {},
     ) {
       if (!(dt > 0) || !Number.isFinite(dt) || paused) return;
       x = finite(x, 0);
       z = finite(z, 0);
+      deep = !inside && below(x);
+      boost = inside ? 0 : clamp(finite(boost, 0), 0, 1);
       const pace = hauling && !inside ? Math.abs(finite(cartSpeed, 0)) : 0;
       if (state)
         follow(
           state,
           inside
             ? indoorsFloor
-            : z > 45
-              ? "stone"
-              : x > 45
-                ? "dirt"
-                : x < -45
-                  ? "leaves"
-                  : "cobble",
+            : deep
+              ? "cave"
+              : z > 45
+                ? "stone"
+                : x > 45
+                  ? "dirt"
+                  : x < -45
+                    ? "leaves"
+                    : "cobble",
           dt,
           pace,
+          boost,
         );
       if (muted || inside) fear = 0;
       if (ctx?.state !== "running" || muted) return;
       hum(clamp(finite(charge, 0), 0, 1));
-      if (!inside) dread(dt, clamp(finite(danger, 0), 0, 1));
+      if (!inside) dread(dt, clamp(finite(danger, 0), 0, 1.3));
       const { wheels } = loops,
         level = 0.3 * Math.min(1, pace / 3.7);
       if (Math.abs(level - wheels.level) >= 0.003)
@@ -1368,6 +1556,9 @@ export function makeSound({
           0.18,
         );
       setLevel(wheels, level);
+      const carried = boost * clamp(finite(state?.speed, 0), 0, 1);
+      setLevel(loops.rush, 0.07 * carried);
+      setLevel(loops.glide, 0.06 * carried);
       surround(dt, inside, x, z, finite(state?.time, 0));
     },
     // Taps inside the backpack are still heard. Only a hidden page lets go

@@ -525,6 +525,64 @@ export const icons = {
       line("M28 25H36", ink, 3) +
       line("M27 41 33 46 30 53", "#4b423c", 3.5),
   ),
+  cave: draw(
+    path("M3 60C3 34 14 20 32 20S61 34 61 60Z", "#8f86a8") +
+      line("M10 45Q13 33 21 28M54 45Q51 36 47 32", "#beb6d2", 4) +
+      path("M15 60C15 41 21 33 32 33S49 41 49 60Z", "#1f1a3a") +
+      path("M22 60C22 50 25 45 32 45S42 50 42 60Z", "#3f58c9", bare) +
+      path("M19 25 11 17 14 9 25 20ZM45 25 53 17 50 9 39 20Z", "#3d9bf5") +
+      path("M23 28V11L32 2 41 11V28L32 33Z", "#5fd0ff") +
+      path("M32 5V31L25 27V12Z", "#c9f4ff", bare) +
+      path("M3 60H61", "none"),
+  ),
+  "way-castle": draw(
+    path("M8 46 4 17 19 29 32 9 45 29 60 17 56 46Z", "#ffcf3a") +
+      path("M8 44H56V57H8Z", "#f0a41f") +
+      dot(7, 17, 4.5, "#ffe27d") +
+      dot(32, 9, 5.5, "#ffe27d") +
+      dot(57, 17, 4.5, "#ffe27d") +
+      path("M32 24 38 33 32 42 26 33Z", "#e8322f", 'stroke-width="2.5"') +
+      dot(20, 50.5, 3, "#4fb4ff", bare) +
+      dot(32, 50.5, 3, "#e8322f", bare) +
+      dot(44, 50.5, 3, "#4fb4ff", bare),
+  ),
+  "way-farm": draw(
+    line("M32 58V30", ink, 8) +
+      line("M32 58V30", "#d99a2b", 3.5) +
+      path("M32 60Q14 59 9 44 26 43 32 60Z", "#6fb544") +
+      [47, 34, 21]
+        .map((y) =>
+          [-1, 1]
+            .map((s) => egg(32 + s * 10, y - 3, 6.5, 11, s * 36, "#ffc93c"))
+            .join(""),
+        )
+        .join("") +
+      egg(32, 13, 7, 10.5, 0, "#ffdc6b"),
+  ),
+  "way-forest": draw(
+    path("M26 50H38V62H26Z", "#95592f") +
+      path("M32 24 57 52H7Z", "#2f8a3f") +
+      path("M32 13 51 38H13Z", "#3da34b") +
+      path("M32 2 45 23H19Z", "#58bf5b") +
+      line("M20 46 28 37M22 32 29 23", "#8bdc78", 3.5),
+  ),
+  "way-peaks": draw(
+    path("M30 59 47 20 62 59Z", "#6d84a8") +
+      path("M47 20 53 36 47 33 41 36Z", "#ffffff") +
+      path("M2 59 25 5 50 59Z", "#8ba3c4") +
+      path("M25 5 50 59H30L25 32Z", "#6b83a6", bare) +
+      path("M25 5 36 29 30 26 25 34 19 27 14 31Z", "#ffffff") +
+      path("M2 59 25 5 50 59Z"),
+  ),
+  "way-marsh": draw(
+    egg(32, 51, 29, 10, 0, "#4fa65a") +
+      twice(
+        path("M31 49Q9 52 3 31 21 27 31 49Z", "#f06fae") +
+          path("M32 49Q12 39 15 17 32 25 32 49Z", "#ff94c6"),
+      ) +
+      path("M32 50Q16 30 32 7 48 30 32 50Z", "#ffc4e0") +
+      dot(32, 46, 5, "#ffd23f", 'stroke-width="2.5"'),
+  ),
   cancel: draw(
     path("M23 13V8Q23 4 27 4H37Q41 4 41 8V13", "none", 'stroke-width="5"') +
       path("M11 21H53L49 56Q48 60 44 60H20Q16 60 15 56Z", "#e5483a") +

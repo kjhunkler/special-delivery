@@ -1243,8 +1243,76 @@ export function goblinModel(kind) {
   return model;
 }
 
-export const makeGoblin = (parent, kind, tint) =>
-  embody(parent, "Goblin " + kind, goblinModel(kind), tint);
+// The foes of the deep roads share every shape with those above. Only the
+// colours are their own: `swaps` lists pairs of old and new, and whatever is
+// left turns a little darker and cooler.
+const key = (r, g, b) => [r, g, b].map((v) => Math.round(v * 2e3)).join();
+export function repaint(model, build, swaps) {
+  const next = new Map(
+    swaps.map(([from, to]) => [
+      key(...new T.Color(from).toArray()),
+      new T.Color(to),
+    ]),
+  );
+  const { array } = model.geometry.attributes.color,
+    colors = new Float32Array(array.length);
+  for (let i = 0; i < array.length; i += 3) {
+    const [r, g, b] = array.subarray(i, i + 3),
+      c = next.get(key(r, g, b));
+    if (c) c.toArray(colors, i);
+    else colors.set([r * 0.7, g * 0.66, b * 0.9], i);
+  }
+  const geometry = new T.BufferGeometry();
+  for (const [name, attribute] of Object.entries(model.geometry.attributes))
+    geometry.setAttribute(name, attribute);
+  geometry.setAttribute("color", new T.BufferAttribute(colors, 3));
+  geometry.setIndex(model.geometry.index);
+  return {
+    ...model,
+    fierce: true,
+    build: { ...model.build, ...build },
+    geometry,
+  };
+}
+export const dusk = (hex, toward, k) =>
+  new T.Color(hex).lerp(new T.Color(toward), k);
+// Colours past one shine by themselves, however dark the cave.
+function shineThrough(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <emissivemap_fragment>",
+    `#include <emissivemap_fragment>
+    totalEmissiveRadiance += vColor.rgb * 0.6 *
+      smoothstep(1.0, 1.4, max(vColor.r, max(vColor.g, vColor.b)));`,
+  );
+}
+
+const fierce = new Map();
+export function fierceGoblin(kind) {
+  if (!fierce.has(kind)) {
+    const model = goblinModel(kind),
+      b = model.build;
+    fierce.set(
+      kind,
+      repaint(model, {}, [
+        [b.skin, dusk(b.skin, 0x35327c, 0.62)],
+        [b.dark, dusk(b.dark, 0x231f5c, 0.55)],
+        [b.cloth, dusk(b.cloth, 0x231b40, 0.6)],
+        [b.trim, glow(0xa445ff, 1.5)],
+        [eyeshine, glow(0xff35dc, 1.9)],
+        [0xd98a6a, glow(0x9440ff, 1.3)],
+      ]),
+    );
+  }
+  return fierce.get(kind);
+}
+
+export const makeGoblin = (parent, kind, tint, wild) =>
+  embody(
+    parent,
+    "Goblin " + kind,
+    (wild ? fierceGoblin : goblinModel)(kind),
+    tint,
+  );
 export function embody(parent, name, model, tint = 0xffffff) {
   const hero = visibleGroup(parent);
   hero.name = name;
@@ -1265,6 +1333,7 @@ export function embody(parent, name, model, tint = 0xffffff) {
   material.color.set(tint);
   material.emissive.set(0xfff6dd);
   material.emissiveIntensity = 0;
+  if (model.fierce) material.onBeforeCompile = shineThrough;
   const body = new T.SkinnedMesh(model.geometry, material);
   body.bind(
     new T.Skeleton(

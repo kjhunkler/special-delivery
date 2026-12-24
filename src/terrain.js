@@ -8,6 +8,8 @@ export const lotusGateX = 19;
 // homes, fountain and perimeter streets have level foundations. South of
 // the sun gate the land climbs into the mountains.
 export function ground(x, z) {
+  // The deep roads are level, far off to the east.
+  if (x > 200) return 0;
   if (z > 42) return slope(x, z);
   if (z >= -21 || Math.abs(x) >= 23) return 0;
   const { smoothstep } = MathUtils;

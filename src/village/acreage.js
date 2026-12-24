@@ -81,7 +81,7 @@ export const hives = [
 ].map(([x, z]) => ({ x, z, r: 0.42 }));
 export const scarecrows = [
   { x: 83.5, z: -6.5, r: 0.2, yaw: Math.PI },
-  { x: 100.2, z: -22.4, r: 0.2, yaw: 0 },
+  { x: 100.2, z: -25.4, r: 0.2, yaw: 0 },
 ];
 export const hayRolls = [
   { x: 63, z: -29.6, r: 0.78 },
@@ -94,7 +94,7 @@ export const boards = [
   { picture: "carrot", x: 79.9, z: 11.5, yaw: 0 },
   { picture: "apple", x: 93.4, z: 11.9, yaw: 0 },
   { picture: "corn", x: 70.7, z: -18.4, yaw: 0 },
-  { picture: "wheat", x: 100.2, z: -18.4, yaw: 0 },
+  { picture: "wheat", x: 96.3, z: -18.4, yaw: 0 },
   { picture: "honey", x: 69.4, z: 19.3, yaw: Math.PI },
 ].map((board) => ({ ...board, r: 0.13 }));
 

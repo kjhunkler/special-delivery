@@ -2,6 +2,7 @@ import * as T from "three";
 import { bake, group, box, piece, cone } from "../model.js";
 import { mount } from "../village/details.js";
 import { leaf } from "../village/crops.js";
+import { clearOfMouths } from "../caves/sites.js";
 import { islands, paths } from "./trails.js";
 import { fromBank } from "./marsh.js";
 import { apothecary, boat, lantern, lotus } from "./landmarks.js";
@@ -144,7 +145,7 @@ function boardwalk(parent) {
       const a = i * 2.4,
         u = x + cos(a) * r * 0.9,
         v = z + sin(a) * r * 0.9;
-      if (fromBank(u, v) < -0.94) continue;
+      if (fromBank(u, v) < -0.94 || !clearOfMouths(u, v, 0.3)) continue;
       for (const s of [-1, 1])
         piece(
           posts,
@@ -241,8 +242,10 @@ function gardens(parent, lamps) {
       z = -47 - ((i * 0.5698403) % 1) * 62;
     const gap = fromBank(x, z);
     if (gap < 0.47 || !clear(x, z) || nearFrog(x, z)) continue;
+    if (!clearOfMouths(x, z, 0.8)) continue;
     if (gap > 3.26 && willows.every((w) => hypot(x - w.x, z - w.z) > 8.45)) {
       const size = min(0.82 + 0.27 * cos(i * 4), gap / 4.85);
+      if (!clearOfMouths(x, z, 4.72 * size)) continue;
       willows.push({ x, z, yaw: i, size, radius: 4.72 * size });
     } else if (i % 4 === 0 && gap < 2.63) {
       rushes.push({ x, z, yaw: i, size: 0.86 + 0.19 * sin(i * 7) });

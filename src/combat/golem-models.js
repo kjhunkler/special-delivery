@@ -2,10 +2,12 @@ import * as T from "three";
 import { cone, form, group, piece } from "../model.js";
 import {
   blob,
+  dusk,
   embody,
   facets,
   glow,
   projectile,
+  repaint,
   skinned,
 } from "./goblin-models.js";
 
@@ -728,8 +730,35 @@ export function golemModel(kind) {
   models.set(kind, model);
   return model;
 }
-export function makeGolem(parent, kind, tint) {
-  const rig = embody(parent, "Golem " + kind, golemModel(kind), tint);
+const fierce = new Map();
+export function fierceGolem(kind) {
+  if (fierce.has(kind)) return fierce.get(kind);
+  const model = golemModel(kind),
+    b = model.build,
+    shine = glow(0xc93bff, 1.9),
+    stone = b.stone.map((c) => dusk(c, 0x29264f, 0.58)),
+    moss = b.moss.map((c) => dusk(c, 0x3b2b70, 0.7));
+  const wild = repaint(model, { stone, moss, shine }, [
+    ...b.stone.map((c, i) => [c, stone[i]]),
+    ...b.moss.map((c, i) => [c, moss[i]]),
+    ...b.moss.map((c, i) => [glow(c, 1.5), moss[i]]),
+    [b.joint, dusk(b.joint, 0x18152e, 0.6)],
+    [b.shine, shine],
+    [new T.Color(b.shine).multiplyScalar(0.42), glow(0xc93bff, 0.8)],
+    [b.heart, glow(0xffd2fb, 1.8)],
+    ...[0xb32fd6, 0x8a2fe0, 0xd63bc4, 0x7a35d8].map((c, i) => [
+      glow(gems[i], 1.15),
+      glow(c, 1.3),
+    ]),
+    [glow(0xbfd6ff, 1.12), glow(0xff9af0, 1.25)],
+    [glow(0xdcc4ff, 1.12), glow(0xffb4f6, 1.25)],
+  ]);
+  fierce.set(kind, wild);
+  return wild;
+}
+export function makeGolem(parent, kind, tint, wild) {
+  const model = (wild ? fierceGolem : golemModel)(kind),
+    rig = embody(parent, "Golem " + kind, model, tint);
   rig.bones = rig.body.skeleton.bones.map((bone, i) => ({
     bone,
     ...rig.model.joints[i],

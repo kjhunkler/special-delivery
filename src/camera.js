@@ -9,6 +9,14 @@ export const views = {
     focus: 2.34,
     pitch: 0.247,
   },
+  // Higher and closer, to see over the tunnel walls.
+  deep: {
+    distance: 7.5,
+    portrait: 8.4,
+    height: 1.6,
+    focus: 2.1,
+    pitch: 0.38,
+  },
   indoor: {
     distance: 5.05,
     portrait: 5.5,

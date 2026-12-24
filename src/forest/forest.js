@@ -2,6 +2,7 @@ import * as T from "three";
 import { bake, group, piece, rock } from "../model.js";
 import { mount } from "../village/details.js";
 import { hides } from "../village/acreage.js";
+import { clearOfMouths } from "../caves/sites.js";
 import { leaf, sow } from "../village/crops.js";
 import { bounds, camps, havens, trails } from "./trails.js";
 import {
@@ -476,6 +477,7 @@ function undergrowth(land) {
     caps = [];
   for (const { i, x, z } of scatter(0.43)) {
     if (edgeOfTrail(x, z) < 0.45 || clearing(x, z) < 0.3 || x > -46.5) continue;
+    if (!clearOfMouths(x, z, 0.6)) continue;
     ferns.push({ x, z, i });
     if (ferns.length === 180) break;
   }
@@ -486,7 +488,7 @@ function undergrowth(land) {
       d = r + 0.42;
     const px = x + d * Math.sin(a),
       pz = z + d * Math.cos(a);
-    if (edgeOfTrail(px, pz) < 0.3) return;
+    if (edgeOfTrail(px, pz) < 0.3 || !clearOfMouths(px, pz, 0.3)) return;
     const orange = camps.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 4);
     caps.push({ x: px, z: pz, i, c: orange ? 0xffa04f : 0x5ad9ff });
   });

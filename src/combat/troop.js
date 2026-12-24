@@ -22,7 +22,9 @@ import { kinds } from "./foes.js";
 const { PI, sin, cos, abs, max, min, hypot } = Math;
 const { clamp, damp, smoothstep, lerp } = T.MathUtils;
 const range = 45,
-  shadows = 19;
+  shadows = 19,
+  // New bodies per frame, so that arriving among many never stalls.
+  newcomers = 2;
 
 // A pose is a flat set of numbers. For the right arm: rx swings it forward
 // when negative, rz out to the side, ry twists and re bends the elbow. The
@@ -338,7 +340,8 @@ const girth = { brute: 0.55, colossus: 0.8, hurler: 0.15, crystal: 0.1 };
 const twirls = 5;
 
 export function makeTroop(scene, foes) {
-  const rigs = foes.map((g, i) => build(g, i));
+  // Built when a foe first comes within range.
+  const rigs = foes.map(() => null);
   const white = (color, extra) =>
     new T.MeshStandardMaterial({ color, roughness: 0.9, ...extra });
   function flurry(name, geometry, material, count) {
@@ -363,6 +366,9 @@ export function makeTroop(scene, foes) {
     white(0xd9cdb6, { emissive: 0x6d6558, emissiveIntensity: 0.3 }),
     128,
   );
+  const plain = new T.Color(1, 1, 1),
+    violet = new T.Color(0x8a2cff).multiplyScalar(2.6);
+  for (let i = 0; i < 128; i++) puffs.setColorAt(i, plain);
   const leaves = flurry(
     "Goblin leaves",
     leafGeometry(),
@@ -392,6 +398,7 @@ export function makeTroop(scene, foes) {
       scene,
       g.kind,
       new T.Color(shade * warm, shade, shade * (1.95 - warm) * 0.95),
+      g.fierce === true,
     );
     rig.hero.visible = false;
     rig.seed = Number.isFinite(g.id) ? g.id : i;
@@ -407,6 +414,7 @@ export function makeTroop(scene, foes) {
     if (mesh.count >= mesh.instanceMatrix.count || scale < 0.002) return;
     spin.setFromEuler(euler.set(rx, ry, rz, "YXZ"));
     matrix.compose(point.set(x, y, z), spin, size.setScalar(scale));
+    if (mesh === puffs) mesh.setColorAt(mesh.count, plain);
     mesh.setMatrixAt(mesh.count++, matrix);
   }
   const tint = new T.Color();
@@ -416,6 +424,34 @@ export function makeTroop(scene, foes) {
     add(chips, ...at);
     if (chips.count > count)
       chips.setColorAt(count, tint.set(i % 4 ? stone[i % 3] : shine));
+  }
+
+  // Fierce ones pant violet breath and trail wisps of it in pursuit.
+  function fume(g, rig, floor, shrink) {
+    const { crown } = rig.model,
+      { seed } = rig,
+      time = g.time ?? 0,
+      yaw = g.yaw ?? 0,
+      big = crown ** 0.7,
+      { radius } = kinds[g.kind];
+    for (let i = 0; i < 4; i++) {
+      const breath = !i,
+        u = (time * (breath ? 1.1 : 0.9) + i / 3 + seed * 0.37) % 1,
+        side = breath ? 0 : (i - 2) * radius * 0.7 + 0.1 * sin(time * 3 + i),
+        f = breath ? radius + 0.35 + 0.6 * u : -radius * 0.7 - u * 1.3,
+        fade = breath ? 0.6 : clamp(g.walk ?? 0, 0, 1);
+      const { count } = puffs;
+      add(
+        puffs,
+        g.x + sin(yaw) * f + cos(yaw) * side,
+        floor + (g.y ?? 0) + crown * (breath ? 0.5 : 0.4 + 0.1 * i) + 0.25 * u,
+        g.z + cos(yaw) * f - sin(yaw) * side,
+        0.085 * big * sin(PI * u ** 0.6) * fade * shrink,
+        u * 2 + i,
+        i * 2 + seed,
+      );
+      if (puffs.count > count) puffs.setColorAt(count, violet);
+    }
   }
 
   function idle(g, seed, time) {
@@ -1170,24 +1206,29 @@ export function makeTroop(scene, foes) {
       ),
     );
     stars.count = puffs.count = leaves.count = chips.count = 0;
+    let fresh = 0;
     const cx = camera.position.x - player.x,
       cz = camera.position.z - player.z;
     foes.forEach((g, i) => {
       let rig = rigs[i];
-      if (rig.kind !== g.kind) {
+      if (rig && rig.kind !== g.kind) {
         rig.hero.removeFromParent();
         rig.body.skeleton.dispose();
         rig.material.dispose();
-        rig = rigs[i] = build(g, i);
+        rig = rigs[i] = null;
       }
-      const { hero, body, model } = rig;
-      const was = hero.visible;
-      hero.visible = false;
+      const was = !!rig?.hero.visible;
+      if (rig) rig.hero.visible = false;
       if (g.act === "gone") return;
       const x = g.x - player.x,
         z = g.z - player.z,
         d = hypot(x, z);
       if (d > range) return;
+      if (!rig) {
+        if (fresh++ >= newcomers) return;
+        rig = rigs[i] = build(g, i);
+      }
+      const { hero, body, model } = rig;
       const floor = ground(g.x, g.z);
       bounds.center.set(g.x, floor + (g.y ?? 0) + model.crown * 0.55, g.z);
       bounds.radius = model.crown * 1.05;
@@ -1218,6 +1259,7 @@ export function makeTroop(scene, foes) {
       rig.material.transparent = rig.veil < 0.99;
       rig.material.opacity = rig.material.transparent ? rig.veil : 1;
       body.castShadow = d < shadows;
+      if (g.fierce && g.act === "chase") fume(g, rig, floor, clear);
       if (rig.stone) {
         poseGolem(q, g, rig, dt, !was);
         settle(g, rig, q, dt, !was);
@@ -1234,6 +1276,7 @@ export function makeTroop(scene, foes) {
       mesh.visible = mesh.count > 0;
       if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
     }
+    if (puffs.count) puffs.instanceColor.needsUpdate = true;
     if (chips.count) chips.instanceColor.needsUpdate = true;
   }
   return {

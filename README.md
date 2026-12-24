@@ -24,6 +24,8 @@ Lantern Marsh is open from the start. Walk uphill toward the castle between the 
 
 Lanterns mark twelve cart-friendly boardwalks linking eight islands. Meet Reed by the boat, Iris at the stilt house and Luma at the glowing lotus. Approach a frog to see it leap onto a lily pad. After eight deliveries the residents can offer firewood, potions and flowers. The marsh is peaceful. The stilt house is still closed.
 
+Each territory and the castle hill has a cave mouth with a blue crystal over the arch. Walk in, with the cart if you like, to reach the deep roads. They mirror the land above at about half its size and all meet in a safe hall under the castle. The glowing main roads carry the courier and the cart 1.7 times as fast. A picture over each stairway shows where it leads: a crown, wheat, a pine, a mountain or a lotus. The red side caverns are lairs. Goblins and golems down here have violet eyes, notice the courier from further away, run faster, attack in pairs and follow him around corners. They still stop at the hall and at the stairways. The guide leads back up through the best way out when the goal is on the surface.
+
 Tap the courier while he's standing still to make him turn, grin and wave. He turns back on his own. Moving or starting an action interrupts the greeting.
 
 Walk up to residents or tap one to say hello. Tap again for a different response. While standing still on foot, the camera briefly zooms in so you can see their expression. Walk, drag the camera or start an action to return to the usual view. Try a roll near the children or watch the guards at the castle. The residents start their routines again when you reload.

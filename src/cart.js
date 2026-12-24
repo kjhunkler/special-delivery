@@ -98,7 +98,14 @@ export function makeCart() {
       cart.effort = 0;
       velocity = angular = 0;
     },
-    advance(p, dt, x, z) {
+    // Set the cart down somewhere else, still in hand if it was.
+    place(x, z, yaw) {
+      cart.x = x;
+      cart.z = z;
+      cart.yaw = targetYaw = yaw;
+      velocity = angular = 0;
+    },
+    advance(p, dt, x, z, pace = 1) {
       if (!cart.held) {
         cart.lift = Math.max(0, cart.lift - 5 * dt);
         return;
@@ -126,7 +133,7 @@ export function makeCart() {
           ? angleBetween(Math.atan2(x * sign, z * sign), cart.yaw)
           : 0;
       const grade = (ground(p.x, p.z) - ground(cart.x, cart.z)) / drawLength;
-      const power = cart.reversing ? 2.55 : 3.72;
+      const power = (cart.reversing ? 2.55 : 3.72) * pace;
       const target =
         input > 0.07
           ? sign *

@@ -2,6 +2,9 @@ import { ground, constrainWalls } from "../terrain.js";
 import { clearForest } from "../forest/woods.js";
 import { clearPeaks } from "../peaks/crags.js";
 import { clearSwamp } from "../swamp/marsh.js";
+import { clearCaves } from "../caves/cavern.js";
+import { clearMouths } from "../caves/portals.js";
+import { underground } from "../caves/map.js";
 import { clearFarm } from "./farm.js";
 
 // Origins are at the centre of the front wall, +Z faces the street.
@@ -55,7 +58,8 @@ for (const side of [-1, 1]) {
     lamp(s * 3.99, 20.82),
     lamp(s * 3.85, 4.31, Math.PI),
     tree(s * 10.89, east ? -23.91 : -25.55, east ? 2 : 0),
-    tree(s * 13.44, -30.67, 0),
+    // The way down to the deep roads takes the place on the west side.
+    tree(east ? 13.44 : -15.9, -30.67, 0),
     // Two lotus signs point right from Castle Road, then left to the arch.
     lamp(s * 4.46, -30.53, 0, east ? 1 : 0),
     east ? lamp(22.12, -27.55, -quarter, -1) : tree(-19.32, -29.49, 2),
@@ -125,6 +129,11 @@ const outward = (site, p) =>
   (p.x - site.x) * site.sin + (p.z - site.z) * site.cos;
 
 export function clearVillage(p, radius = 0.4) {
+  if (underground(p)) return clearCaves(p, radius);
+  clearLand(p, radius);
+  clearMouths(p, radius);
+}
+function clearLand(p, radius) {
   constrainWalls(p, radius);
   if (Math.abs(p.z) > 42 && Math.abs(p.z) > Math.abs(p.x)) {
     if (p.z < 0) clearSwamp(p, radius);

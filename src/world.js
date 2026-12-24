@@ -13,6 +13,10 @@ import { bounds as range } from "./peaks/trails.js";
 import { ground } from "./terrain.js";
 import { bounds } from "./village/acres.js";
 import { blocksView, keep } from "./village/layout.js";
+import { underground } from "./caves/map.js";
+import { blend, shade } from "./caves/zones.js";
+import { makeDepths } from "./caves/depths.js";
+import { makeMouths } from "./caves/mouths.js";
 
 export const scene = new T.Scene();
 scene.background = new T.Color(0x96dffa);
@@ -49,6 +53,10 @@ function rand() {
 function pick(colors) {
   return colors[Math.floor(rand() * colors.length)];
 }
+
+// Everything above ground. It rests while the courier is below.
+const surface = visibleGroup(scene);
+surface.name = "Surface";
 
 function mountain(parent, x, z, height, tint, variant) {
   // Use the same ridge for snow and exposed stone to avoid overlap.
@@ -117,8 +125,8 @@ function sky() {
     }),
   );
   skyDome.renderOrder = -1;
-  scene.add(skyDome);
-  const hills = group(scene);
+  surface.add(skyDome);
+  const hills = group(surface);
   for (let i = 0; i < 38; i++) {
     const a = i * 2.4,
       r = 68 + rand() * 17;
@@ -240,6 +248,26 @@ let shown = 0,
   lit = 0,
   misty = 0,
   risen = 0;
+// In the deep roads it is dark, with a soft light from straight above in
+// the colours of the place. The next mood on the surface starts afresh.
+const gloom = [
+  [scene.background, shade.fog],
+  [scene.fog.color, shade.fog],
+  [air.color, shade.sky],
+  [air.groundColor, shade.ground],
+  [sun.color, shade.sun],
+  [rim.color, shade.rim],
+];
+const dim = [0.0325, 1.75, 1.55, 0.7];
+const daylight = sun.shadow.intensity;
+function setGloom(p) {
+  shown = NaN;
+  blend(p.x, p.z, gloom);
+  levels.forEach(({ target, key }, i) => (target[key] = dim[i]));
+  sun.shadow.intensity = 0.55;
+  sun.target.position.set(p.x, 0, p.z);
+  sun.position.set(p.x - 5, 30, p.z + 4);
+}
 function setMood(p) {
   const k = dusk(p),
     glow = k ? k * 0.62 * warmth(p) : 0,
@@ -260,11 +288,12 @@ function setMood(p) {
   for (const { target, key, day, dim, crisp, mist } of levels)
     target[key] =
       day + (dim - day) * k + (crisp - day) * up + (mist - day) * fog;
+  sun.shadow.intensity = daylight;
   dome.material.color.copy(noon).lerp(night, k).lerp(lagoon, fog);
 }
 
 function district(build, inRange) {
-  const root = visibleGroup(scene);
+  const root = visibleGroup(surface);
   const update = build(root);
   return (p, camera, time, hauling) => {
     root.visible = inRange(p);
@@ -272,8 +301,8 @@ function district(build, inRange) {
   };
 }
 const dome = sky();
-const wallView = makeRamparts(scene);
-const castle = makeCastle(scene);
+const wallView = makeRamparts(surface);
+const castle = makeCastle(surface);
 const streetView = district(
   (root) => {
     const inlay = makePaving(root);
@@ -290,8 +319,18 @@ const farmView = district(makeFarm, (p) => p.x > -36 && Math.abs(p.z) < 46);
 const forestView = district(makeForest, (p) => p.x < -20 && Math.abs(p.z) < 46);
 const peakView = district(makePeaks, (p) => p.z > 20 && Math.abs(p.x) < 44);
 const swampView = district(makeSwamp, (p) => p.z < -21 && Math.abs(p.x) < 44);
+const mouths = makeMouths(scene);
+const depths = makeDepths(scene);
 
 export function updateStreet(p, camera, time = 0, hauling = false) {
+  const deep = underground(p);
+  surface.visible = !deep;
+  mouths(p, camera, time);
+  depths(p, camera, time);
+  if (deep) {
+    setGloom(p);
+    return;
+  }
   dome.position.copy(camera.position);
   // Keep a small shadow map centred on the streets around the courier.
   const floor = ground(p.x, p.z);
