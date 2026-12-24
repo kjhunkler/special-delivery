@@ -1,0 +1,481 @@
+import * as T from "three";
+import { bake, box, form, piece, rock } from "../model.js";
+import { ears } from "../head.js";
+import { portraitFace } from "./portrait-face.js";
+
+const gold = 0xffbc46,
+  ivory = 0xfff3d9;
+const sides = [-1, 1];
+const bead = new T.IcosahedronGeometry(1, 0);
+const point = new T.OctahedronGeometry(1);
+function tint(color, light) {
+  return new T.Color(color).multiplyScalar(light).getHex();
+}
+function curl(head, color, ...size) {
+  return piece(head, bead, color, ...size);
+}
+function band(head, color, y, height, r, depth = r * 0.93) {
+  return form(
+    head,
+    color,
+    [
+      [y - height / 2, r, depth],
+      [y + height / 2, r, depth],
+    ],
+    16,
+  );
+}
+
+// Crown with a lifted hairline at the front, tucked behind the ears.
+function hairline(head, { style, hair }) {
+  const light = tint(hair, 1.3);
+  const dark = tint(hair, 0.75);
+  const cap = form(
+    head,
+    dark,
+    [
+      [-0.215, 0.26, 0.255, -0.052],
+      [-0.118, 0.407, 0.386, -0.04],
+      [0.115, 0.45, 0.419, -0.022],
+      [0.319, 0.372, 0.357],
+      [0.427, 0.236, 0.219],
+      [0.453, 0],
+    ],
+    16,
+  );
+  const pos = cap.geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const fringe = T.MathUtils.smoothstep(pos.getZ(i), -0.22, 0.24);
+    pos.setY(
+      i,
+      pos.getY(i) + [0.39, 0.31, 0.14, 0, 0, 0][Math.floor(i / 16)] * fringe,
+    );
+  }
+  cap.geometry.computeVertexNormals();
+  for (const side of sides) {
+    rock(
+      head,
+      hair,
+      side * 0.391,
+      0.095,
+      0.128,
+      0.066,
+      0.175,
+      0.119,
+    ).rotation.x = -0.33;
+  }
+  // Draw the parting above the brows. On cropped hair, let the brim,
+  // coils or the headwrap form the hairline instead.
+  if (["plume", "wrap", "stubble", "curls", "puff"].includes(style)) return;
+  const short = ["peaked", "wizard", "toque", "straw"].includes(style);
+  const sweep = ["bun", "beard", "buns", "wreath"].includes(style) ? 1 : -1;
+  if (style === "bob") {
+    for (let i = -2; i <= 2; i++) {
+      rock(
+        head,
+        i % 2 ? hair : light,
+        i * 0.129,
+        0.295,
+        0.314 - i * i * 0.017,
+        0.134,
+        0.19,
+        0.119,
+      ).rotation.z = i * -0.16;
+    }
+    return;
+  }
+  for (const side of sides) {
+    const big = side === sweep;
+    const fringe = rock(
+      head,
+      big ? light : hair,
+      side * (big ? 0.135 : 0.23),
+      short ? 0.225 : 0.296,
+      short ? 0.29 : 0.286,
+      big ? 0.267 : 0.21,
+      short ? 0.079 : 0.152,
+      short ? 0.093 : 0.159,
+    );
+    fringe.rotation.order = "YXZ";
+    fringe.rotation.y = side * 0.42;
+    fringe.rotation.z = -side * (short ? 0.24 : 0.48);
+  }
+  if (!short)
+    rock(
+      head,
+      hair,
+      -0.045 * sweep,
+      0.38,
+      0.16,
+      0.27,
+      0.115,
+      0.229,
+    ).rotation.z = -0.21 * sweep;
+}
+
+function hairStyles(head, { style, hair, cloth, trim, accent }) {
+  const light = tint(hair, 1.32);
+  const dark = tint(hair, 0.68);
+  if (style === "curls" || style === "puff") {
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5;
+      const y = 0.203 + 0.105 * Math.cos(a) + Math.sin(i * 5) * 0.022;
+      curl(
+        head,
+        i % 3 ? hair : light,
+        0.35 * Math.sin(a),
+        y,
+        0.297 * Math.cos(a),
+        0.193,
+        0.2,
+        0.194,
+      );
+    }
+    rock(head, hair, 0, 0.393, -0.022, 0.395, 0.163, 0.35);
+    if (style === "puff") {
+      band(head, accent, 0.249, 0.073, 0.493).rotation.x = -0.25;
+      rock(head, cloth, 0.143, 0.468, -0.16, 0.237, 0.097, 0.245);
+      for (let i = 0; i < 5; i++) {
+        const a = i * Math.PI * 0.4;
+        curl(
+          head,
+          i % 2 ? hair : light,
+          0.183 + Math.sin(a) * 0.136,
+          0.625,
+          -0.16 + Math.cos(a) * 0.13,
+          0.22,
+          0.227,
+          0.22,
+        );
+      }
+    } else {
+      for (const side of sides)
+        curl(head, light, side * 0.156, 0.42, 0.11, 0.181, 0.205, 0.203);
+    }
+  }
+  if (style === "bun") {
+    rock(head, hair, 0, 0.348, -0.095, 0.399, 0.147, 0.311);
+    rock(head, trim, 0, 0.406, -0.219, 0.241, 0.12, 0.207);
+    rock(head, light, 0, 0.523, -0.281, 0.262, 0.207, 0.229);
+    box(head, 0x935026, 0, 0.486, -0.313, 0.729, 0.033, 0.032).rotation.z =
+      -0.26;
+    curl(head, accent, -0.35, 0.58, -0.313, 0.055, 0.055, 0.055);
+  }
+  if (style === "bob" || style === "wreath" || style === "braid") {
+    for (let i = -3; i <= 3; i++) {
+      const a = i * 0.497;
+      rock(
+        head,
+        i % 2 ? hair : dark,
+        0.385 * Math.sin(a),
+        -0.017,
+        -0.344 * Math.cos(a) - 0.052,
+        0.147,
+        0.324 + Math.cos(a) * 0.034,
+        0.149,
+      ).rotation.x = 0.17;
+    }
+    if (style === "bob") {
+      for (const side of sides)
+        rock(
+          head,
+          accent,
+          -0.351 + side * 0.086,
+          0.283 - side * 0.054,
+          0.3,
+          0.118,
+          0.108,
+          0.074,
+        ).rotation.z = 0.58;
+      curl(head, ivory, -0.351, 0.283, 0.374, 0.055, 0.055, 0.041);
+    }
+  }
+  if (style === "beard") {
+    form(
+      head,
+      dark,
+      [
+        [-0.48, 0, 0, 0.291],
+        [-0.42, 0.169, 0.107, 0.27],
+        [-0.314, 0.311, 0.221, 0.146],
+        [-0.228, 0.368, 0.224, 0.062],
+        [-0.19, 0.287, 0.17, 0.04],
+      ],
+      12,
+    );
+    for (let i = -2; i <= 2; i++) {
+      const j = Math.abs(i);
+      rock(
+        head,
+        i % 2 ? light : hair,
+        i * 0.113,
+        -0.385 + j * 0.049,
+        0.331 - j * 0.037,
+        0.098,
+        0.103,
+        0.086,
+      ).rotation.z = -i * 0.199;
+    }
+  }
+  for (const side of sides) {
+    if (style === "buns") {
+      rock(
+        head,
+        trim,
+        side * 0.359,
+        0.26,
+        -0.059,
+        0.092,
+        0.21,
+        0.207,
+      ).rotation.z = side * 0.69;
+      rock(head, hair, side * 0.456, 0.36, -0.085, 0.23, 0.222, 0.216);
+      rock(head, light, side * 0.514, 0.388, 0.022, 0.145, 0.12, 0.119);
+      curl(head, accent, side * 0.399, 0.275, 0.173, 0.082, 0.081, 0.069);
+    }
+    if (style === "braid") {
+      for (let i = 0; i < 5; i++) {
+        curl(
+          head,
+          i % 2 ? hair : light,
+          side * (0.452 - 0.01 * i),
+          -0.091 - i * 0.092,
+          0.009 + 0.026 * i,
+          0.127 - i * 0.011,
+          0.128,
+          0.108,
+        ).rotation.z = i % 2 ? 0.48 : -0.48;
+      }
+      curl(head, accent, side * 0.404, -0.422, 0.104, 0.093, 0.052, 0.102);
+    }
+    if (style === "beard")
+      rock(
+        head,
+        hair,
+        side * 0.346,
+        -0.143,
+        0.144,
+        0.081,
+        0.184,
+        0.122,
+      ).rotation.z = -side * 0.35;
+    if (["wrap", "bun", "feather", "puff"].includes(style)) {
+      curl(head, gold, side * 0.43, -0.122, 0.026, 0.041, 0.04, 0.04);
+      piece(
+        head,
+        point,
+        style === "bun" ? ivory : accent,
+        side * 0.43,
+        -0.199,
+        0.026,
+        0.05,
+        0.073,
+        0.052,
+      );
+    }
+  }
+}
+
+function headwear(head, { style, cloth, trim, accent }) {
+  const hat = (color, rings) => form(head, color, rings, 16);
+  const jewel = (color, y, z) =>
+    piece(head, point, color, 0, y, z, 0.069, 0.097, 0.038);
+  if (style === "plume" || style === "stubble") {
+    const steel = style === "plume" ? 0x7796c3 : 0x517794;
+    hat(steel, [
+      [0.166, 0.485, 0.449],
+      [0.337, 0.449, 0.405],
+      [0.49, 0.278, 0.277],
+      [0.554, 0],
+    ]);
+    band(head, trim, 0.173, 0.067, 0.493);
+    band(head, gold, 0.21, 0.03, 0.491);
+    jewel(gold, 0.244, 0.45);
+    for (const side of sides) {
+      rock(head, steel, side * 0.428, 0.04, -0.01, 0.083, 0.209, 0.233);
+      curl(head, accent, side * 0.458, 0.073, 0.161, 0.048, 0.048, 0.048);
+    }
+    if (style === "plume") {
+      rock(head, gold, 0, 0.541, -0.022, 0.101, 0.083, 0.097);
+      rock(head, 0xd42941, 0, 0.674, -0.158, 0.124, 0.156, 0.273).rotation.x =
+        0.34;
+      rock(head, 0xf54438, 0, 0.723, -0.36, 0.116, 0.109, 0.24).rotation.x =
+        -0.25;
+      rock(head, 0xaf253d, 0, 0.545, -0.534, 0.093, 0.224, 0.105).rotation.x =
+        0.54;
+    }
+  } else if (style === "wizard" || style === "straw") {
+    const straw = style === "straw";
+    hat(straw ? 0xe6a33a : trim, [
+      [0.219, 0.379],
+      [0.26, 0.679],
+      [0.303, 0.665],
+      [0.306, 0.416],
+    ]).rotation.x = -0.075;
+    if (straw) {
+      hat(0xffce61, [
+        [0.274, 0.445],
+        [0.472, 0.389],
+        [0.558, 0.305],
+        [0.558, 0],
+      ]);
+      band(head, cloth, 0.358, 0.113, 0.454, 0.454);
+      for (let i = 0; i < 4; i++)
+        curl(
+          head,
+          0xffe998,
+          0.293 + i * 0.041,
+          0.389 + i * 0.055,
+          0.343 - i * 0.013,
+          0.045,
+          0.067,
+          0.035,
+        ).rotation.z = -0.39;
+    } else {
+      hat(cloth, [
+        [0.268, 0.461],
+        [0.472, 0.364],
+        [0.651, 0.245, 0.243, -0.041],
+        [0.796, 0.171, 0.17, -0.151],
+        [0.894, 0.082, 0.161, -0.354],
+        [0.899, 0, 0, -0.543],
+      ]);
+      band(head, trim, 0.376, 0.106, 0.439, 0.439);
+      jewel(accent, 0.387, 0.457);
+      curl(head, gold, 0, 0.867, -0.528, 0.081, 0.082, 0.079);
+      for (const side of sides)
+        piece(
+          head,
+          point,
+          ivory,
+          0.127 * side,
+          side > 0 ? 0.491 : 0.557,
+          side > 0 ? 0.332 : 0.251,
+          0.039,
+          0.057,
+          0.041,
+        );
+    }
+  } else if (style === "toque") {
+    band(head, ivory, 0.317, 0.241, 0.473);
+    band(head, cloth, 0.238, 0.041, 0.48);
+    for (let i = 0; i < 7; i++) {
+      const a = (i * Math.PI * 2) / 7;
+      rock(
+        head,
+        i % 2 ? ivory : 0xffffff,
+        0.312 * Math.sin(a),
+        0.524,
+        0.281 * Math.cos(a),
+        0.239,
+        0.24,
+        0.226,
+      );
+    }
+    rock(head, ivory, 0, 0.611, -0.012, 0.335, 0.208, 0.321);
+  } else if (style === "peaked") {
+    hat(cloth, [
+      [0.18, 0.465, 0.421],
+      [0.335, 0.509, 0.491],
+      [0.473, 0.383, 0.364],
+      [0.499, 0],
+    ]);
+    band(head, trim, 0.254, 0.118, 0.49);
+    band(head, gold, 0.314, 0.023, 0.509, 0.493);
+    rock(head, trim, 0, 0.216, 0.365, 0.427, 0.041, 0.185);
+    box(head, gold, 0, 0.353, 0.486, 0.214, 0.142, 0.043);
+    box(head, ivory, 0, 0.353, 0.508, 0.172, 0.105, 0.017);
+    for (const side of sides)
+      box(
+        head,
+        0xbc4337,
+        0.042 * side,
+        0.367,
+        0.517,
+        0.099,
+        0.016,
+        0.011,
+      ).rotation.z = side * 0.555;
+  } else if (style === "feather") {
+    rock(head, cloth, -0.063, 0.351, -0.037, 0.55, 0.266, 0.484).rotation.z =
+      0.26;
+    band(head, trim, 0.257, 0.119, 0.465).rotation.z = 0.084;
+    band(head, gold, 0.303, 0.027, 0.478).rotation.z = 0.084;
+    for (let i = 0; i < 6; i++)
+      curl(
+        head,
+        i % 2 ? ivory : 0xffd485,
+        0.327 + i * 0.069,
+        0.413 + i * 0.066,
+        0.284 - i * 0.047,
+        0.12 - i * 0.009,
+        0.166 - i * 0.015,
+        0.048,
+      ).rotation.z = i % 2 ? -1.09 : -0.15;
+    rock(head, accent, 0.314, 0.315, 0.341, 0.088, 0.089, 0.07);
+  } else if (style === "wreath") {
+    band(head, 0x438652, 0.293, 0.075, 0.458);
+    for (let i = -2; i <= 2; i++) {
+      const a = i * 0.569;
+      const x = 0.435 * Math.sin(a),
+        z = 0.445 * Math.cos(a);
+      const y = 0.323 + (i % 2) * 0.047;
+      for (let j = 0; j < 5; j++) {
+        const b = j * Math.PI * 0.4;
+        const r = 0.066 * Math.sin(b);
+        piece(
+          head,
+          point,
+          i % 2 ? ivory : cloth,
+          x + r * Math.cos(a),
+          y + 0.066 * Math.cos(b),
+          z - r * Math.sin(a),
+          0.069,
+          0.075,
+          0.059,
+        );
+      }
+      curl(head, accent, x * 1.072, y, z * 1.072, 0.06, 0.056, 0.06);
+    }
+  } else if (style === "wrap") {
+    rock(head, cloth, 0, 0.323, -0.023, 0.574, 0.357, 0.516);
+    for (const side of sides) {
+      rock(
+        head,
+        side < 0 ? trim : cloth,
+        side * 0.085,
+        0.316,
+        0.041,
+        0.494,
+        0.151,
+        0.456,
+      ).rotation.z = side * 0.334;
+    }
+    jewel(gold, 0.29, 0.482);
+    piece(head, point, 0xfe474c, 0, 0.29, 0.503, 0.038, 0.061, 0.033);
+  }
+}
+
+export function makePortrait(head, person) {
+  ears(head, person.skin);
+  for (const ear of head.children) {
+    if (ear.userData.tint !== person.skin)
+      ear.userData.tint = tint(person.skin, 0.77);
+  }
+  piece(
+    head,
+    point,
+    tint(person.skin, 0.9),
+    0,
+    -0.087,
+    0.373,
+    0.04,
+    0.032,
+    0.036,
+  );
+  hairline(head, person);
+  hairStyles(head, person);
+  headwear(head, person);
+  bake(head);
+  return portraitFace(head, person);
+}

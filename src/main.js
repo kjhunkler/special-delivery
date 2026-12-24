@@ -9,6 +9,7 @@ import { save, start } from "./save.js";
 import { ground } from "./terrain.js";
 import { makeCart } from "./cart.js";
 import { makeHandcart } from "./handcart.js";
+import { makeTownsfolk } from "./folk/townsfolk.js";
 const $ = (q) => document.querySelector(q),
   canvas = $("canvas"),
   dialog = $("dialog"),
@@ -35,6 +36,7 @@ const p = new T.Vector3(),
   keys = new Set(),
   pointers = new Map();
 const motion = makeMotion(p, cart);
+const townsfolk = makeTownsfolk(scene, camera, p, motion, cart);
 let lastMode;
 function updatePrimary() {
   const mode = motion.primary;
@@ -64,6 +66,7 @@ function greetIfTouched(e) {
       .some(({ object }) => object.visible && object.parent.visible)
   )
     motion.greet(orbit.yaw);
+  else townsfolk.tap(picker);
 }
 let dx = 0,
   dy = 0;
@@ -122,6 +125,7 @@ window.onpointermove = (e) => {
   v.distance = Math.max(v.distance, Math.hypot(x, y));
   if (v.type === "camera") {
     if (v.distance < 6) return;
+    townsfolk.cancel();
     orbit.orbit(x, y);
     v.x = e.clientX;
     v.y = e.clientY;
@@ -200,6 +204,7 @@ function frame(t) {
   const elevation = ground(p.x, p.z);
   rig.hero.position.set(p.x, elevation + p.y, p.z);
   orbit.update(p, dt, elevation, cart.lift);
+  townsfolk.update(dt);
   updateStreet(p, camera, motion.state.time);
   const grips = drawCart(
     cart,

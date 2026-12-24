@@ -1,0 +1,646 @@
+import { OctahedronGeometry, SphereGeometry } from "three";
+import { bake, box, cone, form, group, piece } from "../model.js";
+import { letter, mount, panel } from "../village/details.js";
+
+const cream = 0xffedc6,
+  brass = 0xffbc42,
+  brown = 0x7d4028,
+  hide = 0x552a23,
+  steel = 0x96b9cf,
+  iron = 0x40506b;
+const sides = [-1, 1];
+const sphere = new SphereGeometry(1, 8, 4);
+const jewel = new OctahedronGeometry();
+const bead = (part, tint, ...dims) => piece(part, sphere, tint, ...dims);
+const gem = (part, tint, ...dims) => piece(part, jewel, tint, ...dims);
+
+// Same articulation and sole contact points as the courier. The mitten and
+// thumb move with the forearm so a wave only needs two animated meshes.
+function limbPair(
+  root,
+  torso,
+  side,
+  { role, skin, trim, cloth, accent, style },
+) {
+  const guard = role === "guard",
+    smith = role === "smith",
+    child = role === "child",
+    puff =
+      ["elder", "florist", "tailor", "baker", "bard"].includes(role) ||
+      style === "buns";
+  const hip = group(root, side * 0.158, -0.17, 0);
+  const knee = group(hip, 0, -0.326, 0);
+  const ankle = group(knee, 0, -0.297, 0);
+  const pants = role === "post" ? cream : trim;
+  form(
+    hip,
+    pants,
+    [
+      [-0.4, 0],
+      [-0.34, 0.116, 0.129],
+      [-0.21, 0.13, 0.124],
+      [-0.098, 0.125, 0.084],
+      [0.02, 0.129, 0.09],
+    ],
+    8,
+  );
+  const top = child ? -0.18 : -0.073;
+  form(
+    knee,
+    child ? cream : pants,
+    [
+      [top - 0.045, 0.106],
+      [0, 0.12, 0.124],
+      [0.094, 0.058],
+    ],
+    8,
+  );
+  form(
+    knee,
+    guard ? iron : brown,
+    [
+      [-0.33, 0.117],
+      [top - 0.035, 0.128],
+      [top, 0.14],
+      [top, 0.096],
+    ],
+    8,
+  );
+  form(
+    knee,
+    guard ? brass : child ? accent : hide,
+    [
+      [top - 0.067, 0.136],
+      [top - 0.006, 0.144],
+    ],
+    8,
+  );
+  form(
+    ankle,
+    0x382331,
+    [
+      [-0.128, 0, 0, 0.047],
+      [-0.128, 0.144, 0.203, 0.047],
+      [-0.079, 0.148, 0.207, 0.047],
+    ],
+    8,
+  );
+  form(
+    ankle,
+    guard ? steel : child ? trim : 0x8c4929,
+    [
+      [-0.081, 0.145, 0.205, 0.047],
+      [0.004, 0.143, 0.192, 0.046],
+      [0.073, 0.112, 0.127],
+      [0.076, 0],
+    ],
+    8,
+  );
+  box(
+    ankle,
+    guard ? iron : hide,
+    0,
+    0.019,
+    0.143,
+    0.192,
+    0.046,
+    0.074,
+  ).rotation.x = 0.47;
+  box(ankle, brass, 0, 0.028, 0.182, 0.071, 0.049, 0.028).rotation.x = 0.47;
+
+  const shoulder = group(torso, side * 0.351, 0.199, 0);
+  const elbow = group(shoulder, 0, -0.284, 0);
+  const hand = group(elbow, 0, -0.252, 0);
+  const upper = guard ? steel : puff || role === "farmer" ? cream : cloth;
+  const radius = guard ? 0.183 : puff ? 0.166 : 0.137;
+  form(
+    shoulder,
+    upper,
+    [
+      [-0.29, 0.095],
+      [-0.2, puff ? 0.141 : 0.125],
+      [-0.076, radius],
+      [0.044, radius * 0.82],
+      [0.083, 0],
+    ],
+    8,
+  );
+  const edge = guard ? -0.11 : -0.2;
+  form(
+    shoulder,
+    guard ? brass : puff ? cloth : trim,
+    [
+      [edge - 0.056, guard ? 0.165 : 0.123],
+      [edge, guard ? 0.182 : puff ? 0.149 : 0.134],
+    ],
+    8,
+  );
+  if (guard || role === "post")
+    gem(
+      shoulder,
+      guard ? cloth : brass,
+      side * radius,
+      -0.008,
+      0,
+      0.032,
+      0.052,
+      0.055,
+    );
+  const gloves = guard || smith;
+  const sleeve = role === "mage" || role === "elder" || role === "post";
+  form(
+    elbow,
+    gloves ? hide : sleeve ? cloth : skin,
+    [
+      [-0.25, sleeve ? 0.133 : 0.086],
+      [-0.047, 0.102],
+      [0.02, 0.095],
+      [0.076, 0],
+    ],
+    8,
+  );
+  if (!child)
+    form(
+      elbow,
+      guard ? steel : smith ? brown : accent,
+      [
+        [-0.216, sleeve ? 0.14 : 0.104],
+        [gloves ? -0.073 : -0.169, gloves || sleeve ? 0.133 : 0.108],
+      ],
+      8,
+    );
+  bead(elbow, gloves ? hide : skin, 0, -0.278, 0, 0.105, 0.131, 0.114);
+  bead(
+    elbow,
+    gloves ? hide : skin,
+    -side * 0.072,
+    -0.257,
+    0.066,
+    0.059,
+    0.075,
+    0.06,
+  );
+  for (const joint of [hip, knee, ankle, shoulder, elbow]) bake(joint);
+  return { hip, knee, ankle, shoulder, elbow, hand };
+}
+
+function bow(part, tint, x, y, z) {
+  for (const s of sides) {
+    gem(
+      part,
+      tint,
+      x + s * 0.086,
+      y + 0.016,
+      z,
+      0.108,
+      0.085,
+      0.062,
+    ).rotation.z = s * 0.82;
+    box(
+      part,
+      tint,
+      x + s * 0.056,
+      y - 0.062,
+      z,
+      0.059,
+      0.141,
+      0.031,
+    ).rotation.z = s * 0.55;
+  }
+  gem(part, brass, x, y, z, 0.058, 0.064, 0.073);
+}
+
+function bib(o, tint, pin) {
+  form(
+    o,
+    tint,
+    [
+      [-0.298, 0, 0, 0.222],
+      [-0.298, 0.253, 0.111, 0.235],
+      [-0.092, 0.203, 0.086, 0.167],
+      [0.015, 0.145, 0.077, 0.157],
+      [0.153, 0.162, 0.093, 0.152],
+      [0.154, 0, 0, 0.15],
+    ],
+    10,
+  );
+  for (const s of sides) {
+    box(o, tint, s * 0.136, 0.206, 0.174, 0.071, 0.213, 0.043).rotation.z =
+      -s * 0.23;
+    gem(o, pin, s * 0.119, 0.122, 0.213, 0.031, 0.032, 0.022);
+  }
+}
+
+function pannier(o, bread) {
+  form(
+    o,
+    0xb8692d,
+    [
+      [-0.247, 0, 0, -0.31],
+      [-0.235, 0.232, 0.127, -0.31],
+      [0.117, 0.29, 0.181, -0.31],
+    ],
+    10,
+  );
+  for (const y of [-0.178, -0.078, 0.022, 0.116]) {
+    const w = 0.279 + y * 0.16;
+    form(
+      o,
+      0xf3ad46,
+      [
+        [y - 0.028, w, w - 0.107, -0.31],
+        [y, w + 0.006, w - 0.101, -0.31],
+      ],
+      10,
+    );
+  }
+  for (const s of [-1, 0, 1]) {
+    const x = 0.159 * s;
+    if (bread) {
+      bead(
+        o,
+        0xe07e21,
+        x,
+        0.141,
+        -0.365,
+        0.09,
+        s ? 0.232 : 0.301,
+        0.101,
+      ).rotation.z = -s * 0.24;
+      for (const y of [0.183, 0.254])
+        box(o, 0xffd584, x * 1.09, y, -0.449, 0.105, 0.027, 0.018).rotation.z =
+          -0.37;
+    } else {
+      bead(o, s ? 0xff8221 : 0xffaf23, x, 0.102, -0.357, 0.102, 0.147, 0.098);
+      for (const a of sides)
+        gem(
+          o,
+          a > 0 ? 0x68b52d : 0x378545,
+          x + 0.042 * a,
+          0.293,
+          -0.357,
+          0.064,
+          s ? 0.114 : 0.164,
+          0.054,
+        ).rotation.z = -0.56 * a;
+    }
+  }
+}
+
+function badge(o, tint, x, y, z) {
+  for (const s of sides) {
+    gem(o, cream, x + s * 0.091, y + 0.014, z, 0.098, 0.042, 0.023).rotation.z =
+      s * 0.34;
+  }
+  gem(o, brass, x, y, z, 0.088, 0.115, 0.047);
+  gem(o, tint, x, y, z + 0.024, 0.049, 0.072, 0.033);
+}
+
+function shield(o, { trim, cloth, accent }) {
+  mount(o, 0, -0.026, -0.231, Math.PI, (back) => {
+    for (const [r, tint, z] of [
+      [0.349, brass, 0],
+      [0.311, trim, 0.042],
+      [0.277, cloth, 0.048],
+    ])
+      panel(
+        back,
+        tint,
+        [
+          [0, -r * 1.1],
+          [-r * 0.85, -r * 0.434],
+          [-r, r * 0.69],
+          [0, r * 0.958],
+          [r, r * 0.69],
+          [r * 0.85, -r * 0.434],
+        ],
+        z,
+        z ? 0.01 : 0.05,
+      );
+    badge(back, accent, 0, 0.032, 0.069);
+  });
+}
+
+function lute(o) {
+  bead(o, 0x864423, -0.105, -0.121, -0.304, 0.216, 0.246, 0.119);
+  bead(o, 0xf5b849, -0.105, -0.121, -0.39, 0.199, 0.223, 0.05);
+  box(o, hide, 0.112, 0.101, -0.409, 0.092, 0.54, 0.065).rotation.z = -0.77;
+  box(o, 0xbb6528, 0.326, 0.316, -0.412, 0.135, 0.161, 0.052).rotation.z =
+    -0.77;
+  for (const s of sides)
+    box(
+      o,
+      cream,
+      0.327 + 0.027 * s,
+      0.319 + 0.027 * s,
+      -0.412,
+      0.224,
+      0.029,
+      0.023,
+    ).rotation.z = -0.77;
+  bead(o, hide, -0.091, -0.1, -0.435, 0.07, 0.07, 0.019);
+  for (const s of sides)
+    box(
+      o,
+      cream,
+      0.053 + 0.012 * s,
+      0.044 - 0.012 * s,
+      -0.455,
+      0.008,
+      0.703,
+      0.01,
+    ).rotation.z = -0.77;
+}
+
+function wardrobe(o, person) {
+  const { role, style, cloth, trim, accent } = person;
+  const skirt =
+    ["florist", "elder", "mage", "tailor"].includes(role) || style === "buns";
+  // Leave room for the knees as the walking foot lifts under the hem.
+  const hem = skirt ? -0.371 : -0.272;
+  const w = skirt ? 0.433 : 0.367;
+  const d = skirt ? 0.376 : 0.273;
+  const forward = role === "elder" ? 0.112 : skirt ? 0.052 : 0.041;
+  form(
+    o,
+    cloth,
+    [
+      [hem, 0],
+      [hem, w, d, forward],
+      [-0.079, 0.296, 0.202],
+      [0.159, 0.341, 0.225],
+      [0.248, 0.299, 0.201],
+      [0.371, 0.158, 0.154],
+    ],
+    12,
+  );
+  form(
+    o,
+    trim,
+    [
+      [hem - 0.002, w + 0.005, d + 0.005, forward],
+      [hem + 0.076, w - 0.021, d - (skirt ? 0.039 : 0.023), forward * 0.73],
+    ],
+    12,
+  );
+  form(
+    o,
+    accent,
+    [
+      [hem + 0.039, w - 0.003, d - (skirt ? 0.012 : 0.006), forward * 0.9],
+      [hem + 0.056, w - 0.008, d - (skirt ? 0.022 : 0.011), forward * 0.85],
+    ],
+    12,
+  );
+
+  const apron =
+    ["baker", "smith", "potter", "farmer"].includes(role) || style === "bob";
+  if (!apron) {
+    form(
+      o,
+      role === "guard" || role === "post" ? hide : trim,
+      [
+        [-0.155, 0.346, skirt ? 0.255 : 0.248, 0.011],
+        [-0.048, 0.324, 0.227],
+      ],
+      12,
+    );
+    box(o, brass, 0, -0.095, 0.244, 0.143, 0.088, 0.038).rotation.x = -0.26;
+    box(o, trim, 0, -0.095, 0.264, 0.089, 0.043, 0.014).rotation.x = -0.26;
+  }
+  form(
+    o,
+    role === "guard" ? iron : accent,
+    [
+      [0.214, 0.221, 0.22],
+      [0.302, 0.33, 0.258],
+      [0.371, 0.227, 0.19],
+      [0.374, 0],
+    ],
+    10,
+  );
+
+  switch (role) {
+    case "baker":
+      bib(o, cream, trim);
+      bow(o, accent, 0, 0.217, 0.249);
+      box(o, accent, 0, -0.122, 0.266, 0.208, 0.095, 0.029).rotation.x = -0.32;
+      box(o, trim, 0, -0.092, 0.273, 0.213, 0.025, 0.01);
+      pannier(o, true);
+      break;
+    case "farmer":
+      bib(o, trim, brass);
+      box(o, brown, -0.028, 0.018, 0.226, 0.155, 0.073, 0.026);
+      pannier(o, false);
+      break;
+    case "guard":
+      badge(o, trim, 0, 0.078, 0.224);
+      shield(o, person);
+      break;
+    case "post":
+      for (const s of sides) {
+        for (const y of [0.015, 0.116])
+          gem(o, brass, s * 0.102, y, 0.211, 0.031, 0.034, 0.022);
+      }
+      bow(o, accent, 0, 0.228, 0.24);
+      mount(o, 0, -0.05, -0.295, Math.PI, (pack) => {
+        box(pack, brown, 0, 0, 0, 0.572, 0.436, 0.192);
+        box(pack, hide, 0, 0.115, 0.103, 0.596, 0.216, 0.041);
+        letter(pack, 0, 0, 0.137, 0.39);
+      });
+      break;
+    case "florist":
+      bow(o, accent, 0, -0.115, -0.266);
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        gem(
+          o,
+          cream,
+          0.065 * Math.sin(a),
+          0.092 + 0.065 * Math.cos(a),
+          0.229,
+          0.044,
+          0.072,
+          0.032,
+        ).rotation.z = -a;
+      }
+      bead(o, brass, 0, 0.092, 0.25, 0.048, 0.048, 0.032);
+      break;
+    case "mage":
+      for (const s of sides) {
+        box(
+          o,
+          accent,
+          s * 0.079,
+          -0.237,
+          0.328,
+          0.031,
+          0.301,
+          0.025,
+        ).rotation.x = -0.612;
+        gem(o, brass, s * 0.192, -0.251, 0.301, 0.041, 0.073, 0.03);
+      }
+      badge(o, accent, 0, 0.155, 0.231);
+      box(o, brown, 0, -0.056, -0.336, 0.427, 0.531, 0.155);
+      box(o, trim, 0, -0.056, -0.421, 0.373, 0.484, 0.035);
+      gem(o, brass, 0, -0.056, -0.435, 0.119, 0.182, 0.025);
+      gem(o, accent, 0, -0.056, -0.453, 0.087, 0.124, 0.021);
+      break;
+    case "bard":
+      bow(o, accent, 0, 0.189, 0.241);
+      box(o, brown, 0.009, 0.064, 0.214, 0.069, 0.568, 0.031).rotation.z =
+        1.007;
+      lute(o);
+      break;
+    case "smith":
+      bib(o, brown, brass);
+      form(
+        o,
+        hide,
+        [
+          [-0.146, 0.353, 0.281],
+          [-0.041, 0.32, 0.26],
+        ],
+        10,
+      );
+      box(o, brass, 0, -0.095, 0.273, 0.141, 0.081, 0.026);
+      box(o, brown, -0.029, -0.072, -0.269, 0.076, 0.753, 0.076).rotation.z =
+        -0.585;
+      box(o, iron, 0.13, 0.171, -0.29, 0.382, 0.151, 0.153).rotation.z = -0.585;
+      for (const s of sides)
+        box(
+          o,
+          steel,
+          0.13 + 0.17 * s,
+          0.171 - 0.112 * s,
+          -0.29,
+          0.06,
+          0.18,
+          0.178,
+        ).rotation.z = -0.585;
+      break;
+    case "child":
+      if (style === "bob") {
+        bib(o, trim, brass);
+        gem(o, accent, 0, 0.026, 0.24, 0.071, 0.086, 0.028);
+      } else if (style === "buns") {
+        bow(o, accent, 0, 0.174, 0.239);
+        bow(o, cream, 0, -0.101, -0.26);
+      } else {
+        for (const y of [0.012, 0.126])
+          form(
+            o,
+            cream,
+            [
+              [y, 0.317 + 0.18 * y, 0.223 + y * 0.083],
+              [y + 0.049, 0.328 + y * 0.18, 0.228 + y * 0.083],
+            ],
+            12,
+          );
+      }
+      break;
+    case "elder":
+      form(
+        o,
+        trim,
+        [
+          [0.098, 0.357, 0.251],
+          [0.209, 0.382, 0.259],
+          [0.31, 0.265, 0.197],
+        ],
+        12,
+      );
+      for (let i = -3; i <= 3; i++) {
+        const a = i * 0.31;
+        gem(
+          o,
+          cream,
+          0.357 * Math.sin(a),
+          0.122 + 0.051 * Math.abs(a),
+          0.258 * Math.cos(a),
+          0.038,
+          0.039,
+          0.038,
+        );
+      }
+      gem(o, accent, 0, 0.097, 0.274, 0.055, 0.071, 0.042);
+      break;
+    case "tailor":
+      for (const s of sides) {
+        box(o, cream, s * 0.144, 0.046, 0.207, 0.062, 0.437, 0.02);
+        for (let i = 0; i < 7; i++)
+          box(o, hide, s * 0.131, 0.219 - i * 0.056, 0.22, 0.032, 0.012, 0.006);
+        cone(o, brass, s * 0.182, -0.131, 0.192, 0.063, 0.139, 1, 8);
+        cone(
+          o,
+          s < 0 ? accent : 0xb22941,
+          s * 0.182,
+          -0.131,
+          0.192,
+          0.067,
+          0.095,
+          1,
+          8,
+        );
+      }
+      break;
+    case "merchant": {
+      const sash = form(
+        o,
+        accent,
+        [
+          [0.052, 0.35, 0.235],
+          [0.136, 0.358, 0.243],
+        ],
+        12,
+      ).geometry;
+      const p = sash.attributes.position;
+      for (let i = 0; i < p.count; i++)
+        p.setY(i, p.getY(i) - 0.346 * p.getX(i));
+      sash.computeVertexNormals();
+      gem(o, brass, 0.079, 0.067, 0.244, 0.056, 0.071, 0.035);
+      bead(o, brown, -0.227, -0.183, 0.209, 0.118, 0.13, 0.092);
+      cone(o, brass, -0.227, -0.085, 0.209, 0.063, 0.032, 1, 8);
+      gem(o, brass, -0.227, -0.179, 0.293, 0.056, 0.071, 0.021);
+      break;
+    }
+    case "potter":
+      bib(o, cream, brown);
+      bow(o, trim, 0, -0.12, -0.233);
+      for (const [x, y, z, size] of [
+        [-0.066, 0.021, 0.237, 0.047],
+        [0.106, -0.103, 0.249, 0.05],
+        [0.037, -0.161, 0.274, 0.019],
+      ])
+        bead(o, 0xc46532, x, y, z, size, size * 1.14, 0.021);
+      form(
+        o,
+        0xb34d25,
+        [
+          [-0.227, 0, 0, -0.302],
+          [-0.214, 0.127, 0.127, -0.302],
+          [-0.083, 0.198, 0.198, -0.302],
+          [0.039, 0.18, 0.18, -0.302],
+          [0.104, 0.097, 0.097, -0.302],
+          [0.183, 0.129, 0.129, -0.302],
+          [0.183, 0.078, 0.078, -0.302],
+        ],
+        10,
+      );
+      cone(o, accent, 0, -0.044, -0.302, 0.199, 0.06, 0.96, 10);
+      cone(o, hide, 0, 0.148, -0.302, 0.092, 0.039, 1, 10);
+      break;
+  }
+}
+
+export function makeOutfit(parent, person) {
+  const hero = group(parent);
+  hero.scale.set(person.width * person.scale, person.scale, person.scale);
+  const root = group(hero, 0, 0.94);
+  const torso = group(root);
+  const head = group(torso, 0, 0.674, 0.02);
+  wardrobe(torso, person);
+  bake(torso);
+  const limbs = sides.map((s) => limbPair(root, torso, s, person));
+  return { hero, root, torso, head, limbs };
+}

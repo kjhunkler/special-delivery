@@ -6,6 +6,8 @@ New players start beside the market cart. Follow the clock tower uphill to the c
 
 Tap the courier while he's standing still to make him turn, grin and wave. He turns back on his own. Moving or starting an action interrupts the greeting.
 
+Walk up to residents or tap one to say hello. Tap again for a different response. While standing still on foot, the camera briefly zooms in so you can see their expression. Walk, drag the camera or start an action to return to the usual view. Try a roll near the children or watch the guards at the castle. The residents start their routines again when you reload.
+
 Drag anywhere on the left to walk. Drag empty space on the right to orbit. Jump with the arrow, roll with the loop, tap the sword to practice swings or pull and release to aim. Open the satchel for optional email login. On desktop use WASD, Space, left Shift, J and B. In iPad Safari choose Share → Add to Home Screen for the standalone view.
 
 Walk to the cart and tap the green hand to take the handles. Move forward to pull or back up to push. The amber hand parks it. While hauling, both hands are occupied and jump and roll are disabled.
