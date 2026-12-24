@@ -1,85 +1,123 @@
 import { clearVillage } from "./village/layout.js";
 import { rail } from "./village/farm.js";
 import { distance } from "./delivery.js";
+import { bounds as acres } from "./village/acres.js";
+import { bounds as forest } from "./forest/trails.js";
+import { bounds as peaks } from "./peaks/trails.js";
+import { bounds as marsh } from "./swamp/trails.js";
 
-// A small walking map uses the very same footprints as the courier. The
-// low rail is a jump on foot. The cart gets a wider route around its ends.
-const key = (x, z) => x + 512 * z;
-// Every destination shares one record of which cells are clear.
-const cells = [new Map(), new Map()];
-function clear(x, z, cart) {
-  const known = cells[+cart],
-    id = key(x, z);
-  if (!known.has(id)) known.set(id, open(x, z, cart));
-  return known.get(id);
-}
+// One cell per world unit plus a closed border. Each destination keeps
+// just one byte per cell pointing back towards it. Both the search queue
+// and the two clearance maps are shared across all cached destinations.
+const left = forest.west - 1,
+  top = marsh.north - 1;
+const width = acres.east - left + 2;
+const size = width * (peaks.south - top + 2);
+const key = (x, z) => (z - top) * width + (x - left);
+const queue = new Uint32Array(size);
+const cells = [new Int8Array(size), new Int8Array(size)];
+const steps = [
+  1,
+  -1,
+  width,
+  -width,
+  width + 1,
+  1 - width,
+  width - 1,
+  -width - 1,
+];
+const end = steps.length + 1;
+const sample = { x: 0, y: 0, z: 0 };
 function open(x, z, cart) {
-  const p = { x, z, y: !cart && Math.abs(x - rail.x) < 1 ? 1 : 0 };
-  clearVillage(p, cart ? 1.13 : 0.57);
-  return x === p.x && z === p.z;
+  sample.x = x;
+  sample.z = z;
+  sample.y = !cart && Math.abs(x - rail.x) < 1 ? 1 : 0;
+  clearVillage(sample, cart ? 1.13 : 0.57);
+  return x === sample.x && z === sample.z;
+}
+function flood(goal, cart) {
+  const known = cells[+cart],
+    direction = new Uint8Array(size);
+  queue[0] = key(Math.round(goal.x), Math.round(goal.z));
+  direction[queue[0]] = end;
+  let count = 1;
+  for (let head = 0; head < count; head++) {
+    const from = queue[head];
+    for (let i = 0; i < steps.length; i++) {
+      const id = from + steps[i];
+      if (direction[id] || known[id] === -1) continue;
+      // Orthogonal neighbours are visited first, so both sides of each
+      // diagonal are known. Never take a shortcut through a corner.
+      if (
+        i >= 4 &&
+        (!direction[from + steps[(i - 4) >> 1]] ||
+          !direction[from + steps[2 + (i & 1)]])
+      )
+        continue;
+      if (!known[id]) {
+        known[id] = open(
+          left + (id % width),
+          top + Math.floor(id / width),
+          cart,
+        )
+          ? 1
+          : -1;
+        if (known[id] === -1) continue;
+      }
+      direction[id] = i + 1;
+      queue[count++] = id;
+    }
+  }
+  return direction;
 }
 
 export function makeRoute(goal, cart = false) {
-  const paths = new Map();
-  const queue = [{ x: Math.round(goal.x), z: Math.round(goal.z), next: null }];
-  paths.set(key(queue[0].x, queue[0].z), queue[0]);
-  const steps = [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-    [1, 1],
-    [1, -1],
-    [-1, 1],
-    [-1, -1],
-  ];
-  for (let i = 0; i < queue.length; i++) {
-    const next = queue[i];
-    for (const [dx, dz] of steps) {
-      const x = next.x + dx,
-        z = next.z + dz;
-      const id = key(x, z);
-      if (paths.has(id)) continue;
-      if (!clear(x, z, cart)) {
-        paths.set(id, null);
-        continue;
-      }
-      if (dx && dz && (!clear(x, next.z, cart) || !clear(next.x, z, cart)))
-        continue;
-      const cell = { x, z, next };
-      paths.set(id, cell);
-      queue.push(cell);
-    }
-  }
-
-  function straight(p, q) {
-    const n = Math.ceil(distance(p, q) * 2);
+  let direction, lastX, lastZ, lastAim;
+  function straight(p, x, z) {
+    const dx = x - p.x,
+      dz = z - p.z;
+    const n = Math.ceil(Math.hypot(dx, dz) * 2);
     for (let j = 2; j < n; j++) {
-      if (!open(p.x + ((q.x - p.x) * j) / n, p.z + ((q.z - p.z) * j) / n, cart))
-        return false;
+      if (!open(p.x + (dx * j) / n, p.z + (dz * j) / n, cart)) return false;
     }
     return true;
   }
-  // Aim down clear stretches instead of zigzagging between grid centres.
-  return (p) => {
-    if (straight(p, goal)) return goal;
+  function find(p) {
+    if (distance(p, goal) < 2 || straight(p, goal.x, goal.z)) return goal;
+    direction ??= flood(goal, cart);
     const x = Math.round(p.x),
       z = Math.round(p.z);
-    let best = paths.get(key(x, z));
-    if (!best) {
+    let best = key(x, z);
+    if (!direction[best]) {
+      let nearest = Infinity;
       for (let dx = -3; dx <= 3; dx++)
         for (let dz = -3; dz <= 3; dz++) {
-          const cell = paths.get(key(x + dx, z + dz));
-          if (cell && (!best || distance(p, cell) < distance(p, best)))
-            best = cell;
+          const id = key(x + dx, z + dz);
+          if (!direction[id]) continue;
+          const d = (p.x - x - dx) ** 2 + (p.z - z - dz) ** 2;
+          if (d < nearest) {
+            best = id;
+            nearest = d;
+          }
         }
+      if (nearest === Infinity) return goal;
     }
-    if (!best || distance(p, goal) < 2) return goal;
-    for (let i = 0; i < 11 && best.next; i++) {
-      const q = best.next;
-      if (!straight(p, q)) return best;
-      best = q;
+    for (let i = 0; i < 11 && direction[best] !== end; i++) {
+      const id = best - steps[direction[best] - 1];
+      if (!straight(p, left + (id % width), top + Math.floor(id / width)))
+        break;
+      best = id;
     }
-    return best.next ? best : goal;
+    return direction[best] === end
+      ? goal
+      : { x: left + (best % width), z: top + Math.floor(best / width) };
+  }
+  return (p) => {
+    if (p.x !== lastX || p.z !== lastZ) {
+      lastX = p.x;
+      lastZ = p.z;
+      lastAim = find(p);
+    }
+    return lastAim;
   };
 }

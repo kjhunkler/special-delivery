@@ -1,5 +1,5 @@
 import * as T from "three";
-import { bake, box, cone, group, piece, rock } from "./model.js";
+import { bake, box, cone, group, piece, rock, visibleGroup } from "./model.js";
 import { makeCastle } from "./castle.js";
 import { makeStreet } from "./village/street.js";
 import { makeRamparts } from "./village/ramparts.js";
@@ -7,6 +7,8 @@ import { makePaving } from "./village/paving.js";
 import { makeFarm } from "./village/farm.js";
 import { makeForest, dusk, warmth } from "./forest/forest.js";
 import { altitude, makePeaks } from "./peaks/peaks.js";
+import { makeSwamp } from "./swamp/swamp.js";
+import { bounds as marsh } from "./swamp/trails.js";
 import { bounds as range } from "./peaks/trails.js";
 import { ground } from "./terrain.js";
 import { bounds } from "./village/acres.js";
@@ -120,13 +122,12 @@ function sky() {
   for (let i = 0; i < 38; i++) {
     const a = i * 2.4,
       r = 68 + rand() * 17;
-    // The peaks on three sides stand back in a shallow arc behind the
-    // farmland, the forest and the mountain paths, near enough for the
-    // camera's far plane to keep them whole.
+    // Keep the mountains clear of all four playable regions.
     let x = r * Math.sin(a),
       z = r * Math.cos(a);
     if (Math.abs(x) > 38) x = Math.sign(x) * (116 + (Math.abs(x) - 38) * 0.17);
     else if (z > 0) z = range.south + 25 + (z - 56) * 0.17;
+    else z = marsh.north - 25 + (z + 56) * 0.17;
     const h = 18 + rand() * 17;
     mountain(
       hills,
@@ -164,9 +165,8 @@ function sky() {
       i + 38,
     );
   }
-  // Close the horizon beyond the walls. Roads continue through the three
-  // gates and into a ring of pines below the mountains.
-  box(hills, 0x7cb644, 0, -0.33, 20, 435, 0.56, 280);
+  // The marsh water lies just below the raised boardwalk.
+  box(hills, 0x7cb644, 0, -0.65, 0, 435, 0.56, 320);
   // The road to the mountains, as seen from town before those appear.
   box(hills, 0xf2d398, 0, -0.045, 60, 4.4, 0.015, 32);
   for (let i = 0; i < 336; i++) {
@@ -176,6 +176,7 @@ function sky() {
       z = r * Math.sin(a);
     if (
       Math.abs(z) < 3.9 ||
+      (z < -36 && Math.abs(x) < marsh.east + 10) ||
       (z > 36 && Math.abs(x) < range.east + 18) ||
       (Math.abs(x) > 40 && Math.abs(z) < bounds.south + (x > 0 ? 4 : 10))
     )
@@ -216,6 +217,7 @@ const moods = [
   dim,
   warm,
   crisp: color([0x8ccdf8, 0xc4e0f8, 0xf4f9ff, 0xe9cda6, 0xfff0cf, 0xd3efff][i]),
+  mist: color([0x9fdcd5, 0x91cebf, 0xdaf7e5, 0x82729a, 0xffd99d, 0x8af1ea][i]),
   day: target.clone(),
 }));
 const levels = [
@@ -223,42 +225,71 @@ const levels = [
   [air, "intensity", 1.75, 1.6],
   [sun, "intensity", 1.45, 2.65],
   [rim, "intensity", 0.95, 0.85],
-].map(([target, key, dim, crisp]) => ({
+].map(([target, key, dim, crisp], i) => ({
   target,
   key,
   dim,
   crisp,
+  mist: [0.036, 1.58, 1.74, 1.02][i],
   day: target[key],
 }));
 const night = color(0x4a8078),
+  lagoon = color(0x9cd4bc),
   noon = color(0xffffff);
 let shown = 0,
   lit = 0,
+  misty = 0,
   risen = 0;
 function setMood(p) {
   const k = dusk(p),
-    glow = k * 0.62 * warmth(p),
+    glow = k ? k * 0.62 * warmth(p) : 0,
+    fog = T.MathUtils.smoothstep(-p.z, 42, 59),
     up = altitude(p);
-  if (k === shown && glow === lit && up === risen) return;
+  if (k === shown && glow === lit && up === risen && fog === misty) return;
   shown = k;
   lit = glow;
   risen = up;
-  for (const { target, day, dim, warm, crisp } of moods)
-    target.copy(day).lerp(dim, k).lerp(warm, glow).lerp(crisp, up);
-  for (const { target, key, day, dim, crisp } of levels)
-    target[key] = day + (dim - day) * k + (crisp - day) * up;
-  dome.material.color.copy(noon).lerp(night, k);
+  misty = fog;
+  for (const { target, day, dim, warm, crisp, mist } of moods)
+    target
+      .copy(day)
+      .lerp(dim, k)
+      .lerp(warm, glow)
+      .lerp(crisp, up)
+      .lerp(mist, fog);
+  for (const { target, key, day, dim, crisp, mist } of levels)
+    target[key] =
+      day + (dim - day) * k + (crisp - day) * up + (mist - day) * fog;
+  dome.material.color.copy(noon).lerp(night, k).lerp(lagoon, fog);
 }
 
+function district(build, inRange) {
+  const root = visibleGroup(scene);
+  const update = build(root);
+  return (p, camera, time, hauling) => {
+    root.visible = inRange(p);
+    if (root.visible) update(p, camera, time, hauling);
+  };
+}
 const dome = sky();
-makePaving(scene);
 const wallView = makeRamparts(scene);
 const castle = makeCastle(scene);
-const streets = group(scene);
-const streetView = makeStreet(streets);
-const farmView = makeFarm(scene);
-const forestView = makeForest(scene);
-const peakView = makePeaks(scene);
+const streetView = district(
+  (root) => {
+    const inlay = makePaving(root);
+    const street = makeStreet(root);
+    return (p, camera, time, hauling) => {
+      // Flower tufts and the two mosaic circles disappear behind the walls.
+      inlay.visible = Math.max(Math.abs(p.x), Math.abs(p.z)) < 51;
+      street(p, camera, time, hauling);
+    };
+  },
+  (p) => p.x > -78 && p.x < 83 && p.z < 88 && p.z > -70,
+);
+const farmView = district(makeFarm, (p) => p.x > -36 && Math.abs(p.z) < 46);
+const forestView = district(makeForest, (p) => p.x < -20 && Math.abs(p.z) < 46);
+const peakView = district(makePeaks, (p) => p.z > 20 && Math.abs(p.x) < 44);
+const swampView = district(makeSwamp, (p) => p.z < -21 && Math.abs(p.x) < 44);
 
 export function updateStreet(p, camera, time = 0, hauling = false) {
   dome.position.copy(camera.position);
@@ -269,11 +300,12 @@ export function updateStreet(p, camera, time = 0, hauling = false) {
   wallView(p, camera);
   // Deep in the forest the mist and the wall cover the whole town. From
   // the high mountains only the castle still rises above it.
-  streets.visible = p.x > -78 && p.z < 88;
-  castle.visible = p.x > -78 && !blocksView(keep, p, camera.position);
+  castle.visible =
+    p.x > -78 && p.z > -97 && !blocksView(keep, p, camera.position);
   streetView(p, camera, time, hauling);
   farmView(p, camera, time);
   forestView(p, camera, time);
   peakView(p, camera, time);
+  swampView(p, camera, time);
   setMood(p);
 }

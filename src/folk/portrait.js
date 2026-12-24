@@ -85,6 +85,8 @@ function hairline(head, { style, hair }) {
     "goggles",
     "headlamp",
     "edelweiss",
+    "rushes",
+    "frog",
   ].includes(style);
   const sweep = [
     "bun",
@@ -145,6 +147,50 @@ function hairline(head, { style, hair }) {
 function hairStyles(head, { style, hair, cloth, trim, accent }) {
   const light = tint(hair, 1.32);
   const dark = tint(hair, 0.68);
+  if (style === "rushes") {
+    // A short salt-and-pepper beard sits below the painted moustache.
+    for (let i = -3; i <= 3; i++)
+      curl(
+        head,
+        i % 2 ? hair : dark,
+        i * 0.106,
+        -0.326 + i * i * 0.018,
+        0.236 - i * i * 0.014,
+        0.105,
+        0.126,
+        0.079,
+      );
+  }
+  if (style === "frog") {
+    for (const s of sides) {
+      curl(head, dark, s * 0.402, -0.043, -0.081, 0.122, 0.211, 0.178);
+      curl(head, hair, s * 0.415, -0.228, 0.012, 0.1, 0.13, 0.12);
+      curl(head, accent, s * 0.425, -0.311, 0.04, 0.082, 0.044, 0.074);
+      curl(head, hair, s * 0.439, -0.413, 0.055, 0.091, 0.116, 0.112);
+    }
+  }
+  if (style === "lotus") {
+    // Tiered mint-green curls with pearls threaded down both sides.
+    for (let i = -3; i <= 3; i++) {
+      const a = i * 0.54;
+      curl(
+        head,
+        i % 2 ? hair : dark,
+        0.4 * Math.sin(a),
+        -0.122,
+        -0.37 * Math.cos(a) - 0.054,
+        0.152,
+        0.434 - 0.014 * i * i,
+        0.17,
+      ).rotation.x = 0.24;
+    }
+    for (const s of sides) {
+      curl(head, light, s * 0.41, 0.12, 0.108, 0.086, 0.203, 0.112).rotation.z =
+        s * 0.32;
+      curl(head, gold, s * 0.462, -0.075, 0.052, 0.046, 0.073, 0.046);
+      curl(head, ivory, s * 0.462, -0.171, 0.052, 0.06, 0.07, 0.06);
+    }
+  }
   if (style === "curls" || style === "puff") {
     for (let i = 0; i < 10; i++) {
       const a = (i * Math.PI) / 5;
@@ -1025,6 +1071,97 @@ function headwear(head, { style, cloth, trim, accent }) {
       }
       curl(head, gold, x * 1.08, y, z + 0.035, 0.04, 0.04, 0.035);
     }
+  } else if (style === "rushes") {
+    // Two woven layers, a bound edge and a pair of cattails.
+    hat(0xaa6227, [
+      [0.22, 0.32],
+      [0.224, 0.74],
+      [0.27, 0.742],
+      [0.27, 0.35],
+    ]);
+    hat(0xffcd6a, [
+      [0.26, 0.74],
+      [0.56, 0.32],
+      [0.68, 0],
+    ]);
+    band(head, trim, 0.463, 0.062, 0.504, 0.504);
+    band(head, accent, 0.486, 0.032, 0.484, 0.484);
+    jewel(gold, 0.449, 0.503);
+    for (const s of sides) {
+      const tilt = 0.34 + s * 0.25;
+      const x = -0.417,
+        y = 0.447,
+        z = 0.229;
+      box(
+        head,
+        0x487e45,
+        x - 0.146 * Math.sin(tilt),
+        y + 0.146 * Math.cos(tilt),
+        z,
+        0.026,
+        0.294,
+        0.026,
+      ).rotation.z = tilt;
+      curl(
+        head,
+        0x803522,
+        x - 0.355 * Math.sin(tilt),
+        y + 0.355 * Math.cos(tilt),
+        z,
+        0.056,
+        0.133,
+        0.056,
+      ).rotation.z = tilt;
+    }
+  } else if (style === "frog") {
+    // A little tree frog rides on the hood. Its feet grip the brim.
+    hat(0x459b58, [
+      [0.18, 0.474],
+      [0.364, 0.454],
+      [0.517, 0.326],
+      [0.544, 0],
+    ]);
+    band(head, accent, 0.212, 0.062, 0.48, 0.48);
+    curl(head, 0x97d649, 0, 0.536, 0.135, 0.289, 0.164, 0.244);
+    curl(head, 0xfde990, 0, 0.507, 0.28, 0.213, 0.082, 0.125);
+    for (const s of sides) {
+      curl(head, 0x78bd3d, s * 0.198, 0.643, 0.232, 0.106, 0.119, 0.106);
+      curl(head, 0x242132, s * 0.198, 0.657, 0.293, 0.077, 0.075, 0.064);
+      curl(head, ivory, s * 0.18, 0.679, 0.345, 0.023, 0.025, 0.02);
+      piece(
+        head,
+        point,
+        0x89cd3e,
+        s * 0.21,
+        0.432,
+        0.344,
+        0.087,
+        0.12,
+        0.066,
+      ).rotation.z = s * 0.5;
+    }
+  } else if (style === "lotus") {
+    // A double whorl of open petals, each tipped away from the centre.
+    band(head, gold, 0.303, 0.043, 0.442);
+    jewel(ivory, 0.3, 0.434);
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5;
+      const inner = i % 2;
+      const r = inner ? 0.24 : 0.389;
+      const petal = piece(
+        head,
+        point,
+        inner ? 0xffdfdb : accent,
+        r * Math.sin(a),
+        inner ? 0.564 : 0.453,
+        r * Math.cos(a),
+        0.23,
+        0.31,
+        0.085,
+      );
+      petal.rotation.set(inner ? 0.43 : 0.92, a, 0, "YXZ");
+    }
+    curl(head, gold, 0, 0.643, 0, 0.2, 0.162, 0.2);
   } else if (style === "veil") {
     // The net hangs behind the ears and leaves the whole face open.
     const net = hat(ivory, [

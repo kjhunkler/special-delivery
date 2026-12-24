@@ -1,6 +1,19 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
+// Three normally updates every bone and child transform even on invisible
+// groups. Use this only for roots that never need hidden world positions.
+class VisibleGroup extends T.Group {
+  updateMatrixWorld(force) {
+    if (this.visible) super.updateMatrixWorld(force);
+  }
+}
+export function visibleGroup(parent) {
+  const root = new VisibleGroup();
+  parent.add(root);
+  return root;
+}
+
 // Build solid shapes in joint-local space. bake() turns all rigid details on
 // the same joint into a single, vertex-colored draw, leaving child joints free.
 export function group(parent, x = 0, y = 0, z = 0) {

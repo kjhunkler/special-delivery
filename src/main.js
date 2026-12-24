@@ -40,11 +40,16 @@ const cart = makeCart();
 const drawCart = makeHandcart(scene);
 const effects = makeEffects(scene, rig.hero);
 const camera = new T.PerspectiveCamera(57, 1, 0.07, 125);
+let needsFrame = true;
 function resize() {
-  renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
+  // Keep the HUD at native resolution. Cap only the WebGL backing buffer
+  // on large Retina screens, where MSAA increases the cost of every pixel.
+  const budget = Math.sqrt(2400000 / (innerWidth * innerHeight));
+  renderer.setPixelRatio(Math.min(1.5, devicePixelRatio, Math.max(1, budget)));
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  needsFrame = true;
 }
 resize();
 addEventListener("resize", resize);
@@ -522,6 +527,8 @@ onblur = () => {
 };
 document.onvisibilitychange = () => {
   onblur();
+  last = performance.now();
+  needsFrame = true;
   if (document.hidden) sound.pause();
   else sound.resume();
 };
@@ -536,8 +543,11 @@ let last = performance.now(),
   cartX = cart.x,
   cartZ = cart.z;
 function frame(t) {
-  const real = dialog.open ? 0 : Math.min(0.05, (t - last) / 1000);
+  const real = dialog.open ? 0 : T.MathUtils.clamp((t - last) / 1000, 0, 0.05);
   last = t;
+  // The satchel is DOM UI. Redraw the frozen scene only for a resize.
+  if (document.hidden || (dialog.open && !needsFrame)) return;
+  needsFrame = false;
   // Everything holds still for an instant when a blow connects.
   const dt = real * react.pace(real);
   if (real) charge(t);

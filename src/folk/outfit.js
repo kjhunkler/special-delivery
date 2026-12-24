@@ -1,5 +1,5 @@
 import { OctahedronGeometry, SphereGeometry } from "three";
-import { bake, box, cone, form, group, piece } from "../model.js";
+import { bake, box, cone, form, group, piece, visibleGroup } from "../model.js";
 import { letter, mount, panel } from "../village/details.js";
 
 const cream = 0xffedc6,
@@ -34,6 +34,8 @@ function limbPair(
         "bard",
         "herbalist",
         "cheesemaker",
+        "apothecary",
+        "guardian",
       ].includes(role) || style === "buns";
   const hip = group(root, side * 0.158, -0.17, 0);
   const knee = group(hip, 0, -0.326, 0);
@@ -94,7 +96,7 @@ function limbPair(
   );
   form(
     ankle,
-    guard ? steel : child ? trim : 0x8c4929,
+    guard ? steel : child || role === "lamplighter" ? trim : 0x8c4929,
     [
       [-0.081, 0.145, 0.205, 0.047],
       [0.004, 0.143, 0.192, 0.046],
@@ -559,9 +561,16 @@ function lute(o) {
 function wardrobe(o, person) {
   const { role, style, cloth, trim, accent } = person;
   const skirt =
-    ["florist", "elder", "mage", "tailor", "herbalist", "cheesemaker"].includes(
-      role,
-    ) || ["buns", "kerchief", "topknot", "veil"].includes(style);
+    [
+      "florist",
+      "elder",
+      "mage",
+      "tailor",
+      "herbalist",
+      "cheesemaker",
+      "apothecary",
+      "guardian",
+    ].includes(role) || ["buns", "kerchief", "topknot", "veil"].includes(style);
   // Leave room for the knees as the walking foot lifts under the hem.
   const hem = skirt ? -0.371 : -0.272;
   const w = skirt ? 0.433 : 0.367;
@@ -628,6 +637,121 @@ function wardrobe(o, person) {
   );
 
   switch (role) {
+    case "lamplighter":
+      // A rain cape and an iron-framed lantern with amber panes.
+      form(
+        o,
+        accent,
+        [
+          [0.063, 0.44, 0.29],
+          [0.218, 0.41, 0.255],
+          [0.31, 0.214, 0.206],
+        ],
+        12,
+      );
+      for (const s of sides) {
+        box(o, trim, s * 0.105, 0.191, 0.263, 0.043, 0.24, 0.035).rotation.z =
+          -s * 0.56;
+        gem(o, brass, s * 0.139, -0.018, 0.234, 0.032, 0.032, 0.034);
+        box(o, hide, s * 0.167, 0.026, -0.261, 0.057, 0.491, 0.086);
+      }
+      gem(o, cloth, 0, 0.101, 0.302, 0.084, 0.076, 0.064);
+      box(o, iron, 0, 0, -0.365, 0.38, 0.43, 0.242);
+      box(o, 0xffd451, 0, 0, -0.389, 0.396, 0.323, 0.245);
+      box(o, 0xfff1a2, 0, 0, -0.518, 0.252, 0.292, 0.016);
+      for (const s of sides)
+        box(o, iron, s * 0.157, 0, -0.407, 0.048, 0.42, 0.254);
+      box(o, iron, 0, 0, -0.536, 0.348, 0.029, 0.028);
+      box(o, iron, 0, 0, -0.537, 0.028, 0.393, 0.029);
+      cone(o, brass, 0, 0.253, -0.387, 0.302, 0.105, 0.38, 4).rotation.y =
+        Math.PI / 4;
+      break;
+    case "apothecary":
+      // A carrying basket of fresh cuttings and three corked tinctures.
+      basket(o, trim);
+      for (let i = -3; i <= 3; i++) {
+        const x = i * 0.072;
+        gem(
+          o,
+          [0x7bb442, 0xb9da5b, 0xe578b2][(i + 3) % 3],
+          x,
+          0.19 + Math.abs(i % 2) * 0.08,
+          -0.367,
+          0.076,
+          0.253,
+          0.069,
+        ).rotation.z = -i * 0.21;
+      }
+      for (let i = -1; i <= 1; i++) {
+        const x = i * 0.174,
+          z = 0.338 - 0.044 * i * i;
+        const color = [0x59e7da, 0xffaf28, 0xf56e82][1 + i];
+        gem(o, color, x, -0.164, z, 0.101, 0.127, 0.079);
+        gem(o, cream, x - 0.023, -0.128, z + 0.042, 0.018, 0.037, 0.022);
+        box(o, cream, x, -0.076, z, 0.098, 0.041, 0.092);
+        box(o, brown, x, -0.041, z, 0.06, 0.037, 0.064);
+      }
+      bow(o, accent, 0, 0.18, 0.245);
+      break;
+    case "guardian":
+      // A collar and skirt of water lilies and four glassy dragonfly wings.
+      for (let i = 0; i < 10; i++) {
+        const a = (Math.PI * i) / 5;
+        const petal = gem(
+          o,
+          i % 2 ? 0x56c6b3 : 0x36a899,
+          0.356 * Math.sin(a),
+          -0.222,
+          0.319 * Math.cos(a) + 0.029,
+          0.17,
+          0.149,
+          0.058,
+        );
+        petal.rotation.set(-0.43, a, 0, "YXZ");
+      }
+      for (const s of sides) {
+        for (const high of [false, true]) {
+          const x = high ? 0.336 : 0.241;
+          const y = high ? 0.21 : 0.017;
+          const tilt = -s * (high ? 1.008 : 1.93);
+          gem(
+            o,
+            high ? 0xc2fff8 : 0x82d7db,
+            s * x,
+            y,
+            -0.366,
+            0.132,
+            high ? 0.41 : 0.281,
+            0.045,
+          ).rotation.z = tilt;
+          gem(
+            o,
+            trim,
+            s * x,
+            y,
+            -0.412,
+            0.012,
+            high ? 0.361 : 0.228,
+            0.014,
+          ).rotation.z = tilt;
+        }
+        gem(o, accent, s * 0.072, 0.16, 0.252, 0.069, 0.141, 0.052).rotation.z =
+          -s * 0.79;
+      }
+      gem(o, cream, 0, 0.175, 0.268, 0.072, 0.122, 0.061);
+      gem(o, brass, 0, 0.082, 0.291, 0.055, 0.065, 0.031);
+      for (let i = 0; i < 4; i++)
+        gem(
+          o,
+          i % 2 ? brass : accent,
+          0,
+          0.244 - i * 0.106,
+          -0.373,
+          0.078,
+          0.09,
+          0.074,
+        );
+      break;
     case "baker":
       bib(o, cream, trim);
       bow(o, accent, 0, 0.217, 0.249);
@@ -1077,7 +1201,7 @@ function wardrobe(o, person) {
 }
 
 export function makeOutfit(parent, person) {
-  const hero = group(parent);
+  const hero = visibleGroup(parent);
   hero.scale.set(person.width * person.scale, person.scale, person.scale);
   const root = group(hero, 0, 0.94);
   const torso = group(root);

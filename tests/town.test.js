@@ -4,7 +4,7 @@ import { Group, Raycaster, Vector3 } from "three";
 import { makeMotion } from "../src/motion.js";
 import { makeCart } from "../src/cart.js";
 import { onlinePoint, restorePoint } from "../src/checkpoint.js";
-import { constrainWalls } from "../src/terrain.js";
+import { constrainWalls, lotusGateX } from "../src/terrain.js";
 import {
   clearVillage,
   blocksView,
@@ -13,7 +13,7 @@ import {
 } from "../src/village/layout.js";
 import { makeRamparts } from "../src/village/ramparts.js";
 
-test("the enclosing walls have a passage at all three gates and cut away for the camera", () => {
+test("the enclosing walls have four passages and cut away for the camera", () => {
   const scene = new Group(),
     update = makeRamparts(scene);
   scene.updateMatrixWorld();
@@ -23,7 +23,13 @@ test("the enclosing walls have a passage at all three gates and cut away for the
       normal = new Vector3(Math.sin(a), 0, Math.cos(a));
     const ray = new Raycaster(center, normal);
     const hit = ray.intersectObject(scene)[0];
-    if ([0, 90, 270, 360].some((gate) => Math.abs(i - gate) <= 3)) {
+    // A ray leaving the market must clear both ends of the off-centre arch.
+    const lotus =
+      normal.z < 0 &&
+      [42, 45.325].every(
+        (d) => Math.abs((-d * normal.x) / normal.z - lotusGateX) < 2.6,
+      );
+    if (lotus || [0, 90, 270, 360].some((gate) => Math.abs(i - gate) <= 3)) {
       assert.equal(hit, undefined, "gate obstructed at " + i);
       continue;
     }
@@ -45,6 +51,45 @@ test("the enclosing walls have a passage at all three gates and cut away for the
     );
     assert.equal(visible.intersectObjects(active, false).length, 0);
   }
+});
+
+test("the lotus signs mark a cart-width lane from Castle Road into the marsh", () => {
+  const signs = sites.filter((s) => s.kind === "lamp" && s.variant);
+  assert.deepEqual(
+    signs.map((s) => s.variant),
+    [1, -1],
+  );
+  const clear = (x, z) => {
+    const p = { x, z };
+    clearVillage(p, 1.13);
+    assert.deepEqual(p, { x, z });
+  };
+  for (const side of [-0.8, 0, 0.8]) {
+    for (let x = 0; x <= lotusGateX; x += 0.25) clear(x, -27 + side);
+    for (let z = -27; z >= -49; z -= 0.25) clear(lotusGateX + side, z);
+  }
+});
+
+test("the lotus arch stays visible head on and the adjacent wall clears the camera from outside", () => {
+  const scene = new Group(),
+    update = makeRamparts(scene);
+  scene.updateMatrixWorld();
+  const arch = scene.getObjectByName("lotus");
+  for (const side of [-1, 1]) {
+    const p = new Vector3(lotusGateX, 0, -44 + 4 * side);
+    update(p, { position: new Vector3(lotusGateX, 3.6, -44 - 4 * side) });
+    assert.equal(arch.visible, true);
+  }
+  const p = new Vector3(22.5, 0, -49),
+    eye = new Vector3(24.57, 3.5, -41.27);
+  update(p, { position: eye });
+  const meshes = [];
+  scene.traverseVisible((o) => {
+    if (o.isMesh) meshes.push(o);
+  });
+  const dir = new Vector3(p.x, 1.8, p.z).sub(eye);
+  const ray = new Raycaster(eye, dir.clone().normalize(), 0, dir.length());
+  assert.equal(ray.intersectObjects(meshes, false).length, 0);
 });
 
 test("the cart can take the straight route from the market to the castle door", () => {
@@ -92,22 +137,23 @@ test("the walls stay solid beside the gates and behind the castle", () => {
     }
 });
 
-// The three gates, as directions out of town.
+// The gates, as directions out of town with optional eastward offset.
 const gates = [
   [1, 0],
   [-1, 0],
   [0, 1],
+  [0, -1, lotusGateX],
 ];
-test("the courier and the cart pass through all three gates and back", () => {
+test("the courier and the cart pass through all four gates and back", () => {
   for (const fps of [20, 30, 60, 120])
-    for (const [gx, gz] of gates)
+    for (const [gx, gz, east = 0] of gates)
       for (const out of [1, -1])
         for (const hauling of [false, true]) {
           const from = out > 0 ? 38 : 49,
             dx = gx * out,
             dz = gz * out;
           const p = new Vector3(
-              gx * from + 0.1 * gz,
+              east + gx * from + 0.1 * gz,
               0,
               gz * from + 0.1 * Math.abs(gx),
             ),
@@ -131,18 +177,22 @@ test("the courier and the cart pass through all three gates and back", () => {
 });
 
 test("the walls slide a traveller along either side of an open gate", () => {
-  for (const [gx, gz] of gates)
+  for (const [gx, gz, east = 0] of gates)
     for (const radius of [0.4, 1.13]) {
       // Distances out of town and along the wall.
       const at = (out, along) => {
-        const p = gz ? { x: along, z: out } : { x: gx * out, z: along };
+        const p = gz
+          ? { x: east + along, z: gz * out }
+          : { x: gx * out, z: along };
         constrainWalls(p, radius);
-        return gz ? [p.z, p.x] : [p.x * gx, p.z];
+        return gz ? [p.z * gz, p.x - east] : [p.x * gx, p.z];
       };
       assert.deepEqual(at(43.5, 0), [43.5, 0]);
-      assert.deepEqual(at(41.9, 9), [42 - radius, 9]);
+      assert.deepEqual(at(41.9, -9), [42 - radius, -9]);
       assert.deepEqual(at(45.2, -9), [45.325 + radius, -9]);
-      assert.deepEqual(at(43.6, 2.5), [43.6, 2.45 - radius]);
+      const [out, slide] = at(43.6, 2.5);
+      assert.equal(out, 43.6);
+      assert.ok(Math.abs(slide - (2.45 - radius)) < 1e-8);
     }
 });
 test("local and online saves round trip across town within the deployed reducer's range", () => {

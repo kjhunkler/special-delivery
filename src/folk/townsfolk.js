@@ -127,6 +127,7 @@ export function makeTownsfolk(
       // unless the resident can be seen or casts a nearby shadow.
       bounds.center.copy(hero.position).y += 1.6;
       const seen = d < 19 || (d < 58 && frustum.intersectsSphere(bounds));
+      const wasVisible = hero.visible;
       hero.visible = !behind && seen;
       const notice = seen && orders?.badge(r.person.name);
       badge(notice, r, d, routines.time);
@@ -136,7 +137,12 @@ export function makeTownsfolk(
       if (!hero.visible) continue;
       hero.rotation.y = r.yaw;
       body.castShadow = face.surface.castShadow = d < 19;
-      poseResident(rig, r);
+      // Keep paths, turns and delivery state at full rate. When a face
+      // is only a few pixels tall, sample the bone animation less often.
+      if (!wasVisible || d < 26 || routines.time >= (rig.nextPose ?? 0)) {
+        poseResident(rig, r);
+        rig.nextPose = routines.time + 1 / 15;
+      }
       rig.sign(r, notice ? Infinity : d);
     }
   }

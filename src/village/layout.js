@@ -1,6 +1,7 @@
 import { ground, constrainWalls } from "../terrain.js";
 import { clearForest } from "../forest/woods.js";
 import { clearPeaks } from "../peaks/crags.js";
+import { clearSwamp } from "../swamp/marsh.js";
 import { clearFarm } from "./farm.js";
 
 // Origins are at the centre of the front wall, +Z faces the street.
@@ -21,7 +22,8 @@ function site(kind, x, z, yaw, halfWidth, back, front, variant = 0) {
   };
 }
 const tree = (x, z, v) => site("tree", x, z, 0, 1.15, 1.15, 1.15, v);
-const lamp = (x, z, yaw = 0) => site("lamp", x, z, yaw, 0.445, 0.3, 1.02);
+const lamp = (x, z, yaw = 0, sign = 0) =>
+  site("lamp", x, z, yaw, 0.445, 0.3, 1.02, sign);
 const house = (x, z, yaw, v) => site("home", x, z, yaw, 3.13, 5.15, 0.4, v);
 const bench = (x, z, yaw) => site("bench", x, z, yaw, 1.3, 0.42, 0.42);
 const quarter = Math.PI / 2;
@@ -52,11 +54,12 @@ for (const side of [-1, 1]) {
     bench(s * 5.68, 13.35, yaw),
     lamp(s * 3.99, 20.82),
     lamp(s * 3.85, 4.31, Math.PI),
-    tree(s * 10.89, -25.55, east ? 2 : 0),
+    tree(s * 10.89, east ? -23.91 : -25.55, east ? 2 : 0),
     tree(s * 13.44, -30.67, 0),
-    lamp(s * 4.46, -30.53),
-    tree(s * 19.32, -29.49, east ? 1 : 2),
-    tree(s * 19.31, -36.72, 0),
+    // Two lotus signs point right from Castle Road, then left to the arch.
+    lamp(s * 4.46, -30.53, 0, east ? 1 : 0),
+    east ? lamp(22.12, -27.55, -quarter, -1) : tree(-19.32, -29.49, 2),
+    tree(east ? 22.19 : -19.31, -36.72, 0),
     house(s * 24.92, -30.55, -s * 0.17, east ? 1 : 4),
     tree(s * 31.68, -29.62, 0),
     house(s * 5.46, 30.84, Math.PI, east ? 1 : 4),
@@ -123,8 +126,9 @@ const outward = (site, p) =>
 
 export function clearVillage(p, radius = 0.4) {
   constrainWalls(p, radius);
-  if (p.z > 42 && p.z > Math.abs(p.x)) {
-    clearPeaks(p, radius);
+  if (Math.abs(p.z) > 42 && Math.abs(p.z) > Math.abs(p.x)) {
+    if (p.z < 0) clearSwamp(p, radius);
+    else clearPeaks(p, radius);
     constrainWalls(p, radius);
     return;
   }
@@ -208,6 +212,14 @@ export function blocksView(site, p, camera) {
   const w = site.halfWidth + 0.24;
   if (clip(x, dx, -w, w) && clip(z, dz, -site.back - 0.24, site.front + 0.24))
     return true;
+  if (site.kind === "lamp" && site.variant) {
+    enter = 0;
+    exit = 1;
+    return (
+      clip(x * site.variant, dx * site.variant, -0.7, 1.66) &&
+      clip(z, dz, -0.2, 0.64)
+    );
+  }
   if (site.kind !== "bakery") return false;
   // The scalloped canopy reaches further than the counter. Include its
   // height so looking at the bread from underneath doesn't hide the shop.

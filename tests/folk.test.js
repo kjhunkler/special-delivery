@@ -20,7 +20,7 @@ import { durations, poseResident } from "../src/folk/gestures.js";
 test("every resident has a distinct silhouette, four replies and a two-mesh animated rig", () => {
   const scene = new Group();
   const { residents } = makeRoutines();
-  assert.equal(residents.length, 31);
+  assert.equal(residents.length, 34);
   assert.equal(
     new Set(residents.map((r) => r.person.style)).size,
     residents.length,

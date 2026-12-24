@@ -15,9 +15,10 @@ function draw(c, { skin, hair, style, role }, mood) {
     "woodcutter",
     "guide",
     "miner",
+    "lamplighter",
   ].includes(role);
   const round = role === "child" || role === "potter";
-  const specs = ["bun", "peaked", "wizard"].includes(style);
+  const specs = ["bun", "peaked", "wizard", "frog"].includes(style);
   const rosy = mood === "shy" || mood === "joy" || mood === "laugh";
   const gasp = mood === "surprise";
   const unsure = mood === "worried" || mood === "shy";
@@ -58,6 +59,11 @@ function draw(c, { skin, hair, style, role }, mood) {
       rosy ? 47 : 35,
       rosy ? "#ff6561aa" : "#ff7b6266",
     );
+    if (style === "lotus") {
+      oval(230, 118, 11, 21, "#ffdb77");
+      oval(195, 125, 7, 8, "#fff7cd");
+      oval(265, 125, 7, 8, "#fff7cd");
+    }
     if (
       ["straw", "buns", "feather", "puff", "headlamp", "edelweiss"].includes(
         style,
@@ -99,7 +105,7 @@ function draw(c, { skin, hair, style, role }, mood) {
       const eyeY = mood === "shy" ? 46 : 20;
       oval(gaze, eyeY, gasp ? 38 : round ? 33 : 26, h, ink);
       oval(gaze - side * 7, eyeY - h * 0.47, 12, 13, "#fff7da");
-      if (["wreath", "braid", "wrap", "bob"].includes(style))
+      if (["wreath", "braid", "wrap", "bob", "lotus"].includes(style))
         curve(
           gaze + 12,
           eyeY - 15,
@@ -119,7 +125,7 @@ function draw(c, { skin, hair, style, role }, mood) {
       curve(84, -10, 93, -31, 120, -39, 9, "#fff8da");
     }
     if (style === "bun") curve(255, 68, 278, 73, 288, 66, 10, "#763b3577");
-    if (style === "beard" || style === "toque") {
+    if (style === "beard" || style === "toque" || style === "rushes") {
       curve(21, 123, 79, 144, 147, 110, 33, hex(hair));
       curve(47, 132, 128, 142, 156, 92, 17, hex(hair));
     }

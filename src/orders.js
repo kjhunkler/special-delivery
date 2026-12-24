@@ -4,7 +4,7 @@ import { cast } from "./folk/cast.js";
 // The shafts keep the courier further away when hauling.
 // Only a few residents want something at any one time.
 export const offers = 4;
-const away = ({ x, z }) => x < -42 || z > 42;
+const away = ({ x, z }) => x < -42 || Math.abs(z) > 42;
 const reach = 2.95,
   haulReach = 4.2,
   cartReach = 5.4;
@@ -131,7 +131,7 @@ export function makeOrders({ random = Math.random } = {}) {
   const cost = (p, o, key) =>
     apart(p, homes.get(o[key])) -
     (key === "from" ? 4 * Math.min(25, delivered - jobs.get(o.from).last) : 0) +
-    // The goblin woods can wait until the courier knows the job.
+    // The forest, mountains and marsh can wait until the courier knows the job.
     (away(homes.get(o[key])) && delivered < 8 ? 90 : 0);
   function choose(p, cart, reserved) {
     if (tracked) {

@@ -132,11 +132,16 @@ export function poseResident(rig, state) {
   // Different silhouettes even while waiting. Release a resting pose
   // before bringing the arms around for a gesture, or swinging on a step.
   const still = (1 - walk) * (1 - w);
-  if (role === "baker" || role === "bard" || role === "smith")
+  if (
+    role === "baker" ||
+    role === "bard" ||
+    role === "smith" ||
+    role === "lamplighter"
+  )
     arm(left, still, 0.16, 0.83, -1.6, -1.18);
-  if (elder || role === "tailor")
+  if (elder || role === "tailor" || role === "guardian")
     for (const limb of limbs) arm(limb, still, -0.61, -0.23, -1.24, -0.88);
-  if (role === "merchant" || role === "florist")
+  if (role === "merchant" || role === "florist" || role === "apothecary")
     arm(right, still, -0.27, 0.41, -1.65 + 0.14 * breath, 0.06);
   if (child)
     for (const limb of limbs)
@@ -253,8 +258,22 @@ export function poseResident(rig, state) {
       lean += (0.17 + 0.08 * (1 - stroke)) * w;
       nod += 0.16 * w;
       height -= 0.03 * w * (1 - stroke);
-      arm(right, w, -0.75 - 0.95 * stroke, 0.16, -0.85 - 0.45 * stroke, -0.2);
-      arm(left, w, -0.82, 0.05, -0.95, -0.55);
+      if (role === "apothecary") {
+        // Iris stirs in circles with one hand, cupping the mixture with the other.
+        const stir = sin(tau * 2 * t);
+        turn += 0.1 * stir * w;
+        arm(right, w, -1.05 - 0.29 * stroke, -0.16 + 0.19 * stir, -0.58, -0.76);
+        arm(left, w, -0.62, -0.16, -0.89, -0.92);
+      } else if (role === "guardian") {
+        // Luma gathers an armful of flowers and brings the bouquet to her face.
+        const open = sin(Math.PI * t) ** 2;
+        lean -= 0.24 * open * w;
+        for (const limb of limbs)
+          arm(limb, w, -0.52 - 0.85 * open, 0.81 - 1.04 * open, -0.82, -0.68);
+      } else {
+        arm(right, w, -0.75 - 0.95 * stroke, 0.16, -0.85 - 0.45 * stroke, -0.2);
+        arm(left, w, -0.82, 0.05, -0.95, -0.55);
+      }
       if (active) mood = "proud";
       break;
     }

@@ -4,6 +4,7 @@ import { ground } from "../terrain.js";
 import { makePostOffice } from "./post-office.js";
 import { makeBakery, chimney } from "./bakery.js";
 import { makeLamp, makeStall } from "./market.js";
+import { lotusSign } from "./ramparts.js";
 import { blocksView, sites } from "./layout.js";
 
 import { makeFountain, makeTree, makeBench } from "./park.js";
@@ -21,8 +22,9 @@ const buildings = {
   lamp: gardenLamp,
 };
 
-function gardenLamp(o) {
+function gardenLamp(o, sign) {
   makeLamp(o);
+  if (sign) lotusSign(o, sign);
   // Hoop-bound tubs under the lamps along the castle approach.
   cone(o, 0x955127, 0, 0.01, 0.63, 0.342, 0.701, 1.23, 10);
   for (const y of [-0.176, 0.251, 0.342])
@@ -85,6 +87,49 @@ function chimneySmoke(parent) {
   };
 }
 
+// Distant buildings keep their exact roofline, door, glazing and large
+// timbers. Skip individual blossoms, rails and hardware. Reuse the same
+// transforms for the trees, with fewer facets on the leaf clusters.
+const leaves = new T.IcosahedronGeometry();
+function skyline(template, kind) {
+  const far = new T.Group();
+  if (kind === "lamp") {
+    cone(far, 0x663b28, 0, 1.3, 0, 0.18, 2.6, 0.8, 5);
+    cone(far, 0xffdf72, 0, 2.85, 0, 0.31, 0.64, 1.2, 5);
+    cone(far, 0x1c505b, 0, 3.36, 0, 0.46, 0.42, 0.1, 5);
+  } else if (kind === "tree" || kind === "home") {
+    if (kind === "tree") {
+      cone(far, 0x9b7669, 0, 0, 0, 1.08, 0.78, 1, 7);
+      cone(far, 0x753e27, 0, 1.97, 0, 0.35, 3.5, 0.64, 6);
+    }
+    for (const part of template.children) {
+      if (!part.isMesh) continue;
+      const { x, y, z } = part.scale;
+      const shape = part.geometry.type;
+      if (kind === "tree") {
+        if (shape !== "DodecahedronGeometry") continue;
+      } else if (
+        (shape === "BoxGeometry" && Math.max(x, y, z) < 1.4) ||
+        shape === "OctahedronGeometry"
+      )
+        continue;
+      const copy = part.clone();
+      if (kind === "tree") copy.geometry = leaves;
+      far.add(copy);
+    }
+  } else return;
+  return bake(far, { cast: false, receive: false }).geometry;
+}
+
+function instances(geometry, material, count, name, shadows) {
+  const mesh = new T.InstancedMesh(geometry, material, count);
+  mesh.name = name;
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.castShadow = mesh.receiveShadow = shadows;
+  return mesh;
+}
+
 // Bake each design once. Repeated homes, trees and furniture share
 // geometry, materials and a draw per variant, even across districts.
 export function makeStreet(scene) {
@@ -99,65 +144,100 @@ export function makeStreet(scene) {
     matrix.setPosition(site.x, ground(site.x, site.z), site.z);
     lots.get(key).push({ site, matrix });
   }
-  let smoke, doors;
+  let smoke, doors, bakery;
   for (const entries of lots.values()) {
     const { kind, variant } = entries[0].site;
     const template = new T.Group();
     const animate = buildings[kind](template, variant);
     if (kind === "post")
       doors = (p, hauling) => animate(p, entries[0].site, hauling);
+    const distant = entries.length > 1 && skyline(template, kind);
     const model = bake(template);
     if (entries.length === 1) {
       template.applyMatrix4(entries[0].matrix);
       template.name = kind;
       district.add(template);
-      if (kind === "bakery") smoke = chimneySmoke(template);
+      if (kind === "bakery") {
+        bakery = template;
+        smoke = chimneySmoke(template);
+      }
       batches.push({ entries, mesh: template });
     } else {
-      const mesh = new T.InstancedMesh(
+      const mesh = instances(
         model.geometry,
         model.material,
         entries.length,
+        kind + variant,
+        true,
       );
-      mesh.name = kind + variant;
-      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      mesh.frustumCulled = false; // Cull each instance below, before uploading its matrix.
-      mesh.castShadow = mesh.receiveShadow = true;
+      const far =
+        distant &&
+        instances(
+          distant,
+          model.material,
+          entries.length,
+          mesh.name + " distant",
+          false,
+        );
+      if (far) district.add(far);
       model.geometry.computeBoundingSphere();
       for (const entry of entries)
         entry.bounds = model.geometry.boundingSphere
           .clone()
           .applyMatrix4(entry.matrix);
       district.add(mesh);
-      batches.push({ entries, mesh });
+      batches.push({ entries, mesh, far });
     }
   }
 
   const frustum = new T.Frustum(),
     vp = new T.Matrix4();
   return (p, camera, time = 0, hauling = false) => {
-    smoke(time);
     doors(p, hauling);
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(
       vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     );
-    for (const { entries, mesh } of batches) {
+    for (const { entries, mesh, far } of batches) {
       if (!mesh.isInstancedMesh) {
-        mesh.visible = !blocksView(entries[0].site, p, camera.position);
+        const site = entries[0].site;
+        // Low market details disappear behind the ring of houses before
+        // the tall roofs and chimneys do.
+        const reach = site.kind === "post" || site.kind === "bakery" ? 80 : 51;
+        mesh.visible =
+          (site.x - p.x) ** 2 + (site.z - p.z) ** 2 < reach ** 2 &&
+          !blocksView(site, p, camera.position);
+        if (mesh === bakery && mesh.visible) smoke(time);
         continue;
       }
-      let count = 0;
-      for (const { site, matrix, bounds } of entries) {
-        // Retain nearby offscreen objects that cast shadows onto the street.
-        const near = (site.x - p.x) ** 2 + (site.z - p.z) ** 2 < 17 ** 2;
-        if (!near && !frustum.intersectsSphere(bounds)) continue;
-        if (near && blocksView(site, p, camera.position)) continue;
-        mesh.setMatrixAt(count++, matrix);
+      let changed = false;
+      for (const entry of entries) {
+        const { site, bounds } = entry;
+        const d2 = (site.x - p.x) ** 2 + (site.z - p.z) ** 2;
+        // Keep nearby shadow casters even just outside the frame.
+        let level = 0;
+        if (d2 < 17 ** 2) level = blocksView(site, p, camera.position) ? 0 : 1;
+        else if (frustum.intersectsSphere(bounds)) {
+          // Separate switch distances prevent flicker on the boundary.
+          level = far && d2 > (entry.level === 2 ? 30 : 34) ** 2 ? 2 : 1;
+        }
+        if (entry.level !== level) changed = true;
+        entry.level = level;
       }
-      mesh.count = count;
-      mesh.visible = count > 0;
-      mesh.instanceMatrix.needsUpdate = true;
+      // These objects never move. Upload only on a change of visibility.
+      if (!changed) continue;
+      mesh.count = 0;
+      if (far) far.count = 0;
+      for (const { level, matrix } of entries) {
+        if (!level) continue;
+        const batch = level === 2 ? far : mesh;
+        batch.setMatrixAt(batch.count++, matrix);
+      }
+      for (const batch of [mesh, far])
+        if (batch) {
+          batch.visible = batch.count > 0;
+          if (batch.visible) batch.instanceMatrix.needsUpdate = true;
+        }
     }
   };
 }

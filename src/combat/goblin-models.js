@@ -1,6 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { bake, box, cone, form, group, piece } from "../model.js";
+import { bake, box, cone, form, group, piece, visibleGroup } from "../model.js";
 
 const { PI, sin, cos, sqrt } = Math;
 const steel = 0x8794a3,
@@ -1246,7 +1246,7 @@ export function goblinModel(kind) {
 export const makeGoblin = (parent, kind, tint) =>
   embody(parent, "Goblin " + kind, goblinModel(kind), tint);
 export function embody(parent, name, model, tint = 0xffffff) {
-  const hero = group(parent);
+  const hero = visibleGroup(parent);
   hero.name = name;
   // Turn first, then topple.
   hero.rotation.order = "YXZ";

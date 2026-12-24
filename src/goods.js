@@ -29,9 +29,9 @@ export const goods = {
   pumpkin: good("Pumpkin", 6, "Brioche Posy Sorrel Rusty", "Saffron Rusty"),
   apple: good("Apples", 5, "Pip Posy Mina Colt Quill", "Saffron Moss"),
   hay: good("Hay", 5, "Clover Fern Rusty", "Clover Fern"),
-  wood: good("Firewood", 9, "Copper Brioche Rowan", "Copper Saffron"),
-  berry: good("Berries", 9, "Brioche Pip Posy Rowan"),
-  gem: good("Gemstone", 12, "Copper Sorrel Saffron Tor", "Copper Saffron"),
+  wood: good("Firewood", 9, "Copper Brioche Rowan Reed", "Copper Saffron"),
+  berry: good("Berries", 9, "Brioche Pip Posy Rowan Iris"),
+  gem: good("Gemstone", 12, "Copper Sorrel Saffron Tor Luma", "Copper Saffron"),
   cheese: good("Cheese", 10, "Brioche Pearl Quill Tor", "Saffron Moss"),
   honey: good("Honey", 8, "Brioche Sorrel Lark Quill"),
 };
@@ -60,6 +60,9 @@ export const makers = {
   Willow: "berry",
   Garnet: "gem",
   Edel: "cheese",
+  Reed: "wood",
+  Iris: "potion",
+  Luma: "flowers",
 };
 
 export const bagSize = 3;

@@ -6,6 +6,7 @@ import { makeRoute } from "../src/route.js";
 import { makeCart } from "../src/cart.js";
 import { makeRoutines, atPost } from "../src/folk/routines.js";
 import { clearVillage } from "../src/village/layout.js";
+import { stations as marsh } from "../src/swamp/trails.js";
 
 const at = (name) => homes.get(name);
 const far = { x: 500, z: 500 };
@@ -189,7 +190,9 @@ test("only a few residents have an order at once and the turn passes around", ()
     most = Math.max(most, busy.length);
     for (const j of busy) {
       makersSeen.add(j.name);
-      assert.ok(homes.get(j.name).x > -42 && homes.get(j.name).z < 42);
+      assert.ok(
+        homes.get(j.name).x > -42 && Math.abs(homes.get(j.name).z) < 42,
+      );
     }
     const [next] = singles(orders);
     if (next && i % 40 === 0) {
@@ -201,6 +204,37 @@ test("only a few residents have an order at once and the turn passes around", ()
   assert.ok(makersSeen.size > 9, String(makersSeen.size));
   const idle = [...homes.keys()].filter((n) => !orders.badge(n));
   assert.ok(idle.length >= homes.size - offers);
+});
+
+test("the three marsh makers share the distant turn and their parcels survive reload", () => {
+  const orders = makeOrders({ random: () => 0 });
+  const seen = new Set();
+  const distant = ({ name }) => at(name).x < -42 || Math.abs(at(name).z) > 42;
+  for (let i = 0; i < 500 && seen.size < 3; i++) {
+    orders.advance(4);
+    const busy = [...orders.jobs.values()].filter((j) => j.ready || j.active);
+    assert.ok(busy.filter(distant).length <= (orders.delivered >= 8 ? 1 : 0));
+    for (const job of busy) {
+      if (!job.ready) continue;
+      const order = job.ready;
+      const [take, give] =
+        order.count === 1 ? ["collect", "hand"] : ["load", "unload"];
+      assert.ok(orders.exchange(take, at(order.from), at, at(order.from)));
+      if (Object.hasOwn(marsh, job.name)) {
+        const restored = makeOrders();
+        restored.restore(JSON.parse(JSON.stringify(orders.snapshot())));
+        const receipt = restored.exchange(give, at(order.to), at, at(order.to));
+        assert.equal(receipt.paid, reward(order));
+        assert.equal(
+          restored.exchange(give, at(order.to), at, at(order.to)),
+          null,
+        );
+        seen.add(order.from);
+      }
+      assert.ok(orders.exchange(give, at(order.to), at, at(order.to)));
+    }
+  }
+  assert.deepEqual(seen, new Set(Object.keys(marsh)));
 });
 
 test("a parcel or a cartload can be cancelled once, without pay, making room", () => {

@@ -20,7 +20,9 @@ The pine gate leads into the dark forest. Three residents live there in lantern-
 
 The sun gate leads up into the mountains. Tor, Garnet and Edel live on lamp-lit terraces that golems never enter. Rollers curl up and bowl down a marked lane, so step aside. Hurlers lob rocks at a marked circle. Crystal golems turn swings away from every side until a third swing, a lunge or a jump attack cracks them. The colossus takes twenty swings.
 
-For a detour, follow the clock tower uphill to the castle or turn around for the fountain and sun gate. The other buildings are still closed.
+Lantern Marsh is open from the start. Walk uphill toward the castle between the bakery and post office. Turn right at the lotus sign, then left at the next one. Follow the teal paving through the arch beside the keep. The crown over the arch marks the way home.
+
+Lanterns mark twelve cart-friendly boardwalks linking eight islands. Meet Reed by the boat, Iris at the stilt house and Luma at the glowing lotus. Approach a frog to see it leap onto a lily pad. After eight deliveries the residents can offer firewood, potions and flowers. The marsh is peaceful. The stilt house is still closed.
 
 Tap the courier while he's standing still to make him turn, grin and wave. He turns back on his own. Moving or starting an action interrupts the greeting.
 

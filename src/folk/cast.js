@@ -1,5 +1,6 @@
 import { stations as woods } from "../forest/trails.js";
 import { stations as peaks } from "../peaks/trails.js";
+import { stations as marsh } from "../swamp/trails.js";
 import { stations } from "../village/acres.js";
 
 // These names identify residents for future errands. Nothing in the game
@@ -523,5 +524,54 @@ export const cast = [
       [24.4, 85.4, 2.4, 4],
     ],
     0.98,
+  ),
+  // The lantern dock, apothecary and lotus shrine beyond the north gate.
+  resident(
+    "Reed",
+    "lamplighter",
+    "rushes",
+    1.12,
+    1.13,
+    [0xab613c, 0xd7d8c7, 0xd55724, 0x23445b, 0xffce44],
+    "salute laugh wave wink bow",
+    "doze ponder wave",
+    [
+      [...marsh.Reed, 8],
+      [16.4, -53.4, 1, 5],
+      [16.8, -56.5, 2.1, 3],
+    ],
+    1.06,
+  ),
+  resident(
+    "Iris",
+    "apothecary",
+    "frog",
+    0.98,
+    1.03,
+    [0xf6b184, 0x583152, 0x873788, 0x273e5c, 0xb5e65b],
+    "wink clap laugh shy wave",
+    "ponder shy clap",
+    [
+      [...marsh.Iris, 7],
+      [-20.5, -77.3, 0.5, 4],
+      [-22.6, -76.4, -0.1, 4],
+    ],
+    1.24,
+  ),
+  resident(
+    "Luma",
+    "guardian",
+    "lotus",
+    1.15,
+    0.93,
+    [0x955037, 0xbde6da, 0x138581, 0x2f4670, 0xff899d],
+    "bow dance wave cheer shy",
+    "dance laugh bow",
+    [
+      [...marsh.Luma, 9],
+      [9.5, -94.5, 0.9, 4],
+      [6.6, -94.2, -0.7, 5],
+    ],
+    0.96,
   ),
 ];

@@ -1,5 +1,5 @@
 import * as T from "three";
-import { ground } from "../terrain.js";
+import { ground, lotusGateX } from "../terrain.js";
 import { bake, group, piece } from "../model.js";
 
 // A small repeatable stone pattern replaces thousands of transparent seams
@@ -35,6 +35,17 @@ const path = 0xebc99e,
   lane = 0xd9b89e,
   court = 0xd4ab8b;
 function tint(x, z) {
+  // Teal and gold bands lead across the castle road and down the far side
+  // of the hill to the offset northern gate. No extra draw calls.
+  if (x > 3 && z < -24) {
+    const d = Math.min(
+      Math.hypot(Math.max(0, x - lotusGateX), z + 27),
+      Math.hypot(x - lotusGateX, Math.max(0, z + 27)),
+    );
+    if (d < 2) return path;
+    if (d < 2.5) return 0x328885;
+    if (d < 3) return edge;
+  }
   x = Math.abs(x);
   const y = Math.abs(z);
   // Soft garden courts behind the inns and along the perimeter wall.
@@ -104,6 +115,7 @@ export function makePaving(scene) {
         x >= 42 ||
         x < -42 ||
         z >= 42 ||
+        (z < -42 && Math.abs(x + 0.5 - lotusGateX) < 3) ||
         Math.abs(x + 0.5) + Math.abs(z + 0.5) > 69
       )
         continue;
@@ -202,4 +214,5 @@ export function makePaving(scene) {
   ])
     piece(inlay, circle, c, 0, y, 13.35, r, 1, r);
   bake(inlay, { cast: false });
+  return inlay;
 }
