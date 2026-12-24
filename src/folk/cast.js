@@ -88,10 +88,7 @@ export const cast = [
     [0xdf8e53, 0x653a2e, 0x5da346, 0x22515a, 0xff9c34],
     "laugh wave clap wink",
     "ponder doze laugh",
-    [
-      [8.66, -9.32, -1.12, 9],
-      [7.4, -6.95, -0.91, 6],
-    ],
+    [[63, -2.4, -1.1, 9]],
     1.02,
   ),
   resident(

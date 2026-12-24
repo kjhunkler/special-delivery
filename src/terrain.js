@@ -16,6 +16,23 @@ export function ground(x, z) {
 
 export function constrainWalls(p, radius = 0.4) {
   const edge = 42 - radius;
+  // The tower bases form a short passage. At either end a traveller
+  // outside the opening slides along the wall instead of snapping through.
+  if (p.x > edge) {
+    const width = 2.45 - radius;
+    const far = 45.325 + radius;
+    if (p.x >= far) return;
+    const overlap = Math.abs(p.z) - width;
+    if (overlap <= 0) return;
+    if (overlap < Math.min(p.x - edge, far - p.x)) {
+      p.z = Math.sign(p.z) * width;
+      return;
+    }
+    if (p.x > (edge + far) * 0.5) {
+      p.x = far;
+      return;
+    }
+  }
   p.x = MathUtils.clamp(p.x, -edge, edge);
   p.z = MathUtils.clamp(p.z, -edge, edge);
   // A unit of clearance along the 45-degree faces is sqrt(2) in x+z.

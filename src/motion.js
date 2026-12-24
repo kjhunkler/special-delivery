@@ -10,9 +10,12 @@ export function direction(x, y, yaw) {
   ];
 }
 export function move(p, x, z) {
-  p.x += x;
-  p.z += z;
-  constrainWalls(p);
+  const steps = Math.max(1, Math.ceil(Math.hypot(x, z) / 0.45));
+  for (let i = 0; i < steps; i++) {
+    p.x += x / steps;
+    p.z += z / steps;
+    constrainWalls(p);
+  }
 }
 
 // Radians of the leg cycle per unit travelled at full speed.
@@ -22,7 +25,7 @@ const runSpeed = 4.6,
   greetingDuration = 2.35,
   rollTime = 0.48,
   hitTime = 0.36;
-export function makeMotion(p, cart) {
+export function makeMotion(p, cart, clear = clearVillage) {
   const state = {
     time: 0,
     phase: 0,
@@ -63,6 +66,18 @@ export function makeMotion(p, cart) {
   }
   return {
     state,
+    stop(facing) {
+      vx = vz = vy = roll = hit = chain = greetingEnd = 0;
+      state.speed =
+        state.wave =
+        state.roll =
+        state.hit =
+        state.air =
+        state.rise =
+          0;
+      desired = state.facing = facing;
+      buffered = state.aiming = false;
+    },
     get primary() {
       if (cart?.held) return "drop";
       if (cart && !roll && !hit && !vy && !p.y && !state.aiming && cart.near(p))
@@ -165,7 +180,7 @@ export function makeMotion(p, cart) {
             (distance * Math.sin(state.facing)) / steps,
             (distance * Math.cos(state.facing)) / steps,
           );
-          clearVillage(p);
+          clear(p);
         }
       } else move(p, vx * dt, vz * dt);
       state.roll = roll > 0 ? 1 - roll / rollTime : 0;
@@ -187,7 +202,7 @@ export function makeMotion(p, cart) {
         state.effort = cart.effort;
         state.reverse = cart.reversing;
       }
-      clearVillage(p);
+      clear(p);
       const gx = (ground(p.x + 0.1, p.z) - ground(p.x - 0.1, p.z)) * 5;
       const gz = (ground(p.x, p.z + 0.1) - ground(p.x, p.z - 0.1)) * 5;
       state.incline = gx * Math.sin(state.facing) + gz * Math.cos(state.facing);

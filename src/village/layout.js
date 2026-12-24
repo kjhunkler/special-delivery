@@ -1,4 +1,5 @@
 import { ground, constrainWalls } from "../terrain.js";
+import { clearFarm } from "./farm.js";
 
 // Origins are at the centre of the front wall, +Z faces the street.
 // Furniture and round planters instead use their centre. The same lots
@@ -120,6 +121,11 @@ const outward = (site, p) =>
 
 export function clearVillage(p, radius = 0.4) {
   constrainWalls(p, radius);
+  if (p.x > 42) {
+    clearFarm(p, radius);
+    constrainWalls(p, radius);
+    return;
+  }
   for (const s of obstacles) {
     if (s.kind === "bench" && p.y > 0.85) continue;
     if (

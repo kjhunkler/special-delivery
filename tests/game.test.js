@@ -8,9 +8,10 @@ test("camera-relative movement with capped diagonal speed", () => {
   assert.ok(Math.hypot(...direction(1, 1, 0)) <= 1);
 });
 test("roll cannot overshoot the world boundary", () => {
-  const p = { x: 41, z: 0 };
+  const p = { x: 41, z: 8 };
   move(p, 4, 8);
   assert.ok(Math.abs(p.x - 41.6) < 1e-6);
+  assert.ok(Math.abs(p.z - 16) < 1e-6);
 });
 test("database audience matches this game", () => {
   const client = (f) =>

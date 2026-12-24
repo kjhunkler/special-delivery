@@ -100,7 +100,7 @@ export function makePaving(scene) {
   }
   for (let x = -44; x < 44; x++)
     for (let z = -44; z < 44; z++) {
-      if (Math.abs(x + 0.5) + Math.abs(z + 0.5) > 69) continue;
+      if (x >= 42 || Math.abs(x + 0.5) + Math.abs(z + 0.5) > 69) continue;
       if (z < -21 && Math.abs(x + 0.5) < 23)
         for (let j = 0; j < 4; j++)
           cell(x + 0.5 * (j % 2), z + 0.5 * Math.floor(j / 2), 0.5);

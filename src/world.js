@@ -4,6 +4,7 @@ import { makeCastle } from "./castle.js";
 import { makeStreet } from "./village/street.js";
 import { makeRamparts } from "./village/ramparts.js";
 import { makePaving } from "./village/paving.js";
+import { makeFarm } from "./village/farm.js";
 import { blocksView, keep } from "./village/layout.js";
 
 export const scene = new T.Scene();
@@ -112,7 +113,7 @@ function sky() {
   const hills = group(scene);
   for (let i = 0; i < 38; i++) {
     const a = i * 2.4,
-      r = 68 + rand() * 17,
+      r = 68 + rand() * 17 + (Math.sin(a) > 0.84 ? 29 : 0),
       x = r * Math.sin(a),
       z = r * Math.cos(a),
       h = 18 + rand() * 17;
@@ -142,14 +143,18 @@ function sky() {
   // gates and into a ring of pines below the mountains.
   box(hills, 0x7cb644, 0, -0.33, 0, 215, 0.56, 215);
   box(hills, 0xe5b572, 0, -0.039, 60, 4.4, 0.015, 36);
-  for (const side of [-1, 1])
-    box(hills, 0xe5b572, side * 60, -0.039, 0, 36, 0.015, 4.4);
+  box(hills, 0xe5b572, -60, -0.039, 0, 36, 0.015, 4.4);
   for (let i = 0; i < 336; i++) {
     const a = i * 2.4,
       r = 53 + rand() * 14;
     const x = r * Math.cos(a),
       z = r * Math.sin(a);
-    if (Math.abs(z) < 3.9 || (z > 0 && Math.abs(x) < 4)) continue;
+    if (
+      Math.abs(z) < 3.9 ||
+      (z > 0 && Math.abs(x) < 4) ||
+      (x > 40 && Math.abs(z) < 16)
+    )
+      continue;
     const h = 3.5 + rand() * 7.6;
     cone(hills, 0x834122, x, h * 0.19, z, h * 0.043, h * 0.41, 0.83, 5);
     for (let j = 0; j < 3; j++)
@@ -174,13 +179,15 @@ makePaving(scene);
 const wallView = makeRamparts(scene);
 const castle = makeCastle(scene);
 const streetView = makeStreet(scene);
+const farmView = makeFarm(scene);
 
-export function updateStreet(p, camera, time) {
+export function updateStreet(p, camera, time = 0, hauling = false) {
   dome.position.copy(camera.position);
   // Keep a small shadow map centred on the streets around the courier.
   sun.target.position.set(p.x, 0, p.z);
   sun.position.set(p.x - 19, 30, p.z + 14);
   wallView(p, camera);
   castle.visible = !blocksView(keep, p, camera.position);
-  streetView(p, camera, time);
+  streetView(p, camera, time, hauling);
+  farmView(p, camera, time);
 }

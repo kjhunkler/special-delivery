@@ -123,5 +123,18 @@ export function makeTownsfolk(scene, camera, player, motion, cart) {
       rig.sign(r, d);
     }
   }
-  return { tap, update, cancel };
+  function resetFocus() {
+    focus = null;
+    blend = 0;
+    camera.zoom = 1;
+    camera.updateProjectionMatrix();
+  }
+  return {
+    tap,
+    update,
+    cancel,
+    resetFocus,
+    farmer: routines.farmer,
+    celebrate: () => routines.celebrate(player, camera.position),
+  };
 }

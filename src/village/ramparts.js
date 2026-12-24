@@ -12,13 +12,15 @@ const sides = [-1, 1];
 const flat = new PlaneGeometry();
 const blues = [0x244579, 0x315c93, 0x3f71ab];
 
-function curtain(o, span, hasGate) {
+function curtain(o, span, emblem) {
   // +Z points into town. The stonework sits behind the walkable boundary.
-  box(o, stone, 0, 2.5, -1, span, 5.4, 2);
-  const gap = hasGate ? 5.4 : 0;
+  const open = emblem === "wheat";
+  if (!open) box(o, stone, 0, 2.5, -1, span, 5.4, 2);
+  const gap = emblem ? 5.4 : 0;
   for (const s of sides) {
     const w = span / 2 - gap;
     const x = s * (gap + w / 2);
+    if (open) box(o, stone, x, 2.5, -1, w, 5.4, 2);
     box(o, shade, x, 0.26, -0.94, w, 0.77, 2.08);
     box(o, light, x, 0.7, -0.94, w, 0.16, 2.2);
     box(o, shade, x, 4.98, -0.94, w, 0.24, 2.11);
@@ -31,16 +33,19 @@ function curtain(o, span, hasGate) {
     for (let j = 1; j < Math.floor(span); j++) {
       const x = j - span / 2 + (i % 2) * 0.49;
       if (Math.abs(x) < gap || (i * 7 + j * 5 + i * j) % 13 > 3) continue;
-      piece(
-        o,
-        flat,
-        tones[(j + i * 3) % 4],
-        x,
-        1.035 + i * 0.507,
-        0.014,
-        0.947,
-        0.463,
-      );
+      const c = tones[(j + i * 3) % 4];
+      if (open)
+        piece(
+          o,
+          flat,
+          c,
+          x,
+          1.035 + i * 0.507,
+          -2.014,
+          0.947,
+          0.463,
+        ).rotation.y = Math.PI;
+      piece(o, flat, c, x, 1.035 + i * 0.507, 0.014, 0.947, 0.463);
     }
   const count = Math.round(span / 1.63);
   for (let i = 0; i < count; i++) {
@@ -111,7 +116,7 @@ function lookout(o) {
     Math.PI / 4;
 }
 
-function gateTower(o, x, color) {
+function gateTower(o, x) {
   box(o, stone, x, 3.86, -1.55, 2.66, 8.07, 3.29);
   for (const [y, c, h] of [
     [0.344, shade, 0.926],
@@ -121,11 +126,6 @@ function gateTower(o, x, color) {
     [7.822, slate, 0.288],
   ]) {
     box(o, c, x, y, -1.56, 2.88, h, 3.53);
-  }
-  for (const s of sides) {
-    box(o, ink, x + s * 0.506, 6.914, 0.125, 0.386, 1.081, 0.082);
-    box(o, 0xffb849, x + s * 0.506, 6.914, 0.18, 0.24, 0.823, 0.049);
-    box(o, light, x + s * 0.506, 6.4, 0.158, 0.54, 0.116, 0.164);
   }
   for (let i = 0; i < 3; i++) {
     const r = 2.518 - i * 0.77;
@@ -142,6 +142,14 @@ function gateTower(o, x, color) {
     ).rotation.y = Math.PI / 4;
   }
   cone(o, gold, x, 10.857, -1.62, 0.192, 0.707, 0, 8);
+}
+
+function towerFace(o, x, color) {
+  for (const s of sides) {
+    box(o, ink, x + s * 0.506, 6.914, 0.125, 0.386, 1.081, 0.082);
+    box(o, 0xffb849, x + s * 0.506, 6.914, 0.18, 0.24, 0.823, 0.049);
+    box(o, light, x + s * 0.506, 6.4, 0.158, 0.54, 0.116, 0.164);
+  }
   box(o, gold, x, 5.536, 0.182, 1.931, 0.123, 0.119);
   const banner = [
     [x - 0.745, 5.52],
@@ -200,6 +208,25 @@ function crest(o, emblem, color) {
       ).rotation.z = -a;
     }
     disc(o, light, 0, 6.079, 0.2, 0.46, 0.04, 12);
+  } else if (emblem === "crown") {
+    panel(
+      o,
+      gold,
+      [
+        [-0.51, 5.8],
+        [-0.73, 6.57],
+        [-0.31, 6.25],
+        [0, 6.8],
+        [0.31, 6.25],
+        [0.73, 6.57],
+        [0.51, 5.8],
+      ],
+      0.188,
+      0.047,
+    );
+    box(o, light, 0, 5.68, 0.218, 1.05, 0.122, 0.042);
+    box(o, 0xd22e32, 0, 6.16, 0.246, 0.223, 0.223, 0.035).rotation.z =
+      Math.PI / 4;
   } else {
     box(o, gold, 0, 5.986, 0.2, 0.103, 1.41, 0.031);
     for (let i = 0; i < 3; i++)
@@ -218,12 +245,81 @@ function crest(o, emblem, color) {
   }
 }
 
+// 5.2 wide through the full depth of the towers. The low, elliptical
+// arch clears a jump at the sides and the cart camera on the centreline.
+function wheatPass(o) {
+  const corner = (a, extra) => [
+    (2.6 + extra) * Math.cos(a),
+    3.55 + (1.23 + extra) * Math.sin(a),
+  ];
+  const fill = [
+    [-2.9, 5],
+    [2.9, 5],
+    [2.9, 3.55],
+  ];
+  for (let i = 0; i <= 15; i++) {
+    const a = (i * Math.PI) / 15;
+    fill.push(corner(a, 0.03));
+    if (i === 15) break;
+    const b = a + Math.PI / 15 - 0.004;
+    panel(
+      o,
+      i === 7 ? gold : i % 2 ? stone : light,
+      [
+        corner(a + 0.004, 0),
+        corner(a + 0.004, 0.37),
+        corner(b, 0.37),
+        corner(b, 0),
+      ],
+      -3.28,
+      3.46,
+    );
+  }
+  fill.push([-2.9, 3.55]);
+  panel(o, shade, fill, -3.18, 3.21);
+  for (const s of sides) {
+    box(o, shade, s * 2.77, 1.77, -1.55, 0.29, 3.56, 3.3);
+    for (let i = 0; i < 7; i++)
+      box(
+        o,
+        i % 2 ? stone : light,
+        s * 2.78,
+        0.238 + i * 0.506,
+        -1.55,
+        0.36,
+        0.483,
+        3.46,
+      );
+  }
+  // From the farm, the crown on the return arch points home.
+  mount(o, 0, 0, -3.1, Math.PI, (outer) => {
+    for (const s of sides) towerFace(outer, s * 4.186, 0xb3253c);
+    crest(outer, "crown", slate);
+  });
+}
+
 function gate(o, emblem, color) {
-  for (const s of sides) gateTower(o, s * 4.186, color);
-  box(o, stone, 0, 5.97, -1.232, 5.793, 2.351, 2.494);
-  box(o, light, 0, 7.164, -1.259, 5.83, 0.237, 2.789);
+  for (const s of sides) {
+    gateTower(o, s * 4.186);
+    towerFace(o, s * 4.186, color);
+  }
+  const open = emblem === "wheat";
+  const depth = open ? 3.13 : 2.494;
+  box(o, stone, 0, 5.97, 0.015 - depth / 2, 5.793, 2.351, depth);
+  box(o, light, 0, 7.164, 0.015 - depth / 2, 5.83, 0.237, depth + 0.295);
   for (let i = -2; i <= 2; i++)
-    box(o, stone, i * 1.124, 7.619, -1.234, 0.681, 0.682, 2.384);
+    box(
+      o,
+      stone,
+      i * 1.124,
+      7.619,
+      0.015 - depth / 2,
+      0.681,
+      0.682,
+      depth - 0.11,
+    );
+  crest(o, emblem, color);
+  if (open) return wheatPass(o);
   const shape = new Shape();
   shape.moveTo(-2.17, 0);
   shape.lineTo(2.17, 0);
@@ -268,7 +364,25 @@ function gate(o, emblem, color) {
       0.785;
     disc(o, gold, s * 0.386, 1.582, 0.169, 0.135, 0.145, 8);
   }
-  crest(o, emblem, color);
+}
+
+// Clip the player-to-camera line against the wall thickness. The arch
+// is convex, so the view is clear if both ends fit inside its opening.
+function eastVisible(p, camera) {
+  const inner = 41.65,
+    outer = 45.52;
+  if (Math.max(p.x, camera.x) < inner || Math.min(p.x, camera.x) > outer)
+    return true;
+  const dx = camera.x - p.x;
+  function clear(t) {
+    const z = p.z + t * (camera.z - p.z);
+    if (Math.abs(z) > 2.35) return false;
+    const y = (2.32 + (p.y || 0)) * (1 - t) + camera.y * t;
+    return y < 3.48 + 1.21 * Math.sqrt(1 - (z / 2.45) ** 2);
+  }
+  if (!dx) return clear(0) && clear(1);
+  const at = (x) => Math.max(0, Math.min(1, (x - p.x) / dx));
+  return clear(at(inner)) && clear(at(outer));
 }
 
 export function makeRamparts(scene) {
@@ -289,18 +403,21 @@ export function makeRamparts(scene) {
     const wall = group(ring, -nx * offset, 0, -nz * offset);
     wall.rotation.y = yaw;
     wall.name = gates[i]?.[0] ?? "Battlements";
-    curtain(wall, span, !!gates[i]);
+    curtain(wall, span, gates[i]?.[0]);
     if (gates[i]) gate(wall, ...gates[i]);
     // A tower on each joint, set out along the 45-degree corner's bisector.
     mount(wall, -span / 2 - 1.032, 0, -2.49, Math.PI / 8, lookout);
     bake(wall, { cast: false, receive: false });
     walls.push({ wall, nx, nz, offset });
   }
-  return (_p, camera) => {
-    // The ring is convex. Only a wall whose inward plane the camera
-    // crossed can obstruct the segment back to a player inside it.
+  return (p, camera) => {
+    // The farm lies outside the convex ring. Its camera can cross the
+    // extended corner planes, but only the east wall can be in the way.
     const { x, z } = camera.position;
     for (const { wall, nx, nz, offset } of walls)
-      wall.visible = nx * x + nz * z + offset > 0.349;
+      wall.visible =
+        wall.name === "wheat"
+          ? eastVisible(p, camera.position)
+          : p.x > 42 || nx * x + nz * z + offset > 0.349;
   };
 }

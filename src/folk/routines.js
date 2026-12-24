@@ -8,7 +8,7 @@ const { clamp, damp } = MathUtils;
 const turn = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-function atHome(person, index) {
+export function atHome(person, index = 0) {
   const [x, z, yaw, wait] = person.route[0];
   return {
     person,
@@ -183,10 +183,27 @@ export function makeRoutines() {
     friend: byName.get(b),
     reply,
   }));
-  let lastCue, lastX, lastZ;
+  let lastCue, lastX, lastZ, handoff;
+  const farmer = byName.get("Barley");
   return {
     residents,
     greet,
+    farmer,
+    celebrate(player, camera) {
+      act(farmer, "cheer", 2.7);
+      // Take a step to the near side so the courier doesn't hide the smile.
+      const d = distance(camera, player) || 1;
+      const rightX = (camera.z - player.z) / d,
+        rightZ = (player.x - camera.x) / d;
+      const side =
+        (farmer.x - player.x) * rightX + (farmer.z - player.z) * rightZ;
+      const shift = Math.sign(side || 1) * Math.max(0, 1.62 - Math.abs(side));
+      handoff = {
+        x: farmer.x + rightX * shift,
+        z: farmer.z + rightZ * shift,
+        until: farmer.time + 2.7,
+      };
+    },
     advance(dt, player, state, cart, focus, camera) {
       if (dt <= 0) return;
       const vx = (player.x - (lastX ?? player.x)) / dt;
@@ -205,13 +222,14 @@ export function makeRoutines() {
       const shaftX = cart.x + Math.sin(cart.yaw) * 1.22;
       const shaftZ = cart.z + Math.cos(cart.yaw) * 1.22;
       for (const r of residents) {
-        const { person, path } = r;
+        const { person } = r;
+        const path = r === farmer && r.time < handoff?.until ? handoff : r.path;
         const d = distance(player, r);
         react(r, dt, d, cue, cart.held);
         const facing = stroll(r, dt);
         const x = r.x,
           z = r.z;
-        const speed = person.speed;
+        const speed = path === handoff ? 2.3 : person.speed;
         const step = Math.min(
           1,
           (dt * speed * 1.45) / (distance(r, path) || 1),

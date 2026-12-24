@@ -13,7 +13,7 @@ import {
 } from "../src/village/layout.js";
 import { makeRamparts } from "../src/village/ramparts.js";
 
-test("the enclosing walls match all eight movement limits and cut away for the camera", () => {
+test("the enclosing walls have a passage only at the wheat gate and cut away for the camera", () => {
   const scene = new Group(),
     update = makeRamparts(scene);
   scene.updateMatrixWorld();
@@ -23,6 +23,10 @@ test("the enclosing walls match all eight movement limits and cut away for the c
       normal = new Vector3(Math.sin(a), 0, Math.cos(a));
     const ray = new Raycaster(center, normal);
     const hit = ray.intersectObject(scene)[0];
+    if (Math.abs(i - 90) <= 3) {
+      assert.equal(hit, undefined, "east gate obstructed at " + i);
+      continue;
+    }
     assert.ok(hit, "gap at " + i);
     const p = hit.point.clone();
     constrainWalls(p);
@@ -66,9 +70,8 @@ test("the cart can take the straight route from the market to the castle door", 
   }
 });
 
-test("the east, west and south streets reach the corresponding closed gates", () => {
+test("the remaining west and south gates stay closed", () => {
   for (const [x, z, dx, dz] of [
-    [0, 0, 1, 0],
     [0, 0, -1, 0],
     [0, 27, 0, 1],
   ]) {

@@ -2,7 +2,11 @@
 
 [Play Special Delivery](https://kjhunkler.github.io/special-delivery/) · [Development plan](PLAN.md) · [Agent guide](AGENTS.md)
 
-New players start beside the market cart. Follow the clock tower uphill to the castle, turn around for the fountain and sun gate, or take the side streets to the pine and wheat gates. The winged letter marks the post office. The buildings and gates are closed for now.
+New players start beside the market cart. Follow the gold footprints to the winged letter. Tap a floating picture to turn toward the next stretch of the route. Walk through the post office doors on foot and use the green hand at Quill’s counter to collect the seed pouch.
+
+Follow the exit arrow, then look for the straw hat. The wheat gate leads to the farm. Run and jump when the arrow lights up, or take the path around the rail. Give Barley the seeds with the green hand to earn a medal. This first trip is peaceful.
+
+For a detour, follow the clock tower uphill to the castle or turn around for the fountain and sun gate. The other buildings, pine gate and sun gate are still closed.
 
 Tap the courier while he's standing still to make him turn, grin and wave. He turns back on his own. Moving or starting an action interrupts the greeting.
 
@@ -12,7 +16,7 @@ Drag anywhere on the left to walk. Drag empty space on the right to orbit. Jump 
 
 Walk to the cart and tap the green hand to take the handles. Move forward to pull or back up to push. The amber hand parks it. While hauling, both hands are occupied and jump and roll are disabled.
 
-The game saves your town position and parked cart on the device. Guest and signed-in slots are separate. The cloud checkpoint covers the courier only. On reconnect an existing cloud checkpoint wins over local changes. Wait for Connected in the satchel before moving to restore a remote checkpoint. Offline conflict resolution and real device testing remain open.
+The game saves your position, parked cart and delivery progress on the device. Reloading inside the post office puts you just outside with your satchel intact. Guest and signed-in slots are separate. Only the courier’s outdoor position syncs online. On reconnect an existing cloud checkpoint wins over local movement. Wait for Connected in the satchel before moving to restore a remote checkpoint. Offline conflict resolution and real device testing remain open.
 
 ## Development
 

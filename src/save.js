@@ -25,6 +25,7 @@ let key = "delivery.guest",
   busy = false,
   last = "",
   player,
+  delivery,
   handcart;
 const show = (s) => (status.textContent = s);
 export function save() {
@@ -38,7 +39,10 @@ export function save() {
       z: handcart.z,
       yaw: handcart.yaw,
     };
-    localStorage.setItem(key, JSON.stringify({ x, z, cart }));
+    localStorage.setItem(
+      key,
+      JSON.stringify({ x, z, cart, delivery: delivery?.stage }),
+    );
   } catch {
     show("Device storage unavailable");
   }
@@ -49,7 +53,7 @@ export function save() {
     .then(() => {
       rev++;
       last = point;
-      show("Saved online");
+      show("Position online · satchel and cart on this device");
     })
     .catch(() => {
       ready = false;
@@ -57,7 +61,7 @@ export function save() {
     })
     .finally(() => (busy = false));
 }
-export async function start(p, cart) {
+export async function start(p, cart, quest) {
   account.disabled = true;
   let failed = false;
   const query = new URLSearchParams(location.search);
@@ -89,6 +93,8 @@ export async function start(p, cart) {
   } catch {}
   restorePoint(p, local);
   cart?.restore(local?.cart);
+  delivery = quest;
+  delivery?.restore(local?.delivery);
   handcart = cart;
   player = p;
   account.disabled = false;

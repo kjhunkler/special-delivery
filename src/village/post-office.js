@@ -1,4 +1,4 @@
-import { box, cone, piece } from "../model.js";
+import { bake, box, cone, group, piece } from "../model.js";
 import {
   beam,
   disc,
@@ -9,7 +9,7 @@ import {
   parcel,
   planter,
 } from "./details.js";
-import { OctahedronGeometry } from "three";
+import { MathUtils, OctahedronGeometry } from "three";
 
 const timber = 0x683427,
   oak = 0x9c4e29,
@@ -53,11 +53,55 @@ function windowBay(o, flowers) {
   }
   box(o, oak, 0, 2.55, 0.1, 1.41, 0.135, 0.21);
   box(o, timber, 0, 0.936, 0.112, 1.47, 0.13, 0.27);
-  if (flowers) planter(o, 0, 0.819, 0.253, 1.37);
+  if (flowers) planter(o, 0, 0.819, 0.195, 1.37);
 }
 
-// Keep the threshold and arch independent of the leaf so the entrance
-// can be opened when a room is added. The spring line is at y=2.04.
+// Each leaf is a rigid batch in hinge-local space. Open far enough
+// that the handles fold back clear of the courier at the threshold.
+function doorLeaf(o, side) {
+  const leaf = group(o, side * 0.96, 0, 0.307);
+  const inward = -side;
+  box(leaf, pine, inward * 0.48, 1.11, -0.02, 0.958, 1.85, 0.063);
+  for (let j = 0; j < 4; j++)
+    box(
+      leaf,
+      [blue, teal, 0x157572][j % 3],
+      inward * (0.13 + j * 0.231),
+      1.095,
+      -0.01,
+      0.218,
+      1.78,
+      0.105,
+    );
+  for (const v of [0.265, 1.955]) {
+    box(leaf, timber, inward * 0.48, v, 0.044, 0.95, 0.15, 0.072);
+    box(leaf, oak, inward * 0.48, v, -0.065, 0.95, 0.15, 0.028);
+  }
+  beam(
+    leaf,
+    oak,
+    inward * 0.07,
+    0.328,
+    inward * 0.89,
+    1.88,
+    -0.069,
+    0.106,
+    0.02,
+  );
+  box(leaf, timber, inward * 0.079, 1.035, 0.047, 0.113, 1.815, 0.063);
+  for (const v of [0.536, 1.705]) {
+    box(leaf, ink, inward * 0.266, v, 0.079, 0.494, 0.084, 0.062);
+    disc(leaf, brass, inward * 0.477, v, 0.121, 0.058, 0.044, 8);
+  }
+  disc(leaf, brass, inward * 0.805, 1.01, 0.096, 0.078, 0.15, 10);
+  if (side > 0) {
+    box(leaf, brass, inward * 0.49, 1.41, 0.073, 0.69, 0.187, 0.083);
+    box(leaf, ink, inward * 0.49, 1.411, 0.118, 0.58, 0.083, 0.019);
+  }
+  bake(leaf);
+  return leaf;
+}
+
 function entrance(o) {
   const y = 2.04;
   disc(o, timber, 0, y, 0.079, 1.153, 0.17, 24);
@@ -80,20 +124,27 @@ function entrance(o) {
     );
   }
   disc(o, brass, 0, y, 0.244, 0.266, 0.058);
-  box(o, pine, 0, 1.06, 0.231, 1.9, 1.951, 0.09);
-  for (let j = 0; j < 8; j++)
-    box(
-      o,
-      [blue, teal, 0x157572][j % 3],
-      (j - 3.5) * 0.231,
-      1.052,
-      0.28,
-      0.218,
-      1.872,
-      0.069,
-    );
-  for (const v of [0.249, 1.955])
-    box(o, timber, 0, v, 0.33, 1.891, 0.15, 0.106);
+  // A warm reveal and a glimpse of a runner lead into the sorting room.
+  box(o, 0xdb792a, 0, 1.06, 0.226, 1.907, 1.951, 0.008);
+  box(o, 0xffb749, 0, 1.071, 0.234, 1.692, 1.803, 0.008);
+  box(o, 0xffe794, 0, 1.101, 0.242, 1.449, 1.526, 0.008);
+  panel(
+    o,
+    0xb74136,
+    [
+      [-0.7, 0.164],
+      [0.7, 0.164],
+      [0.42, 0.427],
+      [-0.42, 0.427],
+    ],
+    0.247,
+    0.003,
+  );
+  box(o, oak, 0, 1.187, 0.253, 0.9, 0.586, 0.007);
+  box(o, milk, 0, 1.187, 0.261, 0.828, 0.514, 0.007);
+  for (const s of sides)
+    beam(o, oak, s * 0.405, 1.417, 0, 1.15, 0.27, 0.041, 0.007);
+  disc(o, 0xc92f31, 0, 1.15, 0.281, 0.096, 0.012, 10);
   for (const s of sides) {
     for (let i = 0; i < 5; i++)
       box(
@@ -107,12 +158,6 @@ function entrance(o) {
         0.319,
       );
     box(o, oak, s * 1.149, y, 0.153, 0.394, 0.137, 0.36);
-    box(o, timber, s * 0.877, 1.035, 0.32, 0.113, 1.815, 0.09);
-    for (const v of [0.536, 1.705]) {
-      box(o, ink, s * 0.693, v, 0.356, 0.494, 0.084, 0.064);
-      disc(o, brass, s * 0.483, v, 0.399, 0.058, 0.044, 8);
-    }
-    disc(o, brass, s * 0.155, 1.01, 0.366, 0.078, 0.15, 10);
   }
   for (let i = 0; i < 11; i++) {
     const a = ((i - 5) * Math.PI) / 11;
@@ -127,10 +172,22 @@ function entrance(o) {
       0.35,
     ).rotation.z = -a;
   }
-  box(o, brass, 0, 1.41, 0.334, 0.708, 0.215, 0.105);
-  box(o, ink, 0, 1.411, 0.39, 0.58, 0.086, 0.035);
   box(o, 0xaa7960, 0, 0.03, 0.27, 2.94, 0.142, 0.754);
   box(o, 0xe5bb87, 0, 0.126, 0.273, 2.729, 0.1, 0.636);
+  const leaves = sides.map((s) => doorLeaf(o, s));
+  return (p, site, hauling) => {
+    const dx = p.x - site.x,
+      dz = p.z - site.z;
+    const forward = dx * site.sin + dz * site.cos;
+    const across = dx * site.cos - dz * site.sin;
+    const distance = Math.hypot(forward, across);
+    const openness =
+      hauling || forward < 0
+        ? 0
+        : 1 - MathUtils.smoothstep(distance, 2.46, 4.7);
+    for (let i = 0; i < leaves.length; i++)
+      leaves[i].rotation.y = sides[i] * 2.8 * openness;
+  };
 }
 
 function badge(o) {
@@ -304,12 +361,12 @@ export function makePostOffice(o) {
   }
   box(o, timber, 0, 6.314, 0.257, 0.21, 2.925, 0.149);
   box(o, timber, 0, 6.112, 0.246, 3.699, 0.122, 0.141);
-  entrance(o);
   roof(o);
   mount(o, 0, 4.719, 0, 0, badge);
-  mount(o, 2.069, 0, 0.529, 0.071, mailbox);
+  mount(o, 2.336, 0, 0.529, 0.071, mailbox);
   ivy(o, -3.13, 4.62, 0.438, 1, 13);
   ivy(o, 3.095, 4.58, 0.445, -1, 5);
-  parcel(o, -2.206, 0.033, 0.456, 1.007, 0.421, 0.58, 0xc58144, 0x69362b);
-  parcel(o, -2.281, 0.454, 0.463, 0.613, 0.267, 0.463, 0xfcc57a, 0xa52f29);
+  parcel(o, -2.44, 0.033, 0.456, 1.007, 0.421, 0.58, 0xc58144, 0x69362b);
+  parcel(o, -2.515, 0.454, 0.463, 0.613, 0.267, 0.463, 0xfcc57a, 0xa52f29);
+  return entrance(o);
 }

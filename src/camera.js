@@ -17,10 +17,10 @@ export const views = {
   },
 };
 
-export function followCamera(camera, view = views.outdoor) {
+export function followCamera(camera, view = views.outdoor, heading = 0) {
   let pitch = view.pitch,
-    yaw = 0,
-    targetYaw = 0,
+    yaw = heading,
+    targetYaw = heading,
     targetPitch = pitch;
   let x,
     z,
@@ -33,6 +33,11 @@ export function followCamera(camera, view = views.outdoor) {
     },
     get yaw() {
       return yaw;
+    },
+    face(p, goal) {
+      const delta = Math.atan2(p.x - goal.x, p.z - goal.z) - yaw;
+      targetYaw = yaw + Math.atan2(Math.sin(delta), Math.cos(delta));
+      targetPitch = view.pitch;
     },
     update(p, dt, elevation = 0, pull = 0) {
       const follow = (a, b, rate) => MathUtils.damp(a, b, rate, dt);

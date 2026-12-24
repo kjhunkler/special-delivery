@@ -99,11 +99,13 @@ export function makeStreet(scene) {
     matrix.setPosition(site.x, ground(site.x, site.z), site.z);
     lots.get(key).push({ site, matrix });
   }
-  let smoke;
+  let smoke, doors;
   for (const entries of lots.values()) {
     const { kind, variant } = entries[0].site;
     const template = new T.Group();
-    buildings[kind](template, variant);
+    const animate = buildings[kind](template, variant);
+    if (kind === "post")
+      doors = (p, hauling) => animate(p, entries[0].site, hauling);
     const model = bake(template);
     if (entries.length === 1) {
       template.applyMatrix4(entries[0].matrix);
@@ -133,8 +135,9 @@ export function makeStreet(scene) {
 
   const frustum = new T.Frustum(),
     vp = new T.Matrix4();
-  return (p, camera, time = 0) => {
+  return (p, camera, time = 0, hauling = false) => {
     smoke(time);
+    doors(p, hauling);
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(
       vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),

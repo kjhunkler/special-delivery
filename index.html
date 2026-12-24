@@ -16,6 +16,139 @@
   </head>
   <body>
     <canvas aria-label="Castle town"></canvas>
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <defs>
+        <symbol id="letter" viewBox="0 0 64 64">
+          <rect
+            x="7"
+            y="15"
+            width="50"
+            height="34"
+            rx="5"
+            fill="#fff0bd"
+            stroke="#ab5830"
+            stroke-width="3"
+          />
+          <path
+            d="m9 46 23-18 23 18"
+            fill="#ffd889"
+            stroke="#d39654"
+            stroke-width="2"
+          />
+          <path
+            d="m9 18 23 18 23-18"
+            fill="#fffae5"
+            stroke="#bf6d30"
+            stroke-width="3"
+          />
+          <circle cx="32" cy="35" r="6" fill="#ea4539" />
+        </symbol>
+        <symbol id="seeds" viewBox="0 0 64 64">
+          <path
+            d="M24 19 19 8Q32 4 45 8L40 19C61 36 62 58 32 58S4 35 24 19Z"
+            fill="#ffcf79"
+            stroke="#753d29"
+            stroke-width="3"
+          />
+          <path
+            d="M23 18h18"
+            stroke="#c34c26"
+            stroke-width="6"
+            stroke-linecap="round"
+          />
+          <path
+            d="M32 50V37M32 40Q18 42 17 30Q29 28 32 40M32 36Q33 22 47 25Q45 39 32 36"
+            fill="#6cb43c"
+            stroke="#226140"
+            stroke-width="3"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="delivered" viewBox="0 0 64 64">
+          <path
+            d="M20 33 10 60l14-4 6 7 6-24M44 33l10 27-14-4-6 7-6-24"
+            fill="#e8463b"
+            stroke="#9f3130"
+            stroke-width="2"
+          />
+          <circle
+            cx="32"
+            cy="25"
+            r="21"
+            fill="#ffdc64"
+            stroke="#a35b27"
+            stroke-width="3"
+          />
+          <circle cx="32" cy="25" r="16" fill="#ef9221" />
+          <path
+            d="M32 10l4 10 11 1-8 7 2 11-9-6-9 6 2-11-8-7 11-1Z"
+            fill="#fff6af"
+          />
+        </symbol>
+        <symbol id="farmer" viewBox="0 0 64 64">
+          <path d="M9 61q23-26 46 0" fill="#82be4e" />
+          <rect
+            x="13"
+            y="18"
+            width="38"
+            height="34"
+            rx="16"
+            fill="#ea995b"
+            stroke="#743921"
+            stroke-width="3"
+          />
+          <path
+            d="M23 31v4m18-4v4m-15 7q6 6 12 0"
+            stroke="#482527"
+            stroke-width="3.5"
+            stroke-linecap="round"
+            fill="none"
+          />
+          <path
+            d="M16 24 19 9Q33 2 45 9L48 24"
+            fill="#ffc855"
+            stroke="#9b5324"
+            stroke-width="3"
+          />
+          <path d="M17 18h30" stroke="#358d52" stroke-width="5" />
+          <path
+            d="M6 24h52"
+            stroke="#ffda6a"
+            stroke-width="7"
+            stroke-linecap="round"
+          />
+        </symbol>
+        <symbol id="exit" viewBox="0 0 64 64">
+          <path
+            d="M33 10H11v44h22"
+            stroke="#ffca53"
+            stroke-width="6"
+            fill="none"
+          />
+          <path
+            d="M24 32h32L42 18m14 14L42 46"
+            stroke="#fff6c8"
+            stroke-width="7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+          />
+        </symbol>
+        <symbol id="leap" viewBox="0 0 64 64">
+          <path
+            d="M8 51h48M32 40V10M16 26l16-16 16 16"
+            stroke="#fff4bb"
+            stroke-width="7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+          />
+        </symbol>
+      </defs>
+    </svg>
+    <div id="guide" hidden aria-hidden="true">
+      <svg viewBox="0 0 64 64"><use /></svg><i></i>
+    </div>
     <div id="hearts" aria-label="Three hearts">♥ ♥ ♥</div>
     <div id="stick"><i></i></div>
     <div id="pad">
@@ -55,7 +188,11 @@
       <button id="close" aria-label="Close">×</button
       ><img src="./bag.svg" width="82" alt="" />
       <h2>Satchel</h2>
-      <div class="slots"><span>🌱</span><span></span><span></span></div>
+      <div class="slots">
+        <span
+          ><svg id="item" viewBox="0 0 64 64"><use /></svg></span
+        ><span></span><span></span>
+      </div>
       <p id="status" role="status"></p>
       <button id="account">Email sign-in</button>
     </dialog>
