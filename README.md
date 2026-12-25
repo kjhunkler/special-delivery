@@ -14,6 +14,10 @@ Look for teal doorstep arrows around town. Park your cart outside, then walk thr
 
 Walk uphill through the castle doors to reach the throne. Find a gem in each of the library, armoury, treasury and banquet hall. Approach all four in one visit to light the crown. The gems reset when you come back.
 
+Look for gold sparkles, starting with the chest just left of the market cart. On foot, tap a nearby object or use the green hand. Tapping from farther away turns the camera toward it. Ring a bell, hatch a chick, bounce with a mushroom, dig for treasure, release butterflies, wake a rune stone or open a pearl shell. You can play with them again after the sparkles disappear.
+
+Open the backpack and tap the red book with a gold star. Each of the eight pages has eight keepsakes. Faded pictures show what to look for in that area. Each new find pays five coins, plus twenty extra for completing a page. Your first keepsake appears on the satchel. Select any collected picture and tap the small bag to wear it or take it off. Finds use no parcel slots and stay on this device with your profile.
+
 Brass wheels on lantern posts mark the outer road. Head east past the farm pond, west through the forest, south beyond the western mountain colossus or northeast from Luma’s island. The road circles the world and carries cart traffic in both directions. Watch for goblins at the bends. If a driver calls for help, put down your cart and defeat both attackers nearby. The driver gives you 18 coins, bows and waves before moving on. Leaving the fight ends the rescue without a bonus.
 
 After three deliveries, guards and mountain or forest folk sometimes ask for help: a red bubble shows a foe with one dot for each to defeat. Accept with the green hand. The dots under the purse fill as foes fall. Return to the same resident for the coins when their bubble turns gold. These requests take no room in the satchel, and two can run at once.

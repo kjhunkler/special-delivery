@@ -1,0 +1,363 @@
+.pack-edge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+}
+#book {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 70px;
+  padding: 4px 5px 6px;
+  border-radius: 21px;
+  background: #116764;
+  color: #fff1b7;
+  font: bold 17px Georgia;
+}
+#book svg,
+#book img {
+  width: 46px;
+  height: 46px;
+  display: block;
+}
+#book[aria-pressed="true"] svg,
+#book[aria-pressed="false"] img {
+  display: none;
+}
+#book.new:after,
+.worn:after {
+  content: "★";
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  background: #ffcc39;
+  color: #924026;
+  border-radius: 50%;
+  border: 2px solid #fff1b9;
+  font-size: 17px;
+  line-height: 22px;
+  width: 22px;
+}
+#book.complete {
+  background: #ba502a;
+}
+dialog.reading {
+  width: min(536px, calc(100vw - 20px));
+}
+.reading .pack {
+  display: none;
+}
+.album {
+  margin: 10px 0 10px 10px;
+  padding: 12px;
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  background: linear-gradient(112deg, #fff3cb, #ffe1a8);
+  color: #653828;
+  border-radius: 18px;
+  box-shadow:
+    inset 0 0 0 4px #d79b53,
+    inset 0 0 0 7px #ffecb3;
+}
+.album,
+.album * {
+  touch-action: pan-y;
+}
+.album button {
+  touch-action: manipulation;
+  position: relative;
+}
+.album button:active,
+#book:active {
+  transform: scale(0.94);
+}
+.album svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.chapters,
+#region,
+.display,
+#pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.chapters {
+  justify-content: space-between;
+  margin: 0 0 12px;
+}
+.chapters button,
+#pin {
+  background: #116764;
+  color: #fff5cd;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  padding: 6px;
+  border: 2px solid #fff9d6;
+}
+.chapters button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#region {
+  gap: 7px;
+  font: bold clamp(14px, 4vw, 21px)/1.09 Georgia;
+  text-wrap: balance;
+}
+#region svg {
+  width: clamp(32px, 9vw, 58px);
+  height: auto;
+  flex: none;
+}
+#region b {
+  display: block;
+  font: 700 15px system-ui;
+  color: #a24a2b;
+}
+.display {
+  gap: 10px;
+  margin-bottom: 14px;
+}
+#portrait,
+#find > div {
+  width: clamp(72px, 22vw, 112px);
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 50%;
+  border: 4px solid #e68d25;
+  background: radial-gradient(#fffdf2, #fff4bf);
+  box-shadow:
+    0 0 0 3px #fff6d3,
+    0 4px 0 2px #76412735;
+  padding: 4px;
+  position: relative;
+}
+#portrait.unknown {
+  border-color: #ca905d;
+  background: #f1d6a5;
+}
+#portrait.unknown:after {
+  position: absolute;
+  bottom: -3px;
+  right: -3px;
+  content: "?";
+  font: bold 24px Georgia;
+  color: #fff4bc;
+  background: #9c5933;
+  border-radius: 50%;
+  width: 29px;
+}
+#item-title {
+  font: bold clamp(16px, 4vw, 22px)/1.15 Georgia;
+  max-width: 10em;
+  text-wrap: balance;
+}
+#pin[hidden] {
+  display: none;
+}
+#pin {
+  width: 58px;
+  height: 58px;
+  position: relative;
+}
+#pin img {
+  width: 100%;
+}
+#pin i {
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  background: #e77d29;
+  color: white;
+  border: 2px solid white;
+  border-radius: 50%;
+  font: bold 21px/21px system-ui;
+  width: 25px;
+  height: 25px;
+}
+#pin i:after {
+  content: "+";
+}
+#pin[aria-pressed="true"] i {
+  background: #189565;
+}
+#pin[aria-pressed="true"] i:after {
+  content: "✓";
+}
+#stamps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+#stamps button {
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 1;
+  border-radius: 22%;
+  padding: 5%;
+  border: 2px solid #d99f5b;
+  box-shadow: 0 3px #ae693b;
+  background: #fffae4;
+}
+#stamps .missing {
+  background: #eace96;
+  border: 2px dashed #c59658;
+  box-shadow: inset 0 3px 0 #99552525;
+}
+#stamps .missing svg {
+  opacity: 0.66;
+}
+#stamps [aria-pressed="true"] {
+  outline: 3px solid #0a7975;
+  outline-offset: 1px;
+}
+#find {
+  position: fixed;
+  top: max(11%, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  border: 3px solid #ffe9b7;
+  border-radius: 24px 36px 36px 24px;
+  pointer-events: none;
+  background: #143e47f5;
+  box-shadow: 0 4px #35222466;
+  padding: 7px 20px 7px 0;
+  max-width: 86vw;
+  font: bold clamp(16px, 3vmin, 25px)/1.1 Georgia;
+  animation: discovered 2.85s both;
+}
+#find:not([hidden]),
+#find b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#find b {
+  font: bold 18px Georgia;
+  color: #ffdc64;
+}
+#find b svg {
+  width: 30px;
+  height: 30px;
+}
+#find b svg + svg {
+  margin-left: 10px;
+}
+#find > div {
+  width: clamp(72px, 14vmin, 112px);
+  margin: -12px 7px -12px -14px;
+}
+#find > div svg {
+  width: 100%;
+  height: 100%;
+}
+#find.complete {
+  background: #873b39;
+  box-shadow: 0 0 26px #ffd538;
+}
+#find.complete:after {
+  content: "★";
+  color: #ffce35;
+  font-size: 32px;
+}
+@keyframes discovered {
+  0%,
+  8% {
+    opacity: 0;
+    transform: translate(-50%, 54px) scale(0.48);
+  }
+  21% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1.09);
+  }
+  29%,
+  84% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -18px) scale(0.8);
+  }
+}
+@media (max-width: 435px) {
+  .reading .pack-edge {
+    width: 76px;
+  }
+  .reading #close,
+  .reading #book {
+    width: 58px;
+    margin: 10px;
+  }
+  .reading #close {
+    height: 58px;
+  }
+  .display {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  #item-title {
+    font-size: 16px;
+  }
+  #stamps {
+    gap: 6px;
+  }
+  #region {
+    flex-direction: column;
+    gap: 1px;
+  }
+  #region svg {
+    width: 36px;
+  }
+  #pin {
+    width: 46px;
+    height: 46px;
+  }
+}
+@media (max-height: 490px) and (min-width: 550px) {
+  dialog.reading {
+    width: min(732px, calc(100vw - 20px));
+  }
+  .folio {
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    gap: 12px;
+  }
+  .display {
+    flex: 1;
+    min-width: 92px;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+  }
+  #portrait {
+    width: clamp(58px, 22vh, 88px);
+  }
+  #pin {
+    width: 44px;
+    height: 44px;
+  }
+  #item-title {
+    font-size: 16px;
+  }
+  #stamps {
+    flex: 2.5;
+    max-width: 55vh;
+  }
+  .chapters {
+    margin: 0 0 6px;
+  }
+  #region svg {
+    width: 45px;
+  }
+}

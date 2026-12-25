@@ -159,6 +159,19 @@ const sounds = {
     s.tone(2230, { dur: 0.12, gain: 0.018 });
     thump(s, 0, 1.4, 0.22);
   },
+  ring(s) {
+    for (const [ratio, gain] of [
+      [1, 0.18],
+      [2.01, 0.085],
+      [2.69, 0.04],
+      [4.12, 0.02],
+    ])
+      s.tone(706 * ratio, { dur: 1.28 / Math.sqrt(ratio), gain });
+  },
+  spring(s) {
+    s.tone(170, { to: 690, type: "triangle", dur: 0.22, gain: 0.17 });
+    s.tone(440, { to: 210, at: 0.19, dur: 0.18, gain: 0.14 });
+  },
   "work-soft"(s) {
     s.hiss(650, { to: 1000, dur: 0.17, gain: 0.3, attack: 0.05 });
     s.hiss(900, { to: 550, at: 0.2, dur: 0.19, gain: 0.26, attack: 0.06 });

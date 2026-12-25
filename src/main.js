@@ -3,6 +3,9 @@ import { makeWorkshop } from "./interiors/workshops.js";
 import { doorAt, streetStep } from "./village/doors.js";
 import { makeCaravan } from "./road/caravan.js";
 import { makeTravellers } from "./road/travellers.js";
+import { makeCollection } from "./discovery/collection.js";
+import { makeDiscoveries } from "./discovery/world.js";
+import { makeAlbum } from "./discovery/album.js";
 import * as T from "three";
 import { scene, updateStreet } from "./world.js";
 import { makeCourier } from "./courier.js";
@@ -82,6 +85,9 @@ const board = {
   },
 };
 const sound = makeSound();
+const collection = makeCollection();
+const discoveries = makeDiscoveries(scene, collection);
+const album = makeAlbum(collection, rig.bag, sound, save);
 const hammering = new Set(["smith", "potter", "baker"]);
 const townsfolk = makeTownsfolk(
   scene,
@@ -191,10 +197,12 @@ function primary() {
     return motion.primary === "pickup" ? "attack" : motion.primary;
   // The sword stays in hand while goblins are about.
   if (fighting() && !cart.held) return "attack";
+  const discover =
+    motion.primary === "attack" && discoveries.near && "discover";
   if (visit)
     return Math.hypot(lobby.x - visit.exit.x, lobby.z - visit.exit.z) < 1.5
       ? "exit"
-      : motion.primary;
+      : discover || motion.primary;
   if (!inside && !cart.held && doorAt(p)) return "enter";
   const errands =
     !cart.held &&
@@ -204,7 +212,7 @@ function primary() {
       townsfolk.farmer,
       orders.bag.length < bagSize,
     );
-  return errands || job()?.mode || motion.primary;
+  return errands || job()?.mode || discover || motion.primary;
 }
 function fighting() {
   const foe = !inside && combat.target;
@@ -345,6 +353,32 @@ function fullBeside() {
   }
   return false;
 }
+function discoverItem() {
+  const result = discoveries.play();
+  if (!result) return;
+  const { item, paid } = result;
+  if (item.kind === "mushroom") motion.action("jump");
+  else motion.greet(Math.atan2(item.x - position.x, item.z - position.z));
+  if (item.kind === "nest") sound.animal("chicken");
+  else
+    sound.play(
+      {
+        chest: "open",
+        dig: "work-soft",
+        shell: "take",
+        bloom: "ready",
+        bell: "ring",
+        stone: "work-hammer",
+        mushroom: "spring",
+      }[item.kind],
+    );
+  if (!paid) return;
+  orders.earn(paid);
+  hud.refresh(paid);
+  album.reveal(item, paid);
+  sound.play(paid > 5 ? "quest-done" : "coin-pick");
+  save();
+}
 function use(mode) {
   if (mode === "attack" || mode === "pickup" || mode === "drop") {
     // Swinging beside someone with a parcel usually means the satchel is full.
@@ -357,6 +391,7 @@ function use(mode) {
     return mode === "attack" ? strike() : motion.action(mode);
   }
   if (mode !== primary()) return;
+  if (mode === "discover") return discoverItem();
   if (["collect", "hand", "load", "unload"].includes(mode)) return trade(mode);
   if (mode === "accept" || mode === "reward") return enlist(mode);
   if (mode === "enter" || mode === "exit")
@@ -435,6 +470,7 @@ function updatePrimary() {
       unload: "Deliver the cartload",
       accept: "Accept the challenge",
       reward: "Collect the reward",
+      discover: "Explore sparkling object",
     }[mode],
   );
 }
@@ -458,6 +494,13 @@ function greetIfTouched(e) {
     },
     camera,
   );
+  const find = discoveries.touched(picker, position);
+  if (find && !fighting() && !cart.held) {
+    if (find === discoveries.near && (mode === "discover" || mode === "pickup"))
+      return discoverItem();
+    orbit.face(position, find);
+    return;
+  }
   if (
     picker
       .intersectObject(rig.hero)
@@ -628,10 +671,11 @@ document.onvisibilitychange = () => {
   else sound.resume();
 };
 addEventListener("pagehide", save);
-start(p, cart, quest, orders, hunts)
+start(p, cart, quest, orders, hunts, collection)
   .catch(() => ($("#status").textContent = "Playing locally"))
   .finally(() => {
     hud.refresh();
+    album.sync();
     if (underground(p)) lookFrom(0);
   });
 setInterval(save, 2500);
@@ -656,6 +700,8 @@ function frame(t) {
     dy + keys.has("KeyS") - keys.has("KeyW"),
     orbit.yaw,
   );
+  if (!cart.held && !motion.state.roll && (!inside || visit))
+    discoveries.avoid(position, visit?.clear ?? clearVillage);
   if (
     dt &&
     motion.state.speed > 0.05 &&
@@ -675,12 +721,13 @@ function frame(t) {
     purse.advance(dt, p, clearVillage, !combat.target);
     react.update();
   }
-  updatePrimary();
   $("#jump").disabled = $("#roll").disabled = cart.held;
   const elevation = ground(position.x, position.z);
   rig.hero.position.set(position.x, elevation + position.y, position.z);
   orbit.assist(position, fighting() ? combat.target : null, real);
   orbit.update(position, real, elevation, inside ? 0 : cart.lift);
+  discoveries.update(dt, position, camera, visit, inside);
+  updatePrimary();
   if (inside) {
     camera.updateMatrixWorld();
     if (visit) visit.update(camera, motion.state.time, lobby);

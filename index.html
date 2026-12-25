@@ -13,6 +13,7 @@
     <link rel="icon" href="./bag.svg" />
     <link rel="apple-touch-icon" href="./180.png" />
     <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/discovery/album.css" />
   </head>
   <body>
     <canvas aria-label="Castle town"></canvas>
@@ -193,6 +194,7 @@
         ></span>
       </button>
     </div>
+    <div id="find" role="status" hidden></div>
     <dialog aria-label="Backpack">
       <div class="pack">
         <header>
@@ -227,11 +229,59 @@
           <button id="account">Email sign-in</button>
         </footer>
       </div>
-      <button id="close" aria-label="Close backpack">
-        <svg viewBox="0 0 48 48" aria-hidden="true">
-          <path d="M12 12 36 36M36 12 12 36" />
-        </svg>
-      </button>
+      <section class="album" aria-label="Keepsakes" hidden>
+        <div class="chapters">
+          <button id="previous-page" aria-label="Previous area">
+            <svg viewBox="0 0 32 32"><path d="M21 5 10 16l11 11" /></svg>
+          </button>
+          <div id="region"></div>
+          <button id="next-page" aria-label="Next area">
+            <svg viewBox="0 0 32 32"><path d="m11 5 11 11-11 11" /></svg>
+          </button>
+        </div>
+        <div class="folio">
+          <div class="display">
+            <div id="portrait"></div>
+            <div id="item-title"></div>
+            <button id="pin" aria-label="Pin to satchel">
+              <img src="./bag.svg" alt="" /><i></i>
+            </button>
+          </div>
+          <div id="stamps"></div>
+        </div>
+      </section>
+      <div class="pack-edge">
+        <button id="close" aria-label="Close backpack">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M12 12 36 36M36 12 12 36" />
+          </svg>
+        </button>
+        <button id="book" aria-label="Keepsake album" aria-pressed="false">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <path
+              fill="#fff4c4"
+              stroke="#753821"
+              stroke-width="4"
+              d="M9 15Q9 7 18 6H53V58H17Q9 57 9 50Z"
+            />
+            <path
+              fill="#d85136"
+              stroke="#753821"
+              stroke-width="3"
+              d="M9 51V14Q9 6 17 6H53V45H17Q11 45 9 51Z"
+            />
+            <path fill="#ffac3b" d="M15 8h5v36h-5zM40 51h9v12l-4-3-5 3z" />
+            <path
+              fill="#ffe062"
+              stroke="#fff4c4"
+              stroke-width="2"
+              d="m36 12 4 9 10 3-8 7 1 9-8-5-9 4 2-10-6-7 10-1Z"
+            />
+          </svg>
+          <img src="./bag.svg" alt="" />
+          <b>0/64</b>
+        </button>
+      </div>
     </dialog>
     <script type="module" src="/src/main.js"></script>
   </body>

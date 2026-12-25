@@ -128,6 +128,7 @@ button {
     [data-mode="load"],
     [data-mode="unload"],
     [data-mode="accept"],
+    [data-mode="discover"],
     [data-mode="reward"]
   ) {
   background: #088564;
@@ -583,6 +584,7 @@ dialog::backdrop {
   }
   .slots {
     margin: 7px 0;
+    grid-auto-rows: min(80px, 22vh);
   }
   .slots > * {
     aspect-ratio: auto;
