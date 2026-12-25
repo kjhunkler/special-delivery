@@ -48,8 +48,7 @@ export const tents = [
   [0, 305],
   [1, 188],
   [1, 55],
-  [2, 168],
-  [2, 195],
+  // Keep the western opening of the central camp clear for the road.
   [2, 56],
   [2, 304],
   [3, 104],
@@ -194,7 +193,7 @@ function away(o, x, z) {
 }
 
 // Walkers always fit between two trunks, so nobody can be wedged.
-const gap = 0.95;
+const gap = 0.93;
 export function openGround(x, z, r, spare = gap) {
   return (
     trails.every((t) => fromTrail(t, x, z) > t.half + r + 0.45) &&
@@ -214,6 +213,7 @@ function grow(kind, count, smallest, range, list, seed) {
     const x = -103 + ((seed + i * 0.7548777) % 1) * 56,
       z = -31 + ((seed * 3 + i * 0.5698403) % 1) * 62;
     if (
+      (x < -82 && abs(z) < r + 2.8) ||
       x - r < bounds.west + 1 ||
       x + r > -47 ||
       abs(z) + r > bounds.south - 1 ||

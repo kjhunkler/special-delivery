@@ -1,3 +1,10 @@
+import {
+  makeWell,
+  makeHarvest,
+  specialSite,
+  makeGuild,
+  makeFestival,
+} from "./quarter.js";
 import * as T from "three";
 import { group, bake, piece, cone, rock } from "../model.js";
 import { ground } from "../terrain.js";
@@ -12,6 +19,8 @@ import { makeHome } from "./homes.js";
 
 const buildings = {
   home: makeHome,
+  well: makeWell,
+  harvest: makeHarvest,
   tree: makeTree,
   bench: makeBench,
   fountain: makeFountain,
@@ -135,10 +144,11 @@ function instances(geometry, material, count, name, shadows) {
 export function makeStreet(scene) {
   const district = group(scene);
   district.name = "Town";
+  const festival = makeFestival(district);
   const lots = new Map(),
     batches = [];
   for (const site of sites) {
-    const key = site.kind + site.variant;
+    const key = specialSite(site) ?? site.kind + site.variant;
     if (!lots.has(key)) lots.set(key, []);
     const matrix = new T.Matrix4().makeRotationY(site.yaw);
     matrix.setPosition(site.x, ground(site.x, site.z), site.z);
@@ -148,14 +158,17 @@ export function makeStreet(scene) {
   for (const entries of lots.values()) {
     const { kind, variant } = entries[0].site;
     const template = new T.Group();
-    const animate = buildings[kind](template, variant);
+    const shop = specialSite(entries[0].site);
+    const animate = shop
+      ? makeGuild(template, shop)
+      : buildings[kind](template, variant);
     if (kind === "post")
       doors = (p, hauling) => animate(p, entries[0].site, hauling);
     const distant = entries.length > 1 && skyline(template, kind);
     const model = bake(template);
     if (entries.length === 1) {
       template.applyMatrix4(entries[0].matrix);
-      template.name = kind;
+      template.name = shop ?? kind;
       district.add(template);
       if (kind === "bakery") {
         bakery = template;
@@ -193,6 +206,7 @@ export function makeStreet(scene) {
   const frustum = new T.Frustum(),
     vp = new T.Matrix4();
   return (p, camera, time = 0, hauling = false) => {
+    festival(p, camera);
     doors(p, hauling);
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(

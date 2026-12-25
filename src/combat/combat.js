@@ -56,6 +56,7 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
   const goblins = [],
     shots = [],
     bombs = [];
+  const sites = camps.slice();
   let events = [];
   camps.forEach((camp, c) => {
     camp.foes.forEach((kind, i) => {
@@ -77,6 +78,9 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
       rise(g);
     });
   });
+  // Only permanent camps respawn. Their membership never changes, so
+  // don't rescan the troop and build a new array per camp every frame.
+  const crews = camps.map((_, c) => goblins.filter((g) => g.camp === c));
   const rest = camps.map(() => 0);
   let target = null,
     danger = 0,
@@ -125,6 +129,68 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
     g.aggro = true;
     begin(g, "alert");
     say("alert", g);
+  }
+
+  // Reserve two rigs before the renderer counts the troop. A travelling
+  // ambush uses the normal combat rules, but only the caravan can raise
+  // or dismiss it. Its movable camp belongs to this game alone.
+  function reserveRaid() {
+    const camp = sites.length;
+    const site = {
+      x: 0,
+      z: 0,
+      r: 9,
+      region: {
+        ...wary,
+        leash: 18,
+        lose: 30,
+        havens: [],
+        limits: {
+          west: -Infinity,
+          east: Infinity,
+          north: -Infinity,
+          south: Infinity,
+        },
+        open: () => true,
+      },
+    };
+    sites.push(site);
+    const pair = [0, 1].map(() => {
+      const g = {
+        id: goblins.length,
+        kind: "scrapper",
+        camp,
+        home: { x: 0, z: 0 },
+        raider: true,
+      };
+      goblins.push(g);
+      rise(g);
+      begin(g, "gone");
+      return g;
+    });
+    return {
+      start({ x, z }, positions, merchant) {
+        Object.assign(site, { x, z });
+        pair.forEach((g, i) => {
+          g.home = positions[i];
+          rise(g);
+          g.victim = merchant;
+          g.yaw = Math.atan2(x - g.x, z - g.z);
+          notice(g);
+        });
+      },
+      get cleared() {
+        return pair.every((g) => g.act === "gone");
+      },
+      dismiss() {
+        for (const g of pair) {
+          g.aggro = false;
+          g.victim = null;
+          begin(g, "gone");
+          if (target === g) target = null;
+        }
+      },
+    };
   }
 
   function damage(g, amount, from, heavy) {
@@ -258,6 +324,11 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
       return say("lob", g);
     }
     say(kind.heavy ? "stomp" : "swipe", g, { at: { ...g.mark } });
+    // A trapped traveller flinches but can't die while waiting for help.
+    if (g.victim && apart(g.mark, g.victim) < kind.area + 0.32) {
+      g.victim.hit = 1;
+      say("raid-hit", g, { at: { ...g.mark } });
+    }
     // A well-timed jump clears the ground shock of the great club.
     if (kind.heavy && p.y > 0.55) return;
     if (apart(g.mark, p) < kind.area + 0.32) strikeCourier(g, p, state);
@@ -316,7 +387,7 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
   function settle(g) {
     const { radius } = kinds[g.kind];
     clear(g, radius);
-    const { limits, havens } = camps[g.camp].region;
+    const { limits, havens } = sites[g.camp].region;
     g.x = clamp(g.x, limits.west + radius, limits.east - radius);
     g.z = clamp(g.z, limits.north + radius, limits.south - radius);
     for (const h of havens) {
@@ -348,7 +419,7 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
 
   function fight(g, p, dt, attackers) {
     const kind = kinds[g.kind],
-      { pace, near } = camps[g.camp].region;
+      { pace, near } = sites[g.camp].region;
     const chase = () => travel(g, p, dt, pace, () => pursue(p));
     const d = apart(g, p),
       toward = Math.atan2(p.x - g.x, p.z - g.z);
@@ -386,7 +457,7 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
 
   function think(g, p, dt, attackers, state) {
     const kind = kinds[g.kind],
-      camp = camps[g.camp];
+      camp = sites[g.camp];
     if (g.act === "windup") {
       g.t = Math.min(1, g.t + dt / kind.windup);
       // Commit to a spot near the end. That's the moment to step aside.
@@ -483,7 +554,7 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
         }
       } else {
         const calm = !g.aggro && g.act !== "retreat";
-        const { sight, open, fierce } = camps[g.camp].region;
+        const { sight, open, fierce } = sites[g.camp].region;
         if (calm && !hidden && d < sight && open(p)) {
           if (!blocked(g.x, g.z, p.x, p.z)) {
             if (fierce) say("growl", g);
@@ -491,7 +562,15 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
               if (o.camp === g.camp && apart(o, g) < sight + 2) notice(o);
           }
         }
-        if (think(g, p, dt, attackers, state) === "strike") strike(g, p, state);
+        // One robber turns on an approaching courier sooner. A blow
+        // draws the other off the merchant too. The committed warning
+        // circle stays put even if the target changes at the last moment.
+        const rob =
+          g.victim &&
+          g.health === kinds[g.kind].health &&
+          d > (g.id % 2 ? 3 : 8);
+        if (think(g, rob ? g.victim : p, dt, attackers, state) === "strike")
+          strike(g, p, state);
       }
       if (g.pushX || g.pushZ) {
         g.x += g.pushX * dt;
@@ -518,6 +597,10 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
           part(o.x, o.z, radius + kinds[o.kind].radius);
       if (p.y < 1 && !g.dash) part(p.x, p.z, radius + 0.42);
       part(cart.x, cart.z, radius + 1.05);
+      if (g.victim) {
+        part(g.victim.x, g.victim.z, radius + 0.44);
+        part(g.victim.axle.x, g.victim.axle.z, radius + 1);
+      }
       g.walk = damp(g.walk, g.moving, 12, dt);
       g.phase +=
         g.moving *
@@ -538,7 +621,7 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
 
     // Camps fill up again once the courier is well away.
     camps.forEach((camp, c) => {
-      const crew = goblins.filter((g) => g.camp === c);
+      const crew = crews[c];
       if (!crew.some((g) => g.act === "gone") || apart(camp, p) < 30) return;
       rest[c] += dt;
       if (rest[c] < respawn) return;
@@ -626,7 +709,8 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
 
   return {
     goblins,
-    camps,
+    camps: sites,
+    reserveRaid,
     shots,
     bombs,
     advance,

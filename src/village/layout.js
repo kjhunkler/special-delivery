@@ -1,3 +1,4 @@
+import { clearRoad } from "../road/map.js";
 import { ground, constrainWalls } from "../terrain.js";
 import { clearForest } from "../forest/woods.js";
 import { clearPeaks } from "../peaks/crags.js";
@@ -96,7 +97,28 @@ for (const side of [-1, 1]) {
         ),
       );
     }
-    if (v === 4) {
+    // Cut two breaks in each outer row for the orchard and wishing well.
+    // Their benches, plantings and plinths all fit inside the old lots.
+    if (i === 2 || i === 3) {
+      if (i === 2) {
+        sites.push(
+          site(
+            east ? "harvest" : "well",
+            s * 34.65,
+            z - 0.51,
+            yaw,
+            1.33,
+            1.33,
+            1.33,
+          ),
+        );
+      } else {
+        sites.push(
+          tree(s * 35.3, z + 1.3, east ? 2 : 1),
+          bench(s * 32.3, z + 0.67, yaw + 0.3 * s),
+        );
+      }
+    } else if (v === 4) {
       sites.push(
         tree(s * 34.95, z - 1.62, 0),
         tree(s * 34.84, z + 1.79, 1),
@@ -121,7 +143,11 @@ const towers = [-1, 1].map((s) =>
 );
 const obstacles = [...sites, keep, ...towers];
 const round = (s) =>
-  s.kind === "tree" || s.kind === "fountain" || s.kind === "tower";
+  s.kind === "tree" ||
+  s.kind === "well" ||
+  s.kind === "harvest" ||
+  s.kind === "fountain" ||
+  s.kind === "tower";
 
 const across = (site, p) =>
   (p.x - site.x) * site.cos - (p.z - site.z) * site.sin;
@@ -130,7 +156,9 @@ const outward = (site, p) =>
 
 export function clearVillage(p, radius = 0.4) {
   if (underground(p)) return clearCaves(p, radius);
+  const { x, z } = p;
   clearLand(p, radius);
+  if (x * x + z * z > 80 ** 2) clearRoad(p, radius, x, z);
   clearMouths(p, radius);
 }
 function clearLand(p, radius) {

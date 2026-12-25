@@ -397,7 +397,8 @@ function plantTrees(tall) {
       beyond.push({ x, z: s * (39.5 + 2.6 * Math.sin(i * 5 + s)) });
   }
   for (let i = 0; i < 7; i++)
-    beyond.push({ x: -112 + 2.2 * Math.sin(i * 4), z: (i - 3) * 10.5 });
+    if (i !== 3)
+      beyond.push({ x: -112 + 2.2 * Math.sin(i * 4), z: (i - 3) * 10.5 });
   beyond.forEach((o, i) =>
     Object.assign(o, {
       kind: "giant",
@@ -446,7 +447,9 @@ function plantEdges(land) {
   for (const s of [-1, 1])
     run(-44.4, s * 25, -44.4, s * 31.5, pi / 2, 1.6, 0.5);
   return quarters.map((q) => {
-    const items = clumps.filter((o) => quarter(o) === q);
+    const items = clumps.filter(
+      (o) => quarter(o) === q && (o.x > -103 || Math.abs(o.z) > 4.5),
+    );
     const mesh = sow(
       land,
       thicket,
@@ -476,6 +479,7 @@ function undergrowth(land) {
   const ferns = [],
     caps = [];
   for (const { i, x, z } of scatter(0.43)) {
+    if (x < -83 && Math.abs(z) < 3.2) continue;
     if (edgeOfTrail(x, z) < 0.45 || clearing(x, z) < 0.3 || x > -46.5) continue;
     if (!clearOfMouths(x, z, 0.6)) continue;
     ferns.push({ x, z, i });

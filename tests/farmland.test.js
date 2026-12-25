@@ -64,7 +64,7 @@ test("the outer fence holds walkers, rolls and jumps at every frame rate", () =>
     for (const [x, z, dx, dz] of [
       [66, 20, 0, 1],
       [66, -20, 0, -1],
-      [96, 15, 1, 0],
+      [96, 17.8, 1, 0],
       [91, 29, 0.4, 1],
       [99, -14, 1, -0.2],
     ])
@@ -90,7 +90,11 @@ test("nothing, even a landing on a rail, is pushed over the outer fence", () => 
       for (const y of [0, 0.5, 1.2]) {
         const p = { x, z, y };
         for (let i = 0; i < 12; i++) clearVillage(p);
-        assert.ok(p.x >= 45.7 && p.x <= bounds.east - 0.4 + 1e-9);
+        assert.ok(
+          p.x >= 45.7 &&
+            (p.x <= bounds.east - 0.4 + 1e-9 ||
+              (Math.abs(p.z - 15) <= 2.15 + 1e-9 && p.x <= 104)),
+        );
         assert.ok(Math.abs(p.z) <= bounds.south - 0.4 + 1e-9);
         const q = { ...p };
         clearVillage(q);

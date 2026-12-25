@@ -139,6 +139,8 @@ export function makeHunts({ random = Math.random } = {}) {
       let best = Infinity,
         camp = null;
       for (const g of foes) {
+        // Ambushers count for the bounty, but have no permanent camp.
+        if (g.raider) continue;
         if (!matches(hunt.foe, g.kind)) continue;
         const c = camps[g.camp];
         const cost = apart(p, c) + (g.act === "gone" ? 200 : 0);

@@ -1,3 +1,4 @@
+import { makeRoad } from "./road/scenery.js";
 import * as T from "three";
 import { bake, box, cone, group, piece, rock, visibleGroup } from "./model.js";
 import { makeCastle } from "./castle.js";
@@ -136,6 +137,9 @@ function sky() {
     if (Math.abs(x) > 38) x = Math.sign(x) * (116 + (Math.abs(x) - 38) * 0.17);
     else if (z > 0) z = range.south + 25 + (z - 56) * 0.17;
     else z = marsh.north - 25 + (z + 56) * 0.17;
+    const scale = 155 / Math.hypot(x, z);
+    x *= scale;
+    z *= scale;
     const h = 18 + rand() * 17;
     mountain(
       hills,
@@ -166,7 +170,7 @@ function sky() {
     const step = Math.floor((i % 12) / 2);
     mountain(
       hills,
-      (i < 12 ? 1 : -1) * (side > 0 ? 62 + step * 9.4 : 50 + step * 11.5),
+      (i < 12 ? 1 : -1) * (side > 0 ? 60 + step * 3.6 : 50 + step * 5.5),
       side * (67 + 4 * Math.sin(i * 5)),
       19 + rand() * 13,
       pick([0x6889ad, 0x59759e, 0x647fa1]),
@@ -268,11 +272,15 @@ function setGloom(p) {
   sun.target.position.set(p.x, 0, p.z);
   sun.position.set(p.x - 5, 30, p.z + 4);
 }
+const blendEdge = (d) => 1 - T.MathUtils.smoothstep(Math.abs(d), 36, 81);
 function setMood(p) {
-  const k = dusk(p),
+  const k = dusk(p) * blendEdge(p.z),
     glow = k ? k * 0.62 * warmth(p) : 0,
-    fog = T.MathUtils.smoothstep(-p.z, 42, 59),
-    up = altitude(p);
+    fog = T.MathUtils.smoothstep(-p.z, 42, 59) * blendEdge(p.x),
+    up =
+      Math.abs(p.x) < 36
+        ? altitude(p)
+        : T.MathUtils.smoothstep(p.z, 43, 60) * blendEdge(p.x);
   if (k === shown && glow === lit && up === risen && fog === misty) return;
   shown = k;
   lit = glow;
@@ -319,6 +327,7 @@ const farmView = district(makeFarm, (p) => p.x > -36 && Math.abs(p.z) < 46);
 const forestView = district(makeForest, (p) => p.x < -20 && Math.abs(p.z) < 46);
 const peakView = district(makePeaks, (p) => p.z > 20 && Math.abs(p.x) < 44);
 const swampView = district(makeSwamp, (p) => p.z < -21 && Math.abs(p.x) < 44);
+const roadView = district(makeRoad, (p) => p.x ** 2 + p.z ** 2 > 52 ** 2);
 const mouths = makeMouths(scene);
 const depths = makeDepths(scene);
 
@@ -346,5 +355,6 @@ export function updateStreet(p, camera, time = 0, hauling = false) {
   forestView(p, camera, time);
   peakView(p, camera, time);
   swampView(p, camera, time);
+  roadView(p, camera, time);
   setMood(p);
 }

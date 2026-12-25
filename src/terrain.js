@@ -10,7 +10,20 @@ export const lotusGateX = 19;
 export function ground(x, z) {
   // The deep roads are level, far off to the east.
   if (x > 200) return 0;
-  if (z > 42) return slope(x, z);
+  if (z > 42) {
+    // Beyond the original cliffs, ease onto the high viaduct. Its
+    // approaches descend gently toward the orchards and forest.
+    const d2 = x * x + z * z;
+    if (d2 <= 109 ** 2) return slope(x, z);
+    const h = 5 * MathUtils.smoothstep(z, 68, 111);
+    return d2 >= 119 ** 2
+      ? h
+      : MathUtils.lerp(
+          slope(x, z),
+          h,
+          MathUtils.smoothstep(Math.sqrt(d2), 109, 119),
+        );
+  }
   if (z >= -21 || Math.abs(x) >= 23) return 0;
   const { smoothstep } = MathUtils;
   const start = 21 + 4.25 * smoothstep(Math.abs(x), 12.6, 17);

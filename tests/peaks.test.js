@@ -39,7 +39,8 @@ function* along({ x1, z1, x2, z2 }, step) {
 }
 const within = (p) =>
   Math.abs(p.x) <= bounds.east - 0.4 + 1e-9 &&
-  p.z <= bounds.south - 0.4 + 1e-9 &&
+  (p.z <= bounds.south - 0.4 + 1e-9 ||
+    (Math.abs(p.x + 15) <= 2.15 + 1e-9 && p.z <= 105)) &&
   p.z >= 45.725 - 1e-9;
 
 test("the land climbs smoothly, with level camps and gentle paths", () => {
@@ -85,7 +86,7 @@ test("the edge of the mountains holds walkers, rolls and jumps", () => {
     for (const [x, z, dx, dz] of [
       [-29, 60, -1, 0.2],
       [29, 62, 1, 0],
-      [-15, 99, 0.2, 1],
+      [14, 99, 0.2, 1],
       [29, 80, 1, 0.4],
       [8, 47.5, 0.2, -1],
     ])

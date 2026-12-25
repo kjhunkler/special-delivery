@@ -1,3 +1,4 @@
+import { fromLink, links } from "../road/map.js";
 import * as T from "three";
 import { bake, group, box, piece, cone } from "../model.js";
 import { mount } from "../village/details.js";
@@ -145,7 +146,12 @@ function boardwalk(parent) {
       const a = i * 2.4,
         u = x + cos(a) * r * 0.9,
         v = z + sin(a) * r * 0.9;
-      if (fromBank(u, v) < -0.94 || !clearOfMouths(u, v, 0.3)) continue;
+      if (
+        fromLink(links[0], u, v) < 2.9 ||
+        fromBank(u, v) < -0.94 ||
+        !clearOfMouths(u, v, 0.3)
+      )
+        continue;
       for (const s of [-1, 1])
         piece(
           posts,
@@ -234,6 +240,7 @@ function gardens(parent, lamps) {
     rushes = [],
     pads = [];
   const clear = (x, z) =>
+    fromLink(links[0], x, z) > 5 &&
     hypot(x + 31.8, z + 76) > 6.4 &&
     hypot(x - 8, z + 103.5) > 8 &&
     hypot(x - 28.7, z + 55) > 5.3;

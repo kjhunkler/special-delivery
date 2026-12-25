@@ -449,7 +449,7 @@ function meadow(o) {
     rock(
       o,
       i % 2 ? 0x70aa43 : 0x96b944,
-      118 + Math.sin(i * 3) * 2,
+      148 + Math.sin(i * 3) * 2,
       -1,
       i * 8.4,
       9.5,

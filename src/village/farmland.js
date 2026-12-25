@@ -809,7 +809,8 @@ function belt(land) {
   run(west, north, 76, north, 1);
   run(76, north, east + 3, north, 2);
   run(east, north, east, 0, 3);
-  run(east, 0, east, south, 4);
+  run(east, 0, east, 10, 4);
+  run(east, 20, east, south, 4);
   run(east + 3, south, 76, south, 5);
   run(76, south, west, south, 6);
 }
@@ -829,7 +830,17 @@ export function makeFarmland(parent) {
     place({ x: 89, z }, (o) => picket(o, 30, 14));
   }
   for (const s of sides) {
-    place({ x: bounds.east, z: s * 16, yaw: pi / 2 }, (o) => picket(o, 32, 15));
+    const spans =
+      s < 0
+        ? [[-16, 32]]
+        : [
+            [6, 12],
+            [25, 14],
+          ];
+    for (const [z, w] of spans)
+      place({ x: bounds.east, z, yaw: pi / 2 }, (o) =>
+        picket(o, w, Math.round(w / 2)),
+      );
     place({ x: 45.5, z: s * 28.4, yaw: pi / 2 }, (o) => picket(o, 7.2, 3));
   }
   for (const { x, z, w, d } of penRails)

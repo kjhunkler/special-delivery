@@ -1,3 +1,8 @@
+import { makeRoyalRoom } from "./interiors/castle.js";
+import { makeWorkshop } from "./interiors/workshops.js";
+import { doorAt, streetStep } from "./village/doors.js";
+import { makeCaravan } from "./road/caravan.js";
+import { makeTravellers } from "./road/travellers.js";
 import * as T from "three";
 import { scene, updateStreet } from "./world.js";
 import { makeCourier } from "./courier.js";
@@ -98,7 +103,11 @@ const parcels = makeParcels(scene, orders, townsfolk);
 const quest = makeDelivery();
 const room = makeSortingRoom();
 const lobby = new T.Vector3();
-const insideMotion = makeMotion(lobby, null, clearRoom);
+const interiors = new Map();
+let visit = null;
+const insideMotion = makeMotion(lobby, null, (q) =>
+  visit ? visit.clear(q) : clearRoom(q),
+);
 const combat = makeCombat({
   clear: clearVillage,
   blocked: (x1, z1, x2, z2) =>
@@ -139,6 +148,14 @@ const hud = makeHud({
   },
 });
 const purse = makePurse();
+const caravan = makeCaravan(combat, (merchant, amount) => {
+  orders.earn(amount);
+  hud.refresh(amount);
+  save();
+  sound.play("quest-reward");
+  errand.reward(merchant, "good-coin", 1.8);
+});
+const travellers = makeTravellers(scene, caravan.merchants);
 const troop = makeTroop(scene, combat.goblins);
 const fx = makeCombatFx(scene, combat, purse, troop.crown);
 const react = makeReactions({
@@ -174,6 +191,11 @@ function primary() {
     return motion.primary === "pickup" ? "attack" : motion.primary;
   // The sword stays in hand while goblins are about.
   if (fighting() && !cart.held) return "attack";
+  if (visit)
+    return Math.hypot(lobby.x - visit.exit.x, lobby.z - visit.exit.z) < 1.5
+      ? "exit"
+      : motion.primary;
+  if (!inside && !cart.held && doorAt(p)) return "enter";
   const errands =
     !cart.held &&
     quest.interaction(
@@ -234,22 +256,51 @@ function trade(mode) {
   hud.refresh(paid);
   save();
 }
-function crossDoor() {
+function crossDoor(door) {
   reset();
   sound.play("door");
   townsfolk.resetFocus();
   inside = !inside;
   // Save the public side of the threshold, never the room's local position.
-  Object.assign(p, doorstep(2.82), { y: 0 });
+  if (!inside) door = visit?.door;
+  if (door && inside) {
+    if (!interiors.has(door.id)) {
+      const interior =
+        door.id === "castle" ? makeRoyalRoom() : makeWorkshop(door.id);
+      interiors.set(door.id, { ...interior, door });
+    }
+    visit = interiors.get(door.id);
+    visit.reset?.();
+  } else visit = null;
+  Object.assign(p, door ? streetStep(door) : doorstep(2.82), { y: 0 });
   cart.avoid(p);
-  lobby.set(0, 0, 3.08);
+  lobby.set(visit?.spawn.x ?? 0, 0, visit?.spawn.z ?? 3.08);
   position = inside ? lobby : p;
   motion = inside ? insideMotion : outside;
-  const heading = inside ? 0 : quest.stage === "seeds" ? -2.65 : 0.42 - Math.PI;
-  orbit = followCamera(camera, inside ? views.indoor : views.outdoor, heading);
+  const heading = inside
+    ? 0
+    : door
+      ? door.yaw + Math.PI
+      : quest.stage === "seeds"
+        ? -2.65
+        : 0.42 - Math.PI;
+  const view = visit
+    ? {
+        ...views.indoor,
+        pitch: 0.34,
+        distance: door.id === "castle" ? 6.85 : 5.35,
+        portrait: door.id === "castle" ? 7.1 : 5.85,
+      }
+    : inside
+      ? views.indoor
+      : views.outdoor;
+  orbit = followCamera(camera, view, heading);
   motion.stop(heading + Math.PI);
-  (inside ? room.scene : scene).add(rig.hero);
-  canvas.setAttribute("aria-label", inside ? "Post office" : "Castle town");
+  (visit?.scene ?? (inside ? room.scene : scene)).add(rig.hero);
+  canvas.setAttribute(
+    "aria-label",
+    visit?.door.name ?? (inside ? "Post office" : "Castle town"),
+  );
   canvas.classList.add("arrival");
   save();
 }
@@ -308,7 +359,8 @@ function use(mode) {
   if (mode !== primary()) return;
   if (["collect", "hand", "load", "unload"].includes(mode)) return trade(mode);
   if (mode === "accept" || mode === "reward") return enlist(mode);
-  if (mode === "enter" || mode === "exit") return crossDoor();
+  if (mode === "enter" || mode === "exit")
+    return crossDoor(inside ? null : doorAt(p));
   if (quest.exchange(mode, position, inside, townsfolk.farmer)) {
     const target = inside ? desk : townsfolk.farmer;
     motion.greet(Math.atan2(target.x - position.x, target.z - position.z));
@@ -373,8 +425,8 @@ function updatePrimary() {
       attack: "Attack",
       pickup: "Pick up cart",
       drop: "Drop cart",
-      enter: "Enter post office",
-      exit: "Leave post office",
+      enter: "Enter " + (doorAt(p)?.name ?? "post office"),
+      exit: "Leave " + (visit?.door.name ?? "post office"),
       take: "Take seed pouch",
       give: "Give seeds to Barley",
       collect: "Take the parcel",
@@ -609,13 +661,16 @@ function frame(t) {
     motion.state.speed > 0.05 &&
     !cart.held &&
     !position.y &&
-    quest.cross(position, inside)
+    (visit
+      ? visit.leaving(lobby)
+      : quest.cross(position, inside) || (!inside && doorAt(p, true)))
   )
-    crossDoor();
+    crossDoor(inside ? null : doorAt(p, true));
   if (!inside) {
     const way = dt && !position.y && crossing(p);
     if (way) crossGround(way);
     rideRoad();
+    caravan.advance(dt, p, cart, motion.state);
     combat.advance(dt, p, motion.state, cart);
     purse.advance(dt, p, clearVillage, !combat.target);
     react.update();
@@ -628,7 +683,8 @@ function frame(t) {
   orbit.update(position, real, elevation, inside ? 0 : cart.lift);
   if (inside) {
     camera.updateMatrixWorld();
-    room.update(camera, motion.state.time);
+    if (visit) visit.update(camera, motion.state.time, lobby);
+    else room.update(camera, motion.state.time);
   } else {
     for (const name of orders.advance(dt, townsfolk.present)) {
       const r = townsfolk.find(name);
@@ -638,6 +694,7 @@ function frame(t) {
     townsfolk.update(dt);
     animals.update(dt);
     parcels.update(dt, p);
+    travellers(p, camera, motion.state.time);
     troop.update(dt, camera, p);
     fx.update(real, p, motion.state.time);
     updateStreet(p, camera, motion.state.time, cart.held);
@@ -661,8 +718,8 @@ function frame(t) {
     !inside &&
     drawCart(cart, p, motion.state.time, camera, primary() === "pickup");
   pose(rig, motion.state, grips);
-  errand.update(dt, inside, position, camera, cart);
+  errand.update(dt, inside, position, camera, cart, visit);
   effects(motion.state, dt);
-  renderer.render(inside ? room.scene : scene, camera);
+  renderer.render(visit?.scene ?? (inside ? room.scene : scene), camera);
 }
 renderer.setAnimationLoop(frame);

@@ -229,6 +229,7 @@ function strew(kind, count, smallest, range, list, seed, more) {
     const x = bounds.west + ((seed + i * 0.7548777) % 1) * 64,
       z = 45 + ((seed * 3 + i * 0.5698403) % 1) * 59;
     if (
+      (z > 98 && abs(x + 15) < 3.2 + r) ||
       abs(x) + r > bounds.east - 1 ||
       z - r < 46.4 ||
       z + r > bounds.south - 1 ||

@@ -140,6 +140,7 @@ function edges(land, tall, cuts) {
       const x = x1 + ((x2 - x1) * i) / n,
         z = z1 + ((z2 - z1) * i) / n,
         k = list.length;
+      if (z > 101 && abs(x + 15) < (list === cliffs ? 5.8 : 9.5)) continue;
       if (list === cliffs && abs(x - fall.x) < 3 && abs(z - fall.z) < 4.4)
         continue;
       list.push({ x, z, yaw: yaw + 0.12 * sin(k * 5), size: shape(k) });
@@ -160,7 +161,7 @@ function edges(land, tall, cuts) {
   };
   run(summits, east + 9.5, 53, east + 9.5, 107, pi / 2, 9, tallest);
   run(summits, west - 9.5, 84, west - 9.5, 107, -pi / 2, 9, tallest);
-  run(summits, -28, south + 10, 28, south + 10, 0, 9.3, tallest);
+  run(summits, -28, south + 7, 28, south + 7, 0, 9.3, tallest);
 
   for (const q of quarters) {
     const items = cliffs.filter((o) => quarter(o) === q);

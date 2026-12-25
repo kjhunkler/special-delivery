@@ -36,6 +36,9 @@ export function makeReactions({
         return play("growl-pack");
       case "windup":
         return voice("attack");
+      case "raid-hit":
+        play("clank");
+        return fx.burst(e.at.x, 0.9, e.at.z, flash, 6, 3);
       case "sling":
       case "lob":
         return play("sling");

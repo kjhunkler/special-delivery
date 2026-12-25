@@ -10,6 +10,12 @@ After the first trip, keep delivering for coins. At any time a few residents hav
 
 A green bubble with a cart means the order fills the handcart. Bring the empty cart beside the maker, load it, and haul it to the recipient. The goods ride in the bed and are pictured on its sides. There is always another delivery.
 
+Look for teal doorstep arrows around town. Park your cart outside, then walk through the door or tap the green hand. The bakery is across from the post office. Look west of the market for the star tower and forge, and east toward the wheat gate for the glass garden. Move close to each display to see what it does. Follow the exit picture back to the street.
+
+Walk uphill through the castle doors to reach the throne. Find a gem in each of the library, armoury, treasury and banquet hall. Approach all four in one visit to light the crown. The gems reset when you come back.
+
+Brass wheels on lantern posts mark the outer road. Head east past the farm pond, west through the forest, south beyond the western mountain colossus or northeast from Luma’s island. The road circles the world and carries cart traffic in both directions. Watch for goblins at the bends. If a driver calls for help, put down your cart and defeat both attackers nearby. The driver gives you 18 coins, bows and waves before moving on. Leaving the fight ends the rescue without a bonus.
+
 After three deliveries, guards and mountain or forest folk sometimes ask for help: a red bubble shows a foe with one dot for each to defeat. Accept with the green hand. The dots under the purse fill as foes fall. Return to the same resident for the coins when their bubble turns gold. These requests take no room in the satchel, and two can run at once.
 
 When you finish or cancel your last quest, the footprints disappear. Look for picture bubbles above residents to choose another job. To cancel any quest, open the backpack and tap its red bin twice. You can also dismiss the first letter or return the seeds this way. Visit Quill at the post office to pick the seeds up again.

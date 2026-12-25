@@ -276,9 +276,15 @@ export function makeErrand(
     }
   }
 
-  function update(dt, inside, p, camera, cart) {
+  function update(dt, inside, p, camera, cart, visit) {
     time += dt;
-    if (inside) quill(p, time, time - took < 2.4 ? took : null);
+    if (inside && !visit) quill(p, time, time - took < 2.4 ? took : null);
+    if (visit) {
+      next = visit.exit;
+      document.querySelector("#jump").classList.remove("prompt");
+      showMarker("exit", visit.exit, 2.65, camera, p);
+      return;
+    }
     animateBag(inside, p);
     celebrate(party, time - celebrated);
     const stage = quest.stage;

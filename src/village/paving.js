@@ -46,6 +46,18 @@ function tint(x, z) {
     if (d < 2.5) return 0x328885;
     if (d < 3) return edge;
   }
+  // Broad, patterned courts replace the narrow gate lanes. The east
+  // uses warm harvest tiles and the western well has cool slate edges.
+  if (Math.abs(x) > 27 && Math.abs(z) < 9) {
+    const d = Math.hypot(Math.abs(x) - 34.5, z);
+    if (d < 6.8) {
+      if (d > 5.9) return x > 0 ? 0xbc643a : 0x39777e;
+      if (d > 5.2) return edge;
+      return (Math.floor(x) + Math.floor(z)) % 2 ? 0xfce0ad : 0xeec68a;
+    }
+  }
+  if (z > 1 && z < 26 && Math.abs(x) < 4 && Math.abs(x) > 2.5)
+    return Math.floor(z) % 2 ? 0xcd784a : 0xf3b849;
   x = Math.abs(x);
   const y = Math.abs(z);
   // Soft garden courts behind the inns and along the perimeter wall.

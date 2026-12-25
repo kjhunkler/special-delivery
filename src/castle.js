@@ -1,5 +1,6 @@
 import * as T from "three";
 import { group, bake, box, cone, rock, piece } from "./model.js";
+import { panel, disc } from "./village/details.js";
 
 const stone = 0xe5cba7,
   rim = 0xffe9c1,
@@ -31,7 +32,7 @@ function arch(parent, x, y, z, r, h, color) {
     z,
   );
 }
-function flag(parent, x, y, z) {
+function flag(parent, x, y, z, cloth = red) {
   cone(parent, oak, x, y, z, 0.044, 2.02, 1, 7);
   rock(parent, gold, x, y + 1.07, z, 0.139, 0.139, 0.139);
   const border = new T.Shape();
@@ -44,7 +45,7 @@ function flag(parent, x, y, z) {
   piece(
     parent,
     new T.ExtrudeGeometry(border, { depth: 0.048, bevelEnabled: false }),
-    red,
+    cloth,
     x,
     y,
     z,
@@ -59,6 +60,100 @@ function flag(parent, x, y, z) {
     0.38,
     0.03,
   ).rotation.z = 0.785;
+}
+
+// Each jewel on the door has its counterpart on the throne inside.
+const jewels = [0x19dcaa, 0x64caff, 0xff8736, 0xff557b];
+const cut = new T.OctahedronGeometry(1);
+function regalia(o) {
+  panel(
+    o,
+    gold,
+    [
+      [-0.79, 2.72],
+      [-1.04, 3.49],
+      [-0.456, 3.15],
+      [0, 3.847],
+      [0.456, 3.15],
+      [1.04, 3.49],
+      [0.79, 2.72],
+    ],
+    -21.171,
+    0.104,
+  );
+  for (const x of [-1.04, 0, 1.04])
+    piece(o, cut, 0xfff3b5, x, x ? 3.49 : 3.847, -21.106, 0.104, 0.13, 0.101);
+  box(o, 0xffef96, 0, 2.71, -21.093, 1.724, 0.087, 0.145);
+  jewels.forEach((tint, i) => {
+    const x = (i - 1.5) * 0.395;
+    disc(o, trim, x, 2.937, -21.053, 0.151, 0.054, 8);
+    piece(o, cut, tint, x, 2.937, -21.003, 0.117, 0.139, 0.082);
+  });
+  for (const side of [-1, 1]) {
+    const x = side * 1.995,
+      z = -21.043;
+    box(o, trim, x, 1.774, -21.188, 0.193, 0.775, 0.222);
+    cone(o, trim, x, 1.409, z, 0.057, 0.231, 4, 8);
+    cone(o, gold, x, 1.564, z, 0.254, 0.078, 1, 8);
+    cone(o, 0xffee91, x, 1.867, z, 0.174, 0.548, 1.29, 8);
+    cone(o, gold, x, 2.167, z, 0.29, 0.089, 1, 8);
+    cone(o, slate, x, 2.31, z, 0.329, 0.238, 0.1, 8);
+    for (const s of [-1, 1])
+      box(
+        o,
+        trim,
+        x + 0.148 * s,
+        1.858,
+        z + 0.143,
+        0.039,
+        0.55,
+        0.055,
+      ).rotation.z = -0.075 * s;
+  }
+}
+
+function gallery(o, side) {
+  // Tall jewel windows echo the coloured light of the side chambers.
+  for (let i = 0; i < 2; i++) {
+    const x = (6.823 + 1.501 * i) * side;
+    const c = jewels[i + (side > 0 ? 2 : 0)];
+    arch(o, x, 1.23, -21.914, 0.584, 1.875, rim);
+    arch(o, x, 1.394, -21.833, 0.468, 1.701, trim);
+    arch(o, x, 1.456, -21.744, 0.362, 1.593, 0x4773a3);
+    box(o, rim, x, 1.226, -21.788, 1.33, 0.158, 0.414);
+    disc(o, gold, x, 3.041, -21.631, 0.276, 0.09, 10);
+    disc(o, c, x, 3.041, -21.571, 0.206, 0.048, 10);
+    for (let k = 0; k < 2; k++)
+      piece(
+        o,
+        cut,
+        k ? 0xffebac : c,
+        x,
+        1.824 + k * 0.61,
+        -21.652,
+        0.298,
+        0.316,
+        0.093,
+      );
+  }
+  // Narrow watch turrets behind the parapets, between the outer drums.
+  const x = side * 8.086,
+    z = -24.41;
+  for (const [h, r, d, top, c] of [
+    [4.2, 1.1, 8.42, 0.885, stone],
+    [7.194, 1.07, 0.154, 1, rim],
+    [8.273, 1.062, 0.29, 1.118, rim],
+    [8.478, 1.277, 0.161, 1, trim],
+    [8.587, 1.29, 0.055, 1, gold],
+    [9.229, 1.304, 1.229, 0.462, slate],
+    [9.823, 0.729, 0.134, 1, trim],
+    [10.838, 0.728, 1.981, 0.093, 0x3866a8],
+    [11.896, 0.18, 0.24, 0.24, gold],
+  ])
+    cone(o, c, x, h, z, r, d, top, 10);
+  for (const s of [-1, 1])
+    box(o, trim, x + s * 0.276, 7.724, z + 0.948, 0.218, 0.654, 0.091);
+  flag(o, x, 12.64, z, 0x14878e);
 }
 
 function tower(parent, x, z, h, r) {
@@ -249,6 +344,7 @@ export function makeCastle(scene) {
     }
   clockHouse(castle);
   for (const s of [-1, 1]) {
+    gallery(castle, s);
     tower(castle, s * 4, -22, 7.26, 1.85);
     tower(castle, s * 11, -23, 6.48, 1.622);
     // Long heraldic banners on the gatehouse.
@@ -345,6 +441,7 @@ export function makeCastle(scene) {
     rock(castle, gold, s * 0.376, 1.619, -21.106, 0.11, 0.11, 0.105);
     piece(castle, knocker, gold, s * 0.376, 1.478, -21.05);
   }
+  regalia(castle);
   bake(castle);
   return castle;
 }

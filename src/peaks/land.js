@@ -186,6 +186,10 @@ export function makeLand(parent) {
     const open =
       x < 0 ? smoothstep(z, 54, 58) * (1 - smoothstep(z, 73, 77)) : 0;
     const y = ground(x, z) - 0.07;
+    // Keep the decorative snow apron below the viaduct and the approach
+    // from the colossus. The terrain mesh here uses wide triangles.
+    if (hypot(x, z) > 114 || (z >= inZ && abs(x + 15) < 8))
+      return [x, y - 0.36, z];
     return [
       x,
       max(

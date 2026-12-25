@@ -1,10 +1,7 @@
 import { clearVillage } from "./village/layout.js";
 import { rail } from "./village/farm.js";
 import { distance } from "./delivery.js";
-import { bounds as acres } from "./village/acres.js";
-import { bounds as forest } from "./forest/trails.js";
-import { bounds as peaks } from "./peaks/trails.js";
-import { bounds as marsh } from "./swamp/trails.js";
+import { edge } from "./road/map.js";
 import { bounds as caves, underground } from "./caves/map.js";
 
 // One cell per world unit plus a closed border. Each destination keeps
@@ -25,12 +22,7 @@ function map({ west, east, north, south }) {
     steps: [1, -1, width, -width, width + 1, 1 - width, width - 1, -width - 1],
   };
 }
-const land = map({
-  west: forest.west,
-  east: acres.east,
-  north: marsh.north,
-  south: peaks.south,
-});
+const land = map({ west: -edge, east: edge, north: -edge, south: edge });
 const deep = map(caves);
 const queue = new Uint32Array(Math.max(land.size, deep.size));
 const end = 9;
