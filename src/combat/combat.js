@@ -88,7 +88,13 @@ const respawn = 80;
 // Goblins, their missiles and the courier's blows, without any drawing.
 // `clear(p, radius)` resolves collisions, `blocked` tests a sight line.
 // `route(goal)` finds the way around corners, as a function of a position.
-export function makeCombat({ clear, blocked, route, random = Math.random }) {
+export function makeCombat({
+  gear = new Set(),
+  clear,
+  blocked,
+  route,
+  random = Math.random,
+}) {
   const goblins = [],
     shots = [],
     bombs = [];
@@ -168,6 +174,62 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
     say("alert", g);
   }
 
+  function reserveTrial() {
+    const camp = sites.length;
+    sites.push({
+      x: 500,
+      z: 0,
+      r: 16,
+      region: {
+        ...keen,
+        lose: 45,
+        sight: 38,
+        leash: 35,
+        havens: [],
+        limits: { west: 484, east: 516, north: -16, south: 16 },
+        open: (p) => p.x > 450,
+      },
+    });
+    const crew = Array.from({ length: 6 }, () => {
+      const g = {
+        id: goblins.length,
+        kind: "scrapper",
+        camp,
+        home: { x: 500, z: 0 },
+        fierce: true,
+      };
+      goblins.push(g);
+      rise(g);
+      begin(g, "gone");
+      return g;
+    });
+    return {
+      crew,
+      clear() {
+        for (const g of crew) {
+          g.aggro = false;
+          begin(g, "gone");
+        }
+        shots.length = bombs.length = 0;
+        target = null;
+      },
+      spawn(list, breed, p) {
+        list.forEach((kind, i) => {
+          const g = crew[i],
+            a = (i * Math.PI) / 3;
+          g.kind = kind;
+          g.breed = breed;
+          g.boss = list.length === 1;
+          g.home = { x: 500 + Math.sin(a) * 11, z: -Math.cos(a) * 11 };
+          if (apart(g.home, p) < 5) g.home = { x: 500, z: 0 };
+          rise(g);
+          g.shown = undefined;
+          if (g.boss) g.health *= 2;
+          notice(g);
+        });
+      },
+    };
+  }
   // Reserve two rigs before the renderer counts the troop. A travelling
   // ambush uses the normal combat rules, but only the caravan can raise
   // or dismiss it. Its movable camp belongs to this game alone.
@@ -277,7 +339,8 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
   }
 
   function strikeCourier(from, p, state) {
-    if (state.roll > 0 || state.lunge > 0 || state.scare > 0) return false;
+    if (veil > 0 || state.roll > 0 || state.lunge > 0 || state.scare > 0)
+      return false;
     const dx = p.x - from.x,
       dz = p.z - from.z;
     // Protect the next moment even if two blows land in the same frame.
@@ -312,11 +375,29 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
       if (g.felt === swing || down(g)) continue;
       const { radius } = kinds[g.kind];
       const gap = apart(g, p) - radius;
-      if (attack === "slam" ? gap > 2.2 : gap > 1.65) continue;
+      const flame = gear.has("staff") && attack === "slam";
+      if (attack === "slam" ? gap > (flame ? 5 : 2.2) : gap > 1.65) continue;
+      if (flame && blocked(p.x, p.z, g.x, g.z)) continue;
       const off = Math.abs(wrap(Math.atan2(g.x - p.x, g.z - p.z) - facing));
       if (attack !== "slam" && gap > 0.2 && off > 1.25) continue;
       g.felt = swing;
       damage(g, amount, p, heavy);
+      if (flame) events.push({ type: "boom", x: g.x, z: g.z });
+      if (gear.has("sword") && attack !== "slam") {
+        const other = goblins.find(
+          (o) =>
+            o !== g &&
+            !down(o) &&
+            o.felt !== swing &&
+            apart(g, o) < 4 &&
+            !blocked(g.x, g.z, o.x, o.z),
+        );
+        if (other) {
+          other.felt = swing;
+          damage(other, 2, g, true);
+          events.push({ type: "bolt", x: g.x, z: g.z, to: other });
+        }
+      }
       if (attack === "slam") stun(g, 1.8);
     }
     for (const s of shots) {
@@ -383,6 +464,40 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
       say("raid-hit", g, { at: { ...g.mark } });
     }
     // A well-timed jump clears the ground shock of the great club.
+    if (g.boss) {
+      // Mist Court leaves two fizzing pods, Ember Vault calls down rocks.
+      // The other two bosses scatter seeds in a fan or a rotating circle.
+      if (g.breed === "bog" || (g.kind === "colossus" && !g.breed)) {
+        for (const s of [-1, 1]) {
+          const pod = {
+            from: { x: g.x, z: g.z },
+            x: p.x + 2.6 * s,
+            z: p.z,
+            t: 0,
+            r: 1.8,
+            rock: g.kind === "colossus",
+          };
+          clear(pod, 0.25);
+          bombs.push(pod);
+        }
+      } else
+        for (let i = 0; i < 6; i++) {
+          const a =
+            g.breed === "corn"
+              ? g.yaw + (i - 2.5) * 0.36
+              : (i * Math.PI) / 3 + g.time;
+          shots.push({
+            x: g.x,
+            z: g.z,
+            y: 1,
+            vx: 6 * Math.sin(a),
+            vz: 6 * Math.cos(a),
+            age: 0,
+            from: g,
+            friendly: false,
+          });
+        }
+    }
     if (kind.heavy && p.y > 0.55) return;
     if (apart(g.mark, p) < kind.area + 0.32) strikeCourier(g, p, state);
   }
@@ -578,9 +693,12 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
     walk(g, g.goal, dt, 0.4);
   }
 
+  let veil = 0;
   function advance(dt, p, state, cart) {
     if (dt <= 0) return;
-    const hidden = sheltered(p);
+    veil = gear.has("ring") && state.roll ? 1.6 : Math.max(0, veil - dt);
+    if (state.hit || state.lunge) veil = 0;
+    const hidden = veil > 0 || sheltered(p);
     blows(p, state);
 
     const attackers = { near: 0, far: 0 };
@@ -764,6 +882,7 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
     goblins,
     camps: sites,
     reserveRaid,
+    reserveTrial,
     shots,
     bombs,
     advance,
@@ -776,6 +895,9 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
           foe: target,
         }
       );
+    },
+    get invisible() {
+      return veil > 0;
     },
     get danger() {
       return danger;

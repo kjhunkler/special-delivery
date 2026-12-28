@@ -88,7 +88,7 @@ export function makeCombatFx(scene, combat, purse, crown) {
       model.visible = false;
       return model;
     });
-  const acorns = pool(makeAcorn, 6),
+  const acorns = pool(makeAcorn, 12),
     mushrooms = pool(makeBomb, 5),
     rocks = pool(makeRock, 4);
   // A lane down which a golem is about to roll.
@@ -115,7 +115,8 @@ export function makeCombatFx(scene, combat, purse, crown) {
   function drawBars(dt, p) {
     let n = 0;
     for (const g of combat.goblins) {
-      const { health, radius } = kinds[g.kind];
+      const { radius } = kinds[g.kind];
+      const health = kinds[g.kind].health * (g.boss ? 2 : 1);
       // The pale bar trails behind, to show how much a blow took.
       g.shown = Math.max(g.health, (g.shown ?? g.health) - dt * 9);
       if (g.act === "gone") g.shown = undefined;

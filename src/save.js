@@ -18,6 +18,8 @@ const auth = new UserManager({
   automaticSilentRenew: false,
   loadUserInfo: false,
 });
+import { approach, gates } from "./frontier/map.js";
+let gear, expedition;
 let key = "delivery.guest",
   db,
   rev = 0,
@@ -33,7 +35,8 @@ let key = "delivery.guest",
 const show = (s) => (status.textContent = s);
 export function save() {
   if (!player) return;
-  const { x, z } = player,
+  const checkpoint = expedition?.gate ?? approach(player) ?? player;
+  const { x, z } = checkpoint,
     point = JSON.stringify({ x, z });
 
   try {
@@ -51,6 +54,7 @@ export function save() {
         delivery: delivery?.stage,
         orders: orders?.snapshot(),
         hunts: hunts?.snapshot(),
+        gear: gear ? [...gear] : [],
         keepsakes: collection?.snapshot(),
       }),
     );
@@ -60,7 +64,7 @@ export function save() {
   if (point === last || !ready || busy) return;
   busy = true;
   db.reducers
-    .checkpoint({ ...onlinePoint(player), revision: rev })
+    .checkpoint({ ...onlinePoint(checkpoint), revision: rev })
     .then(() => {
       rev++;
       last = point;
@@ -72,7 +76,16 @@ export function save() {
     })
     .finally(() => (busy = false));
 }
-export async function start(p, cart, quest, jobs, requests, album) {
+export async function start(
+  p,
+  cart,
+  quest,
+  jobs,
+  requests,
+  album,
+  inventory,
+  trips,
+) {
   account.disabled = true;
   let failed = false;
   const query = new URLSearchParams(location.search);
@@ -118,6 +131,10 @@ export async function start(p, cart, quest, jobs, requests, album) {
   hunts?.restore(local?.hunts);
   collection = album;
   collection?.restore(local?.keepsakes);
+  gear = inventory;
+  expedition = trips;
+  if (gear && Array.isArray(local?.gear))
+    for (const g of gates) if (local.gear.includes(g.key)) gear.add(g.key);
   player = p;
   account.disabled = false;
   account.textContent = user ? "Sign out" : "Email sign-in";

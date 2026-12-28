@@ -22,7 +22,13 @@ function map({ west, east, north, south }) {
     steps: [1, -1, width, -width, width + 1, 1 - width, width - 1, -width - 1],
   };
 }
-const land = map({ west: -edge, east: edge, north: -edge, south: edge });
+const extent = edge + 10;
+const land = map({
+  west: -extent,
+  east: extent,
+  north: -extent,
+  south: extent,
+});
 const deep = map(caves);
 const queue = new Uint32Array(Math.max(land.size, deep.size));
 const end = 9;
@@ -44,7 +50,7 @@ function flood(goal, cart, { left, top, width, size, cells, steps }) {
     const from = queue[head];
     for (let i = 0; i < steps.length; i++) {
       const id = from + steps[i];
-      if (direction[id] || known[id] === -1) continue;
+      if (id < 0 || id >= size || direction[id] || known[id] === -1) continue;
       // Orthogonal neighbours are visited first, so both sides of each
       // diagonal are known. Never take a shortcut through a corner.
       if (

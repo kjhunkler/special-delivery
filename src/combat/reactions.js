@@ -39,6 +39,17 @@ export function makeReactions({
       case "raid-hit":
         play("clank");
         return fx.burst(e.at.x, 0.9, e.at.z, flash, 6, 3);
+      case "bolt":
+        for (let i = 0; i <= 8; i++)
+          fx.burst(
+            e.x + ((e.to.x - e.x) * i) / 8,
+            1 + 0.2 * (i % 2),
+            e.z + ((e.to.z - e.z) * i) / 8,
+            [0xffffff, 0x59eaff],
+            2,
+            1,
+          );
+        return play("crack");
       case "sling":
       case "lob":
         return play("sling");

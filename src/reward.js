@@ -12,6 +12,13 @@ export function flyCoins(purse, amount, land) {
     if (!origin) {
       const guide = document.querySelector("#guide");
       const r = guide.getBoundingClientRect();
+      if (guide.querySelector("use")?.getAttribute("href") === "#delivery-star")
+        guide
+          .querySelector("svg")
+          .animate(
+            [{ scale: "1" }, { scale: "1.22", offset: 0.36 }, { scale: "0" }],
+            { duration: 110 },
+          );
       origin =
         guide.classList.contains("prize") && r.width
           ? [r.x + r.width / 2, r.y + r.height / 2]

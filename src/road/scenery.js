@@ -171,6 +171,7 @@ function grove(o, p, i, near) {
   }
 }
 
+import { approach as crossingApproach } from "../frontier/map.js";
 function section(root, start, span) {
   const at = (t, off) => onRoad(start + t * span, off);
   const middle = at(0.5),
@@ -181,7 +182,8 @@ function section(root, start, span) {
     const t = (i + 0.5) / 12,
       seed = Math.round(start) + i;
     grove(set, at(t, 18 + 1.8 * sin(seed * 2)), seed, false);
-    if (i % 2) grove(set, at(t, 6.2), seed, true);
+    if (i % 2 && !crossingApproach(at(t, 6.2), 4))
+      grove(set, at(t, 6.2), seed, true);
     if (i % 3 === 0) {
       const p = at(t, half + 0.34);
       cone(set, stone, p.x, ground(p.x, p.z) + 0.19, p.z, 0.29, 1.03, 0.92, 6);

@@ -121,3 +121,12 @@ Next have a non-reader try the sparkling chest by the market cart, follow an alb
 Step 1 passed the production build and 135 available Node tests in the connector checkout. Check the remaining tests in CI and the timing on iPad.
 
 Step 1 deployed successfully and the Pages script matched the local build. Step 2 moves forest finds to eight tent flaps, hides an Echo Grotto at the mountain pool and opens the Sun Crown chest with all four workshop keepsakes. Existing crowns stay earned. Corn raiders fire seed fans and bog bombers lob pairs. Lantern Marsh now has hostile outer islands. All 188 tests including room reachability and production build passed. Next try the doorway sparkles, crown clues and enemy difficulty on device.
+
+Step 2 deployed and its live script matched the production build. Step 3 adds four crossings on the far side of the caravan loop. Follow the crown through the gate, match the dots on the floor, clear three waves of six and beat the crowned boss. Walk to the floating prize. Return between the gold beacons. Cart parking and checkpoints stay on the road. Each collected item is permanent on the current device profile. An unfinished fight resets on exit or reload.
+
+- Storm Keep (forest tunnel) gives the Lightning Sword. Normal blows arc to a nearby second target.
+- Harvest Hollow (farm bridge) gives Quick Boots. Run 28% faster on foot.
+- Ember Vault (mountain tunnel) gives the Fire Staff. Jump slams ignite a wider circle.
+- Mist Court (swamp bridge) gives the Invisibility Ring. Roll to vanish briefly. Striking ends the effect.
+
+All 191 Node tests and production build passed. Scripted tests cover each puzzle, four fights per route, gear pickup, no duplicate awards and safe exits. Chromium preview covered delivery counting, entering Echo Grotto and Storm Keep, the puzzle in landscape, combat in portrait and return to the road. Next check physical iPad performance, offline relaunch, multi-touch, background recovery, and whether the child discovers the workshop seals and gear powers unaided.

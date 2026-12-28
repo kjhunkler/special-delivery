@@ -404,6 +404,7 @@ export function makeTroop(scene, foes) {
           : new T.Color(shade * warm, shade, shade * (1.95 - warm) * 0.95),
       g.fierce === true,
     );
+    rig.breed = g.breed;
     rig.hero.visible = false;
     rig.seed = Number.isFinite(g.id) ? g.id : i;
     rig.stone = stone;
@@ -1215,7 +1216,7 @@ export function makeTroop(scene, foes) {
       cz = camera.position.z - player.z;
     foes.forEach((g, i) => {
       let rig = rigs[i];
-      if (rig && rig.kind !== g.kind) {
+      if (rig && (rig.kind !== g.kind || rig.breed !== g.breed)) {
         rig.hero.removeFromParent();
         rig.body.skeleton.dispose();
         rig.material.dispose();

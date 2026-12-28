@@ -1,9 +1,10 @@
+import { makeExpedition } from "./frontier/expedition.js";
 import { makeRoyalRoom } from "./interiors/castle.js";
 import { makeWorkshop } from "./interiors/workshops.js";
 import { doorAt, streetStep } from "./village/doors.js";
 import { makeCaravan } from "./road/caravan.js";
 import { makeTravellers } from "./road/travellers.js";
-import { makeCollection } from "./discovery/collection.js";
+import { makeCollection, pages } from "./discovery/collection.js";
 import { makeDiscoveries } from "./discovery/world.js";
 import { makeAlbum } from "./discovery/album.js";
 import * as T from "three";
@@ -48,6 +49,33 @@ const renderer = new T.WebGLRenderer({ canvas, antialias: true });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 const rig = makeCourier(scene);
+const cloak = new T.Mesh(
+  new T.TorusGeometry(0.48, 0.045, 6, 24),
+  new T.MeshBasicMaterial({ color: 0x58ffe8 }),
+);
+cloak.rotation.x = Math.PI / 2;
+cloak.position.y = 0.18;
+rig.hero.add(cloak);
+const lightning = new T.Mesh(
+  new T.BoxGeometry(0.09, 0.08, 0.85),
+  new T.MeshBasicMaterial({ color: 0x64faff }),
+);
+lightning.position.z = 0.5;
+rig.sword.add(lightning);
+const staff = new T.Group();
+const wand = new T.Mesh(
+  new T.CylinderGeometry(0.035, 0.049, 1.26, 8),
+  new T.MeshStandardMaterial({ color: 0x944127 }),
+);
+const flame = new T.Mesh(
+  new T.OctahedronGeometry(0.16),
+  new T.MeshBasicMaterial({ color: 0xff7d24 }),
+);
+flame.position.y = 0.69;
+staff.add(wand, flame);
+staff.rotation.z = 0.41;
+staff.position.set(0.25, 0, -0.14);
+rig.bag.add(staff);
 const cart = makeCart();
 const drawCart = makeHandcart(scene);
 const effects = makeEffects(scene, rig.hero);
@@ -86,15 +114,16 @@ const board = {
 };
 const sound = makeSound();
 const collection = makeCollection();
-import { pages } from "./discovery/collection.js";
+
 const seals = document.createElement("div");
 seals.style.cssText =
   "position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);pointer-events:none;background:#153044dd;border:2px solid #ffc959;border-radius:24px;padding:4px;display:none";
 document.body.append(seals);
+const royal = pages.find((page) => page.area === "royal").items.slice(0, 5);
 let sealKey;
 function showSeals() {
   const id = visit?.door.id;
-  const royal = pages.find((page) => page.area === "royal").items.slice(0, 5);
+
   const key = id + ":" + collection.size;
   if (key === sealKey) return;
   sealKey = key;
@@ -138,9 +167,13 @@ let visit = null;
 const insideMotion = makeMotion(lobby, null, (q) =>
   visit ? visit.clear(q) : clearRoom(q),
 );
+
+const gear = new Set();
 const combat = makeCombat({
+  gear,
   clear: clearVillage,
   blocked: (x1, z1, x2, z2) =>
+    x1 < 450 &&
     (x1 > 200 ? behindWall : Math.max(z1, z2) > 43 ? behindRock : behindTree)(
       x1,
       z1,
@@ -186,6 +219,7 @@ const caravan = makeCaravan(combat, (merchant, amount) => {
   errand.reward(merchant, "good-coin", 1.8);
 });
 const travellers = makeTravellers(scene, caravan.merchants);
+const expedition = makeExpedition(scene, combat, gear, sound, save);
 const troop = makeTroop(scene, combat.goblins);
 const fx = makeCombatFx(scene, combat, purse, troop.crown);
 const react = makeReactions({
@@ -216,6 +250,7 @@ let inside = false,
   position = p,
   motion = outside;
 function primary() {
+  if (expedition.gate) return "attack";
   const s = motion.state;
   if (s.aiming || position.y || s.roll || s.hit || s.lunge || s.recoil)
     return motion.primary === "pickup" ? "attack" : motion.primary;
@@ -282,7 +317,7 @@ function trade(mode) {
   );
   if (paid) {
     townsfolk.celebrate(person);
-    errand.reward(person, "delivered", 0.67);
+    errand.reward(person, "delivery-star", 0.72);
   }
   if (paid) hud.delivery(paid);
   else hud.refresh();
@@ -362,7 +397,9 @@ function lookFrom(heading) {
 let carried = 0;
 function rideRoad() {
   const level = (boost(p) - 1) / (roadSpeed - 1);
-  outside.pace = 1 + level * (roadSpeed - 1);
+  outside.pace =
+    (1 + level * (roadSpeed - 1)) *
+    (gear.has("boots") && !cart.held ? 1.28 : 1);
   if (level > 0.6 !== carried > 0.6)
     sound.play(level > 0.6 ? "road-on" : "road-off");
   carried = level;
@@ -382,7 +419,14 @@ function discoverItem() {
   if (!result) return;
   if (result.locked) {
     sound.play("full");
-    hud.full();
+    seals.animate(
+      [
+        { transform: "translateX(-50%) scale(1)" },
+        { transform: "translateX(-50%) scale(1.25)", background: "#ab4620" },
+        { transform: "translateX(-50%) scale(1)" },
+      ],
+      { duration: 600 },
+    );
     return;
   }
   const { item, paid } = result;
@@ -702,7 +746,7 @@ document.onvisibilitychange = () => {
   else sound.resume();
 };
 addEventListener("pagehide", save);
-start(p, cart, quest, orders, hunts, collection)
+start(p, cart, quest, orders, hunts, collection, gear, expedition)
   .catch(() => ($("#status").textContent = "Playing locally"))
   .finally(() => {
     hud.refresh();
@@ -744,10 +788,22 @@ function frame(t) {
   )
     crossDoor(inside ? null : doorAt(p, true));
   if (!inside) {
-    const way = dt && !position.y && crossing(p);
+    const destination = dt && expedition.travel(p, cart);
+    if (destination) {
+      const { x, z, heading, name } = destination;
+      p.set(x, 0, z);
+      motion.stop(heading + Math.PI);
+      lookFrom(heading);
+      canvas.setAttribute("aria-label", name);
+      canvas.classList.add("arrival");
+      sound.play(expedition.gate ? "descend" : "ascend");
+      save();
+    }
+    const way = dt && !expedition.gate && !position.y && crossing(p);
     if (way) crossGround(way);
     rideRoad();
-    caravan.advance(dt, p, cart, motion.state);
+    if (!expedition.gate) caravan.advance(dt, p, cart, motion.state);
+    expedition.update(dt, p, motion.state.time);
     combat.advance(dt, p, motion.state, cart);
     purse.advance(dt, p, clearVillage, !combat.target);
     react.update();
@@ -797,7 +853,13 @@ function frame(t) {
     !inside &&
     drawCart(cart, p, motion.state.time, camera, primary() === "pickup");
   pose(rig, motion.state, grips);
-  errand.update(dt, inside, position, camera, cart, visit);
+  if (!expedition.gate)
+    errand.update(dt, inside, position, camera, cart, visit);
+  else $("#guide").hidden = true;
+  rig.root.visible = inside || !combat.invisible;
+  cloak.visible = !inside && combat.invisible;
+  lightning.visible = gear.has("sword");
+  staff.visible = gear.has("staff");
   effects(motion.state, dt);
   renderer.render(visit?.scene ?? (inside ? room.scene : scene), camera);
 }

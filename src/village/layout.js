@@ -154,7 +154,13 @@ const across = (site, p) =>
 const outward = (site, p) =>
   (p.x - site.x) * site.sin + (p.z - site.z) * site.cos;
 
+import { clearFrontier } from "../frontier/map.js";
 export function clearVillage(p, radius = 0.4) {
+  if (
+    (p.x > 450 || p.x * p.x + p.z * p.z > 128 ** 2) &&
+    clearFrontier(p, radius)
+  )
+    return;
   if (underground(p)) return clearCaves(p, radius);
   const { x, z } = p;
   clearLand(p, radius);
