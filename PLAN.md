@@ -112,3 +112,10 @@ The cast, routes and greeting choices are in src/folk/cast.js. Residents restart
 The existing reducer accepts checkpoints within radius 18. src/checkpoint.js preserves the town mapping through world radius 49 and uses the remaining online range for all four regions. Older cloud saves on the farm load further out on the same bearing. Old cloud saves near the outer edge of the former meadow may move toward the new walls. Collision checks clear occupied lots. Cart, coins, orders and delivery progress stay device-local per profile. The dedicated client in the Fruit Wars project uses special-delivery-kjhunkler.
 
 Next have a non-reader try the sparkling chest by the market cart, follow an album clue and try on a keepsake. Then try finding the four crown gems and following wheel signs from the farm to a rescue on iPad. Check whether the warning, cart drop and reward are clear. Measure frame time when two carts and goblins meet. Then try a marsh firewood cartload and a return to town using the signs alone. Tune the gates, warning times and rewards, give coins a use and continue email return checks.
+
+## Beyond the road
+
+1. Delivery medals split into coins. Save immediately and count up on arrival.
+2. Tie album finds to scenery, give workshops a castle objective, add farm and marsh opponents.
+3. Branch off the ring road into four puzzle battles with persistent gear. Check each exit, reward and reload before device play.
+Step 1 passed the production build and 135 available Node tests in the connector checkout. Check the remaining tests in CI and the timing on iPad.

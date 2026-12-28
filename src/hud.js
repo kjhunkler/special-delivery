@@ -1,3 +1,4 @@
+import { flyCoins } from "./reward.js";
 import { goods, bagSize } from "./goods.js";
 import { installIcons } from "./goods-icons.js";
 
@@ -72,10 +73,23 @@ export function makeHud({ orders, hunts, quest, sound, pick, cancel }) {
       }),
     );
   }
-  function refresh(paid = 0) {
+  let pending = 0;
+  function balance() {
     for (const el of document.querySelectorAll(".coins"))
-      el.textContent = orders.coins;
+      el.textContent = orders.coins - pending;
     purse.setAttribute("aria-label", orders.coins + " coins");
+  }
+  function delivery(paid) {
+    pending += paid;
+    refresh();
+    flyCoins(purse, paid, (n) => {
+      pending -= n;
+      coin();
+      sound.play("coin-pick");
+    });
+  }
+  function refresh(paid = 0) {
+    balance();
     if (paid) restart(purse, "paid");
 
     const held = orders.bag.map((o) =>
@@ -137,12 +151,12 @@ export function makeHud({ orders, hunts, quest, sound, pick, cancel }) {
   };
   // Coins arrive in quick succession, so only touch what changes.
   function coin() {
-    for (const el of document.querySelectorAll(".coins"))
-      el.textContent = orders.coins;
+    balance();
     restart(purse, "coin");
   }
   const fright = $("#fright");
   return {
+    delivery,
     coin,
     drawHunts,
     scare: () => restart(fright, "shown"),

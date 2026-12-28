@@ -398,7 +398,7 @@ export function makeErrand(
       if (action === "take") took = time;
       else {
         gave = time;
-        reward(farmer, "delivered", 2.7);
+        reward(farmer, "delivered", 0.67);
       }
     },
     reward,

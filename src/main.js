@@ -258,10 +258,10 @@ function trade(mode) {
   );
   if (paid) {
     townsfolk.celebrate(person);
-    errand.reward(person, "good-coin", 1.5);
-    sound.play("coin");
+    errand.reward(person, "delivered", 0.67);
   }
-  hud.refresh(paid);
+  if (paid) hud.delivery(paid);
+  else hud.refresh();
   save();
 }
 function crossDoor(door) {
@@ -405,7 +405,8 @@ function use(mode) {
       sound.play("medal");
     } else sound.play("take");
     errand.exchanged(mode);
-    hud.refresh(inside ? 0 : 10);
+    if (inside) hud.refresh();
+    else hud.delivery(10);
     save();
   }
 }
