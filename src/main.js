@@ -1,3 +1,4 @@
+import { makeFire } from "./combat/fire.js";
 import { makeExpedition } from "./frontier/expedition.js";
 import { makeRoyalRoom } from "./interiors/castle.js";
 import { makeWorkshop } from "./interiors/workshops.js";
@@ -221,6 +222,7 @@ const caravan = makeCaravan(combat, (merchant, amount) => {
 const travellers = makeTravellers(scene, caravan.merchants);
 const expedition = makeExpedition(scene, combat, gear, sound, save);
 const troop = makeTroop(scene, combat.goblins);
+const fire = makeFire(gear);
 const fx = makeCombatFx(scene, combat, purse, troop.crown);
 const react = makeReactions({
   combat,
@@ -769,11 +771,19 @@ function frame(t) {
   const dt = real * react.pace(real);
   if (real) charge(t);
   motion.target = inside ? null : combat.target;
+  const swing = motion.state.swing;
   motion.advance(
     dt,
     dx + keys.has("KeyD") - keys.has("KeyA"),
     dy + keys.has("KeyS") - keys.has("KeyW"),
     orbit.yaw,
+  );
+  fire(
+    visit?.scene ?? (inside ? room.scene : scene),
+    position,
+    real,
+    motion.state,
+    swing,
   );
   if (!cart.held && !motion.state.roll && (!inside || visit))
     discoveries.avoid(position, visit?.clear ?? clearVillage);

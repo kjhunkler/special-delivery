@@ -4,6 +4,7 @@ import * as peaks from "../peaks/trails.js";
 import * as caves from "../caves/map.js";
 import { kinds, acts } from "./foes.js";
 
+export const staffRadius = 5;
 const { damp, clamp } = MathUtils;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -378,7 +379,8 @@ export function makeCombat({
       const { radius } = kinds[g.kind];
       const gap = apart(g, p) - radius;
       const flame = gear.has("staff") && attack === "slam";
-      if (attack === "slam" ? gap > (flame ? 5 : 2.2) : gap > 1.65) continue;
+      if (attack === "slam" ? gap > (flame ? staffRadius : 2.2) : gap > 1.65)
+        continue;
       if (flame && blocked(p.x, p.z, g.x, g.z)) continue;
       const off = Math.abs(wrap(Math.atan2(g.x - p.x, g.z - p.z) - facing));
       if (attack !== "slam" && gap > 0.2 && off > 1.25) continue;

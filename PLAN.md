@@ -136,3 +136,9 @@ All 191 Node tests and production build passed. Scripted tests cover each puzzle
 Roll to break pursuit. Enemies searching for the courier cancel their attacks and look around with circling stars. A robber fighting a merchant can continue. Swinging, lunging or landing a slam reveals the courier. Once visible, normal sight and group alerts apply again.
 
 All 194 tests and the production build passed. Tests include interrupted windups and rolls, fresh spawns, projectile protection, breaking cover and blocked sight lines. Chromium with touch emulation showed the ring and confused goblins in the forest, with an offline guest reload, simultaneous movement and roll input, landscape and portrait views and a freeze/resume cycle. Next check the timing and readability on a physical iPad.
+
+### Fire Staff feedback
+
+A jump slam with the staff now sends flames and cinders out from the landing point even without a target. The visual and combat checks share the same five-unit radius. Damage and unlock rules are unchanged.
+
+All 195 tests and the production build passed. The new regression test covers empty ground with and without the staff at 20, 60 and 120 fps. Chromium touch previews showed the fire in landscape and portrait in the market, including offline guest restore, simultaneous input and freeze/resume. Next check the flame timing during crowded fights on iPad.
