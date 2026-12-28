@@ -3,6 +3,10 @@ import * as T from "three";
 
 // A small picture of the thing to look for. The prize stays secret.
 const clues = {
+  tent: [
+    "Goblin tent",
+    '<path d="M6 52 32 9l26 43Z"/><path fill="#623c30" d="m22 52 10-25 10 25Z"/>',
+  ],
   chest: [
     "Treasure chest",
     '<rect x="6" y="14" width="52" height="40" rx="9"/><path d="M7 31h50M16 15v38m32-38v38"/><rect x="26" y="26" width="12" height="13" rx="2" fill="#fff4c5"/>',
@@ -39,7 +43,7 @@ const clues = {
 function clue(item) {
   return (
     '<svg viewBox="0 0 64 64" fill="#d4a777" stroke="#79513e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' +
-    clues[item.kind][1] +
+    clues[item.landmark ?? item.kind][1] +
     "</svg>"
   );
 }
@@ -97,7 +101,7 @@ export function makeAlbum(collection, bag, sound, save) {
   function select(item) {
     chosen = item;
     const found = collection.has(item);
-    const name = found ? item.name : clues[item.kind][0];
+    const name = found ? item.name : clues[item.landmark ?? item.kind][0];
     $("#item-title").textContent = name;
     $("#portrait").innerHTML = found ? item.svg : clue(item);
     $("#portrait").classList.toggle("unknown", !found);
@@ -142,7 +146,9 @@ export function makeAlbum(collection, bag, sound, save) {
         button.className = found ? "collected" : "missing";
         button.setAttribute(
           "aria-label",
-          found ? entry.name : "Look for " + clues[entry.kind][0],
+          found
+            ? entry.name
+            : "Look for " + clues[entry.landmark ?? entry.kind][0],
         );
         button.onclick = () => {
           select(entry);

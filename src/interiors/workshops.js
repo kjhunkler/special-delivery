@@ -312,7 +312,9 @@ function backdrop(o, kind, plaster) {
     }
   }
 }
+import { makeGrotto } from "./grotto.js";
 export function makeWorkshop(kind) {
+  if (kind === "grotto") return makeGrotto();
   const scene = new T.Scene();
   const [color, plaster, high] = themes[kind];
   scene.background = new T.Color(high);

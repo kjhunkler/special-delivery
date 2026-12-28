@@ -86,6 +86,30 @@ const board = {
 };
 const sound = makeSound();
 const collection = makeCollection();
+import { pages } from "./discovery/collection.js";
+const seals = document.createElement("div");
+seals.style.cssText =
+  "position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);pointer-events:none;background:#153044dd;border:2px solid #ffc959;border-radius:24px;padding:4px;display:none";
+document.body.append(seals);
+let sealKey;
+function showSeals() {
+  const id = visit?.door.id;
+  const royal = pages.find((page) => page.area === "royal").items.slice(0, 5);
+  const key = id + ":" + collection.size;
+  if (key === sealKey) return;
+  sealKey = key;
+  seals.style.display = royal.some((i) => i.room === id) ? "flex" : "none";
+  seals.innerHTML = royal
+    .map(
+      (i) =>
+        '<span style="width:min(7vw,38px);filter:' +
+        (collection.has(i) ? "none" : "grayscale(1) opacity(.55)") +
+        '">' +
+        i.svg +
+        "</span>",
+    )
+    .join("");
+}
 const discoveries = makeDiscoveries(scene, collection);
 const album = makeAlbum(collection, rig.bag, sound, save);
 const hammering = new Set(["smith", "potter", "baker"]);
@@ -356,10 +380,16 @@ function fullBeside() {
 function discoverItem() {
   const result = discoveries.play();
   if (!result) return;
+  if (result.locked) {
+    sound.play("full");
+    hud.full();
+    return;
+  }
   const { item, paid } = result;
-  if (item.kind === "mushroom") motion.action("jump");
+  if (!item.landmark && item.kind === "mushroom") motion.action("jump");
   else motion.greet(Math.atan2(item.x - position.x, item.z - position.z));
-  if (item.kind === "nest") sound.animal("chicken");
+  if (item.landmark) sound.play("open");
+  else if (item.kind === "nest") sound.animal("chicken");
   else
     sound.play(
       {
@@ -729,6 +759,7 @@ function frame(t) {
   orbit.update(position, real, elevation, inside ? 0 : cart.lift);
   discoveries.update(dt, position, camera, visit, inside);
   updatePrimary();
+  showSeals();
   if (inside) {
     camera.updateMatrixWorld();
     if (visit) visit.update(camera, motion.state.time, lobby);

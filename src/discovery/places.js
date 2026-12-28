@@ -1,7 +1,19 @@
 import { length, onRoad } from "../road/map.js";
 
+import { tents } from "../forest/woods.js";
+function flap(i) {
+  const { x, z, sin, cos, yaw } = tents[i];
+  return [x + 2 * sin, z + 2 * cos, yaw, undefined, "tent"];
+}
 function group(area, spots) {
-  return spots.map(([x, z, yaw = 0, room]) => ({ area, x, z, yaw, room }));
+  return spots.map(([x, z, yaw = 0, room, landmark]) => ({
+    area,
+    x,
+    z,
+    yaw,
+    room,
+    landmark,
+  }));
 }
 
 // Keep each set in the same item order as the album. Yaw points the
@@ -28,23 +40,23 @@ export const places = [
     [49.8, -25.9, 2.7],
   ]),
   ...group("forest", [
-    [-75, -24, 2.9],
-    [-77.4, 24.5, -1.1],
-    [-96, 2.7, 2.8],
-    [-54.9, -18.4, 1.54],
-    [-64, 24.7, -0.3],
-    [-52.5, -3.1, 0.1],
-    [-51, 16, -1.5],
-    [-62.9, -29.3, 0.15],
+    flap(0),
+    flap(1),
+    flap(2),
+    flap(3),
+    flap(4),
+    flap(5),
+    flap(6),
+    flap(8),
   ]),
   ...group("peaks", [
     [25, 81, 0.3],
     [-25, 76.4, -0.8],
     [12.6, 50.7, -0.2],
     [-25.1, 65, -1.6],
-    [29.6, 66.7, -1.4],
+    [28, 65.9, -1.4],
     [-3.65, 49.7, 1],
-    [-16.3, 55.3, -2.9],
+    [0, -1.85, 0, "grotto"],
     [-19.4, 103, 1.5],
   ]),
   ...group("marsh", [

@@ -29,6 +29,21 @@ export const doors = [
   door("garden", "Glass garden", lot(18.41, 4.82)),
 ];
 export function doorAt(p, crossing = false) {
+  // At the lip of the plunge pool, face through the falling water.
+  if (
+    Math.abs(p.z - 69.1) < 1.15 &&
+    p.x > (crossing ? 29.76 : 28.6) &&
+    p.x < 32.5
+  )
+    return {
+      id: "grotto",
+      name: "Echo Grotto",
+      x: 30.4,
+      z: 69.1,
+      sin: -1,
+      cos: 0,
+      yaw: -Math.PI / 2,
+    };
   return doors.find((d) => {
     const dx = p.x - d.x,
       dz = p.z - d.z,

@@ -14,6 +14,10 @@ const ranged = (g) => kinds[g.kind].far;
 const wary = { sight: 8.5, leash: 11, lose: 17, pace: 1, rest: 1, near: 1 };
 const keen = { sight: 13, leash: 38, lose: 30, pace: 1.3, rest: 0.6, near: 2 };
 // Foes keep a few steps back from the town gate.
+import * as farm from "../village/acres.js";
+import * as marsh from "../swamp/trails.js";
+const shelters = (area) =>
+  Object.values(area.stations).map(([x, z]) => ({ x, z, r: 3.3 }));
 const regions = [
   {
     ...forest,
@@ -34,6 +38,38 @@ const regions = [
     fierce: true,
     limits: caves.bounds,
     open: caves.underground,
+  },
+  {
+    ...wary,
+    limits: farm.bounds,
+    open: (p) => p.x > 65 && p.x < 105,
+    havens: shelters(farm),
+    pace: 1.28,
+    sight: 6.6,
+    leash: 6,
+    camps: [
+      { x: 70.5, z: -25, r: 3, foes: ["roller", "scrapper"], breed: "corn" },
+      {
+        x: 100,
+        z: -25,
+        r: 3,
+        foes: ["roller", "roller", "slinger"],
+        breed: "corn",
+      },
+    ],
+  },
+  {
+    ...wary,
+    limits: marsh.bounds,
+    open: (p) => p.z < -56,
+    havens: shelters(marsh),
+    rest: 0.7,
+    sight: 7,
+    leash: 6,
+    camps: [
+      { x: 23, z: -76, r: 4, foes: ["bomber", "scrapper"], breed: "bog" },
+      { x: -19, z: -55, r: 4, foes: ["bomber", "guard"], breed: "bog" },
+    ],
   },
 ];
 export const camps = regions.flatMap((region) =>
@@ -70,6 +106,7 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
         id: goblins.length,
         kind,
         camp: c,
+        breed: camp.breed,
         home,
         health: 0,
         fierce: !!camp.region.fierce,
@@ -311,6 +348,16 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
         from: g,
         friendly: false,
       });
+      if (g.breed === "corn") {
+        // Seed volleys fan out. Every kernel can be batted back.
+        const seed = shots.at(-1);
+        for (const side of [-0.38, 0.38])
+          shots.push({
+            ...seed,
+            vx: seed.vx * Math.cos(side) - seed.vz * Math.sin(side),
+            vz: seed.vz * Math.cos(side) + seed.vx * Math.sin(side),
+          });
+      }
       return say("sling", g);
     }
     if (kind.dash) {
@@ -321,6 +368,12 @@ export function makeCombat({ clear, blocked, route, random = Math.random }) {
       const { x, z } = g.mark;
       const rock = g.kind === "hurler";
       bombs.push({ from: { x: g.x, z: g.z }, x, z, t: 0, r: kind.area, rock });
+      if (g.breed === "bog") {
+        // A second fizzing pod cuts off one escape route.
+        const pod = { ...bombs.at(-1), x: x + (g.id % 2 ? 3 : -3) };
+        clear(pod, 0.25);
+        bombs.push(pod);
+      }
       return say("lob", g);
     }
     say(kind.heavy ? "stomp" : "swipe", g, { at: { ...g.mark } });

@@ -1,3 +1,4 @@
+import { doors, streetStep } from "../village/doors.js";
 import * as T from "three";
 import { visibleGroup, piece, bake } from "../model.js";
 import { ground } from "../terrain.js";
@@ -105,6 +106,16 @@ function reachable(p, item, clear) {
   return true;
 }
 export function makeDiscoveries(scene, album) {
+  const entrances = [
+    { x: 30.05, z: 69.1, id: "peaks-6" },
+    ...doors.map((door) => ({
+      ...streetStep(door),
+      id: items.find((i) => i.room === door.id).id,
+    })),
+  ].map((spot) => {
+    const star = glint.clone();
+    return { ...spot, star };
+  });
   const entries = items.map((item) => ({ item, at: -Infinity }));
   const burst = makeBurst();
   const swarm = butterflies();
@@ -124,6 +135,21 @@ export function makeDiscoveries(scene, album) {
   function update(dt, p, camera, visit, inside) {
     time += dt;
     active = undefined;
+    for (const { x, z, id, star } of entrances) {
+      star.visible =
+        !inside &&
+        Math.hypot(p.x - x, p.z - z) < (id === "peaks-6" ? 6 : 13) &&
+        !album.has({ id });
+      if (star.visible) {
+        if (!star.parent) scene.add(star);
+        star.position.set(
+          x,
+          ground(x, z) + 1.65 + 0.15 * Math.sin(time * 3),
+          z,
+        );
+        star.quaternion.copy(camera.quaternion);
+      }
+    }
     let best = reach * reach;
     const room = inside ? (visit?.door.id ?? "post") : undefined;
     for (const entry of entries) {
@@ -131,7 +157,15 @@ export function makeDiscoveries(scene, album) {
       const x = item.x - p.x,
         z = item.z - p.z;
       const d = x * x + z * z;
-      if (room !== item.room || d > 26 * 26) {
+      if (
+        room !== item.room ||
+        d > 26 * 26 ||
+        (!item.room &&
+          !item.landmark &&
+          item.id !== "town-0" &&
+          album.has(item) &&
+          time - entry.at > 2)
+      ) {
         if (entry.holder) entry.holder.visible = false;
         continue;
       }
@@ -148,7 +182,14 @@ export function makeDiscoveries(scene, album) {
       const found = album.has(item);
       const age = time - entry.at;
       prop.update(time, age, found, near);
-      star.visible = !found;
+      // Uncover small souvenirs on approach instead of lining the road
+      // and cave paths with the same props found in town.
+      if (item.landmark) prop.root.visible = false;
+      else if (!item.room && item.id !== "town-0") {
+        prop.root.visible = d < 49 && (!found || age < 2);
+        prop.root.scale.setScalar(1 - T.MathUtils.smoothstep(d, 25, 49));
+      }
+      star.visible = !found && !!(item.room || item.landmark || d < 100);
       if (!found) {
         const wave = Math.sin(time * 3.5 + item.x);
         star.quaternion.copy(camera.quaternion);
@@ -197,6 +238,14 @@ export function makeDiscoveries(scene, album) {
   }
   function play() {
     if (!active || time - active.at < 1.15) return;
+    if (
+      active.item.id === "royal-4" &&
+      !album.has(active.item) &&
+      items.some(
+        (i) => i.area === "royal" && i.room !== "castle" && !album.has(i),
+      )
+    )
+      return { locked: true };
     active.at = burstAt = time;
     active.holder.add(burst);
     const { item } = active;
@@ -209,7 +258,7 @@ export function makeDiscoveries(scene, album) {
   // Keep the courier's boots out of small props. Only the closest one
   // can be touched in a step. Never alter a cart path or block a jump.
   function avoid(p, clear) {
-    if (!active || p.y > 0.81) return;
+    if (!active || active.item.landmark || p.y > 0.81) return;
     const { item } = active;
     const dx = p.x - item.x,
       dz = p.z - item.z;

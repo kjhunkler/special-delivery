@@ -397,7 +397,11 @@ export function makeTroop(scene, foes) {
     const rig = (stone ? makeGolem : makeGoblin)(
       scene,
       g.kind,
-      new T.Color(shade * warm, shade, shade * (1.95 - warm) * 0.95),
+      g.breed === "corn"
+        ? new T.Color(1.7, 0.94, 0.34)
+        : g.breed === "bog"
+          ? new T.Color(0.42, 1.25, 1.7)
+          : new T.Color(shade * warm, shade, shade * (1.95 - warm) * 0.95),
       g.fierce === true,
     );
     rig.hero.visible = false;

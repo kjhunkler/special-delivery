@@ -119,3 +119,5 @@ Next have a non-reader try the sparkling chest by the market cart, follow an alb
 2. Tie album finds to scenery, give workshops a castle objective, add farm and marsh opponents.
 3. Branch off the ring road into four puzzle battles with persistent gear. Check each exit, reward and reload before device play.
 Step 1 passed the production build and 135 available Node tests in the connector checkout. Check the remaining tests in CI and the timing on iPad.
+
+Step 1 deployed successfully and the Pages script matched the local build. Step 2 moves forest finds to eight tent flaps, hides an Echo Grotto at the mountain pool and opens the Sun Crown chest with all four workshop keepsakes. Existing crowns stay earned. Corn raiders fire seed fans and bog bombers lob pairs. Lantern Marsh now has hostile outer islands. All 188 tests including room reachability and production build passed. Next try the doorway sparkles, crown clues and enemy difficulty on device.
