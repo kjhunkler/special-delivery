@@ -331,13 +331,24 @@ const roadView = district(makeRoad, (p) => p.x ** 2 + p.z ** 2 > 52 ** 2);
 const mouths = makeMouths(scene);
 const depths = makeDepths(scene);
 
-export function updateStreet(p, camera, time = 0, hauling = false) {
+export function updateStreet(p, camera, time = 0, hauling = false, sky) {
   const deep = underground(p);
   surface.visible = !deep;
   mouths(p, camera, time);
   depths(p, camera, time);
   if (deep) {
     setGloom(p);
+    if (sky !== undefined) {
+      scene.background.set(sky);
+      scene.fog.color.set(sky);
+      scene.fog.density = 0.012;
+      air.color.set(0xfff6e6);
+      air.groundColor.set(0xc7cee5);
+      air.intensity = 1.7;
+      sun.color.set(0xffedd6);
+      sun.intensity = 2.05;
+      sun.position.set(p.x - 17, 30, p.z + 14);
+    }
     return;
   }
   dome.position.copy(camera.position);

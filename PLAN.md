@@ -148,3 +148,9 @@ All 195 tests and the production build passed. The new regression test covers em
 1. Show a gold payout and a stream of coins for parcel, seed, hunt turn-in and caravan rewards. Reset the four trials on re-entry. Replays pay no coins, hunt credit or duplicate gear. The production build and 195 tests passed, including two complete runs of every trial.
 2. Unlock a royal expedition with all four relics. Deliver a beacon flame through distant settlements, battle large warbands, sail the open ocean and reach a second city. Save progress locally at each objective. Finish with a player-built, two-way gate to the castle.
 3. Verify the route, persistence, controls, rewards and final gate. Check sustained performance on a physical iPad separately.
+
+### Royal delivery implemented
+
+All four gear items unlock the marked table on the right inside the castle. Carry the flame from Honeybell through Copperwick to Gullwatch, steer the Sea Finch past 14 buoys on two ocean crossings, visit Solara for the lens and light the Far Beacon. Five siege encounters field 271 foes in total, including the five leaders. The castle button suspends travel at the last objective on this device. An unfinished siege starts again. Lighting the beacon pays 250 coins, then the courier can build the permanent portal by hand.
+
+The production build and all 197 tests passed. The full route test verifies every objective, real combat damage, both directions of the gate, one-time quest payments and all four missing-gear cases. Chromium touch emulation showed the payout, map table, towns, sea, battle and portal. An offline guest reload restored the boat in portrait, with simultaneous movement and camera input, freeze and resume, landscape rotation and a return to the castle with the voyage saved. Still check sustained combat performance and controls on physical iPad and signed-in restore separately.

@@ -176,7 +176,7 @@ export function makeCombat({
     say("alert", g);
   }
 
-  function reserveTrial() {
+  function reserveTrial(capacity = 6) {
     const camp = sites.length;
     sites.push({
       x: 500,
@@ -192,7 +192,7 @@ export function makeCombat({
         open: (p) => p.x > 450,
       },
     });
-    const crew = Array.from({ length: 6 }, () => {
+    const crew = Array.from({ length: capacity }, () => {
       const g = {
         id: goblins.length,
         kind: "scrapper",
@@ -215,16 +215,37 @@ export function makeCombat({
         shots.length = bombs.length = 0;
         target = null;
       },
-      spawn(list, breed, p, replay = false) {
+      spawn(list, breed, p, replay = false, center = 500) {
+        const large = center >= 700;
+        if (large) {
+          const site = sites[camp];
+          site.x = center;
+          Object.assign(site.region, {
+            lose: 130,
+            leash: 100,
+            sight: 110,
+            near: 4,
+            limits: {
+              west: center - 23,
+              east: center + 23,
+              north: -49,
+              south: 49,
+            },
+          });
+        }
         list.forEach((kind, i) => {
           const g = crew[i],
-            a = (i * Math.PI) / 3;
+            a = (i * 2 * Math.PI) / list.length;
           g.kind = kind;
           g.breed = breed;
           g.replay = replay;
           g.boss = list.length === 1;
-          g.home = { x: 500 + Math.sin(a) * 11, z: -Math.cos(a) * 11 };
-          if (apart(g.home, p) < 5) g.home = { x: 500, z: 0 };
+          g.home = {
+            x: center + Math.sin(a) * (large ? 16 : 11),
+            z: -Math.cos(a) * (large ? 17 : 11),
+          };
+          if (apart(g.home, p) < 5)
+            g.home = { x: center + Math.sin(a) * 6, z: 0 };
           rise(g);
           g.shown = undefined;
           if (g.boss) g.health *= 2;

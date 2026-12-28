@@ -1,3 +1,4 @@
+import { makeVoyage } from "./voyage/journey.js";
 import { makeFire } from "./combat/fire.js";
 import { makeExpedition } from "./frontier/expedition.js";
 import { makeRoyalRoom } from "./interiors/castle.js";
@@ -125,10 +126,14 @@ let sealKey;
 function showSeals() {
   const id = visit?.door.id;
 
-  const key = id + ":" + collection.size;
+  const key = id + ":" + collection.size + ":" + gear.size;
   if (key === sealKey) return;
   sealKey = key;
-  seals.style.display = royal.some((i) => i.room === id) ? "flex" : "none";
+  seals.style.display =
+    royal.some((i) => i.room === id) &&
+    !(id === "castle" && voyage.journey.ready())
+      ? "flex"
+      : "none";
   seals.innerHTML = royal
     .map(
       (i) =>
@@ -221,6 +226,45 @@ const caravan = makeCaravan(combat, (merchant, amount) => {
 });
 const travellers = makeTravellers(scene, caravan.merchants);
 const expedition = makeExpedition(scene, combat, gear, sound, save);
+const voyage = makeVoyage(
+  scene,
+  combat,
+  gear,
+  p,
+  sound,
+  save,
+  (amount) => {
+    orders.earn(amount);
+    hud.delivery(amount);
+    sound.play("quest-reward");
+  },
+  relocate,
+  (goal) => orbit.face(position, goal),
+);
+
+function relocate(destination, chapter) {
+  reset();
+  if (!destination) {
+    crossDoor(chapter);
+    lobby.set(1, 0, 5.5);
+    return;
+  }
+  if (inside) crossDoor(null);
+  p.set(destination.x, 0, destination.z);
+  motion.stop(Math.PI);
+  orbit = followCamera(
+    camera,
+    chapter.sea
+      ? { ...views.deep, distance: 13, portrait: 15, pitch: 0.4 }
+      : chapter.pack
+        ? views.deep
+        : views.outdoor,
+    0,
+  );
+  canvas.setAttribute("aria-label", chapter.name);
+  canvas.classList.add("arrival");
+  sound.play(chapter.sea ? "road-on" : "ascend");
+}
 const troop = makeTroop(scene, combat.goblins);
 const fire = makeFire(gear);
 const fx = makeCombatFx(scene, combat, purse, troop.crown);
@@ -252,7 +296,8 @@ let inside = false,
   position = p,
   motion = outside;
 function primary() {
-  if (expedition.gate) return "attack";
+  if (voyage.near) return "discover";
+  if (expedition.gate || voyage.away) return "attack";
   const s = motion.state;
   if (s.aiming || position.y || s.roll || s.hit || s.lunge || s.recoil)
     return motion.primary === "pickup" ? "attack" : motion.primary;
@@ -457,6 +502,7 @@ function discoverItem() {
   save();
 }
 function use(mode) {
+  if (voyage.sea) return;
   if (mode === "attack" || mode === "pickup" || mode === "drop") {
     // Swinging beside someone with a parcel usually means the satchel is full.
     if (mode === "attack" && fullBeside()) {
@@ -468,7 +514,7 @@ function use(mode) {
     return mode === "attack" ? strike() : motion.action(mode);
   }
   if (mode !== primary()) return;
-  if (mode === "discover") return discoverItem();
+  if (mode === "discover") return voyage.near ? voyage.use() : discoverItem();
   if (["collect", "hand", "load", "unload"].includes(mode)) return trade(mode);
   if (mode === "accept" || mode === "reward") return enlist(mode);
   if (mode === "enter" || mode === "exit")
@@ -495,6 +541,7 @@ function strike() {
 // Holding the sword without dragging aims at the nearest goblin, or the
 // way the courier is walking.
 function holdAim() {
+  if (voyage.sea) return;
   const foe = !inside && combat.target;
   if (foe) return motion.aim(Math.atan2(foe.x - p.x, foe.z - p.z));
   const [x, z] = direction(
@@ -554,6 +601,8 @@ function updatePrimary() {
 }
 const picker = new T.Raycaster();
 function greetIfTouched(e) {
+  if (voyage.near) return voyage.use();
+  if (voyage.away) return;
   const mode = primary();
   if (errand.touched(e)) {
     if (
@@ -618,6 +667,7 @@ function action(type) {
     sound.play("open");
     return;
   }
+  if (voyage.sea) return;
   if (type === "attack") use(primary());
   else motion.action(type);
 }
@@ -640,7 +690,7 @@ dialog.oncancel = () => (closedAt = performance.now());
 $("#bag").onclick = () => action("bag");
 window.onpointerdown = (e) => {
   sound.unlock();
-  if (dialog.open) return;
+  if (dialog.open || e.target.closest("#voyage,#homeward")) return;
   const x = e.clientX,
     y = e.clientY,
     type =
@@ -664,7 +714,7 @@ window.onpointerdown = (e) => {
       opacity: 0.85,
     });
   if (type === "attack") $("#attack").classList.add("held");
-  if (type === "jump" || type === "roll") action(type);
+  if (!voyage.sea && (type === "jump" || type === "roll")) action(type);
 };
 window.onpointermove = (e) => {
   const v = pointers.get(e.pointerId);
@@ -749,12 +799,13 @@ document.onvisibilitychange = () => {
   else sound.resume();
 };
 addEventListener("pagehide", save);
-start(p, cart, quest, orders, hunts, collection, gear, expedition)
+start(p, cart, quest, orders, hunts, collection, gear, expedition, voyage)
   .catch(() => ($("#status").textContent = "Playing locally"))
   .finally(() => {
     hud.refresh();
     album.sync();
-    if (underground(p)) lookFrom(0);
+    if (voyage.away) voyage.start();
+    else if (underground(p)) lookFrom(0);
   });
 setInterval(save, 2500);
 if (import.meta.env.PROD && "serviceWorker" in navigator)
@@ -772,6 +823,7 @@ function frame(t) {
   const dt = real * react.pace(real);
   if (real) charge(t);
   motion.target = inside ? null : combat.target;
+  if (voyage.away) outside.pace = voyage.sea ? 2.75 : 1.28;
   const swing = motion.state.swing;
   motion.advance(
     dt,
@@ -786,10 +838,11 @@ function frame(t) {
     motion.state,
     swing,
   );
-  if (!cart.held && !motion.state.roll && (!inside || visit))
+  if (!voyage.away && !cart.held && !motion.state.roll && (!inside || visit))
     discoveries.avoid(position, visit?.clear ?? clearVillage);
   if (
     dt &&
+    !voyage.away &&
     motion.state.speed > 0.05 &&
     !cart.held &&
     !position.y &&
@@ -799,29 +852,48 @@ function frame(t) {
   )
     crossDoor(inside ? null : doorAt(p, true));
   if (!inside) {
-    const destination = dt && expedition.travel(p, cart);
-    if (destination) {
-      const { x, z, heading, name } = destination;
-      p.set(x, 0, z);
-      motion.stop(heading + Math.PI);
-      lookFrom(heading);
-      canvas.setAttribute("aria-label", name);
-      canvas.classList.add("arrival");
-      sound.play(expedition.gate ? "descend" : "ascend");
-      save();
+    if (!voyage.away) {
+      const destination = dt && expedition.travel(p, cart);
+      if (destination) {
+        const { x, z, heading, name } = destination;
+        p.set(x, 0, z);
+        motion.stop(heading + Math.PI);
+        lookFrom(heading);
+        canvas.setAttribute("aria-label", name);
+        canvas.classList.add("arrival");
+        sound.play(expedition.gate ? "descend" : "ascend");
+        save();
+      }
+      const way = dt && !expedition.gate && !position.y && crossing(p);
+      if (way) crossGround(way);
+      rideRoad();
+      if (!expedition.gate) caravan.advance(dt, p, cart, motion.state);
+      expedition.update(dt, p, motion.state.time);
     }
-    const way = dt && !expedition.gate && !position.y && crossing(p);
-    if (way) crossGround(way);
-    rideRoad();
-    if (!expedition.gate) caravan.advance(dt, p, cart, motion.state);
-    expedition.update(dt, p, motion.state.time);
     combat.advance(dt, p, motion.state, cart);
     purse.advance(dt, p, clearVillage, !combat.target);
     react.update();
   }
-  $("#jump").disabled = $("#roll").disabled = cart.held;
+  voyage.update(
+    dt,
+    motion.state.time,
+    position,
+    visit,
+    inside,
+    expedition.gate,
+    orbit.yaw,
+    motion.state.facing,
+  );
+  document.body.classList.toggle("sailing", !!voyage.sea);
+  $("#jump").disabled = $("#roll").disabled = cart.held || !!voyage.sea;
   const elevation = ground(position.x, position.z);
-  rig.hero.position.set(position.x, elevation + position.y, position.z);
+  rig.hero.position.set(
+    position.x,
+    elevation +
+      position.y +
+      (voyage.sea ? 0.66 + 0.12 * Math.sin(motion.state.time * 2.8) : 0),
+    position.z,
+  );
   orbit.assist(position, fighting() ? combat.target : null, real);
   orbit.update(position, real, elevation, inside ? 0 : cart.lift);
   discoveries.update(dt, position, camera, visit, inside);
@@ -843,7 +915,7 @@ function frame(t) {
     travellers(p, camera, motion.state.time);
     troop.update(dt, camera, p);
     fx.update(real, p, motion.state.time);
-    updateStreet(p, camera, motion.state.time, cart.held);
+    updateStreet(p, camera, motion.state.time, cart.held, voyage.sky);
   }
   cart.load = orders.load;
   const travel = Math.hypot(cart.x - cartX, cart.z - cartZ);
@@ -863,8 +935,12 @@ function frame(t) {
   const grips =
     !inside &&
     drawCart(cart, p, motion.state.time, camera, primary() === "pickup");
-  pose(rig, motion.state, grips);
-  if (!expedition.gate)
+  pose(rig, voyage.sea ? { ...motion.state, speed: 0 } : motion.state, grips);
+  if (
+    !expedition.gate &&
+    !voyage.away &&
+    !(visit?.door.id === "castle" && voyage.journey.ready())
+  )
     errand.update(dt, inside, position, camera, cart, visit);
   else $("#guide").hidden = true;
   rig.root.visible = inside || !combat.invisible;

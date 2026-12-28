@@ -1,3 +1,4 @@
+import { abroad, clearVoyage } from "../voyage/route.js";
 import { links, radius } from "../road/map.js";
 
 // The four expeditions reuse an isolated play space beyond the deep roads.
@@ -74,6 +75,10 @@ export function approach(p, margin = 2.2) {
   });
 }
 export function clearFrontier(p, r) {
+  if (abroad(p)) {
+    clearVoyage(p, r);
+    return true;
+  }
   if (inTrial(p)) {
     const k = Math.max(1, Math.hypot(p.x - center, p.z) / (16 - r));
     p.x = center + (p.x - center) / k;
