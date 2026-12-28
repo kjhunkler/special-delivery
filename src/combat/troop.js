@@ -917,8 +917,11 @@ export function makeTroop(scene, foes) {
       brute = g.kind === "brute",
       big = brute ? 2.1 : b.size,
       yaw = g.yaw ?? 0;
-    if (g.act === "stunned") {
-      const k = smoothstep(t, 0, 0.1) * (1 - smoothstep(t, 0.9, 1)) * shrink;
+    if (g.act === "stunned" || g.act === "confused") {
+      const k =
+        g.act === "confused"
+          ? shrink
+          : smoothstep(t, 0, 0.1) * (1 - smoothstep(t, 0.9, 1)) * shrink;
       const fx = brute ? 0.4 : 0.05;
       for (let i = 0; i < 4; i++) {
         const a = t * 11 + (i * PI) / 2;
@@ -1055,8 +1058,15 @@ export function makeTroop(scene, foes) {
         );
       }
     }
-    if (act === "stunned" || (kind === "roller" && act === "recover")) {
-      const k = smoothstep(t, 0, 0.1) * (1 - smoothstep(t, 0.75, 1)) * shrink;
+    if (
+      act === "confused" ||
+      act === "stunned" ||
+      (kind === "roller" && act === "recover")
+    ) {
+      const k =
+        act === "confused"
+          ? shrink
+          : smoothstep(t, 0, 0.1) * (1 - smoothstep(t, 0.75, 1)) * shrink;
       const big = kind === "colossus",
         [x, z] = at(big ? 0.5 : 0.05, 0),
         r = big ? 0.75 : 0.42;

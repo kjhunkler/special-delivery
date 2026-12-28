@@ -143,6 +143,7 @@ export function makeCombat({
       lean: 0,
       look: 0,
       aggro: false,
+      robbing: false,
       shieldUp: !!kinds[g.kind].guard,
       cracked: 0,
       dash: null,
@@ -274,6 +275,7 @@ export function makeCombat({
           g.home = positions[i];
           rise(g);
           g.victim = merchant;
+          g.robbing = !!merchant;
           g.yaw = Math.atan2(x - g.x, z - g.z);
           notice(g);
         });
@@ -693,11 +695,29 @@ export function makeCombat({
     walk(g, g.goal, dt, 0.4);
   }
 
+  // Sweep around the last facing, independent of where the courier goes.
+  function confuse(g, dt) {
+    if (g.act !== "confused") {
+      g.aggro = false;
+      g.dash = g.aim = null;
+      g.think = 0;
+      g.searchYaw = g.yaw;
+      begin(g, "confused");
+    }
+    g.t += dt;
+    g.yaw = g.searchYaw + Math.sin(g.t * 5) * (g.id % 2 ? 1 : -1);
+  }
+
   let veil = 0;
   function advance(dt, p, state, cart) {
     if (dt <= 0) return;
     veil = gear.has("ring") && state.roll ? 1.6 : Math.max(0, veil - dt);
-    if (state.hit || state.lunge) veil = 0;
+    if (
+      state.hit ||
+      state.lunge ||
+      (state.attack === "slam" && state.swing !== lastSwing)
+    )
+      veil = 0;
     const hidden = veil > 0 || sheltered(p);
     blows(p, state);
 
@@ -723,7 +743,15 @@ export function makeCombat({
             say("cleared", g);
           }
         }
+      } else if (veil && !g.robbing && (g.aggro || g.act === "confused")) {
+        confuse(g, dt);
       } else {
+        if (g.act === "confused") {
+          // A fresh sighting must pass the usual range and line-of-sight tests.
+          g.goal = g.home;
+          g.wander = 4;
+          begin(g, "idle");
+        }
         const calm = !g.aggro && g.act !== "retreat";
         const { sight, open, fierce } = sites[g.camp].region;
         if (calm && !hidden && d < sight && open(p)) {
@@ -736,11 +764,16 @@ export function makeCombat({
         // One robber turns on an approaching courier sooner. A blow
         // draws the other off the merchant too. The committed warning
         // circle stays put even if the target changes at the last moment.
-        const rob =
-          g.victim &&
-          g.health === kinds[g.kind].health &&
-          d > (g.id % 2 ? 3 : 8);
-        if (think(g, rob ? g.victim : p, dt, attackers, state) === "strike")
+        // A robber already fighting a merchant can keep doing so. Never
+        // switch back to the courier based on distance during the veil.
+        if (!veil)
+          g.robbing =
+            !!g.victim &&
+            g.health === kinds[g.kind].health &&
+            d > (g.id % 2 ? 3 : 8);
+        if (
+          think(g, g.robbing ? g.victim : p, dt, attackers, state) === "strike"
+        )
           strike(g, p, state);
       }
       if (g.pushX || g.pushZ) {
@@ -766,7 +799,7 @@ export function makeCombat({
       for (const o of goblins)
         if (o !== g && !down(o) && Math.abs(o.x - g.x) < 2)
           part(o.x, o.z, radius + kinds[o.kind].radius);
-      if (p.y < 1 && !g.dash) part(p.x, p.z, radius + 0.42);
+      if (!veil && p.y < 1 && !g.dash) part(p.x, p.z, radius + 0.42);
       part(cart.x, cart.z, radius + 1.05);
       if (g.victim) {
         part(g.victim.x, g.victim.z, radius + 0.44);
@@ -805,7 +838,12 @@ export function makeCombat({
       : 0;
     danger = damp(danger, threat, 2.5, dt);
     if (danger < 0.01) danger = 0;
-    aimAt(p, state);
+    if (veil) {
+      // A reflected shot or friendly fire can alert a foe after its turn.
+      for (const g of goblins)
+        if (g.aggro && !g.robbing && !down(g)) confuse(g, 0);
+      target = null;
+    } else aimAt(p, state);
   }
 
   function fly(dt, p, state) {
@@ -828,7 +866,7 @@ export function makeCombat({
             damage(g, 2, s, true);
             done = true;
           }
-        } else if (apart(s, p) < 0.55 && p.y < 1.2) {
+        } else if (!veil && apart(s, p) < 0.55 && p.y < 1.2) {
           done = true;
           strikeCourier({ x: s.x - s.vx, z: s.z - s.vz }, p, state);
         }

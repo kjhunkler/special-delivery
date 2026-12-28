@@ -55,6 +55,7 @@ export const families = { goblin: "slinger", golem: "roller" };
 export const acts = {
   idle: 0,
   chase: 0,
+  confused: 0,
   retreat: 0,
   // Spots the courier and hops in surprise.
   alert: 0.6,
