@@ -1,33 +1,34 @@
-// Only the displayed balance waits for the coins. A reload or interruption
-// always restores the full amount from the completed exchange.
+// Payment is already saved. Pace the displayed count by the coins that land.
 export function flyCoins(purse, amount, land) {
-  const count = Math.min(9, amount);
-  const start = performance.now();
+  const count = Math.min(12, amount);
   const coins = [];
-  let origin,
-    arrived = 0;
+  const label = document.createElement("strong");
+  label.className = "payout";
+  label.textContent = "+" + amount;
+  label.setAttribute("aria-hidden", "true");
+  document.body.append(label);
+  let last = performance.now(),
+    age = 0,
+    arrived = 0,
+    origin;
   function frame(now) {
-    const age = now - start - 630;
-    if (age < 0) return requestAnimationFrame(frame);
+    // Even a slow WebGL frame must leave time to see the flight.
+    age += Math.max(0, Math.min(now - last, 65));
+    last = now;
+    if (age < 420) return requestAnimationFrame(frame);
     if (!origin) {
-      const guide = document.querySelector("#guide");
-      const r = guide.getBoundingClientRect();
-      if (guide.querySelector("use")?.getAttribute("href") === "#delivery-star")
-        guide
-          .querySelector("svg")
-          .animate(
-            [{ scale: "1" }, { scale: "1.22", offset: 0.36 }, { scale: "0" }],
-            { duration: 110 },
-          );
+      const guide = document.querySelector("#guide"),
+        r = guide.getBoundingClientRect();
       origin =
         guide.classList.contains("prize") && r.width
           ? [r.x + r.width / 2, r.y + r.height / 2]
-          : [innerWidth / 2, innerHeight / 3];
+          : [innerWidth / 2, innerHeight * 0.43];
     }
     const target = purse.querySelector("svg").getBoundingClientRect();
     for (let i = arrived; i < count; i++) {
-      const t = Math.min(1, Math.max(0, (age - i * 62) / 570));
-      if (t === 1) {
+      const t = (age - 420 - i * 79) / 850;
+      if (t < 0) break;
+      if (t >= 1) {
         coins[i]?.remove();
         arrived++;
         land(
@@ -37,25 +38,26 @@ export function flyCoins(purse, amount, land) {
         continue;
       }
       if (!coins[i]) {
-        const coin = purse.querySelector("svg").cloneNode(true);
-        coin.style.cssText =
-          "position:fixed;pointer-events:none;top:-17px;left:-17px;width:34px;height:34px;z-index:12";
+        const coin = document.createElement("i");
+        coin.className = "quest-coin";
+        coin.setAttribute("aria-hidden", "true");
         coins[i] = document.body.appendChild(coin);
       }
       const arc = Math.sin(Math.PI * t),
-        fan = i - (count - 1) / 2;
+        fan = (i - (count - 1) / 2) * 16;
       const x =
         origin[0] +
         (target.x + target.width / 2 - origin[0]) * t * t +
-        fan * 19 * arc;
+        fan * arc;
       const y =
         origin[1] +
-        (target.y + target.height / 2 - origin[1]) * t -
-        Math.min(80, origin[1] * 0.35) * arc;
+        (target.y + target.height / 2 - origin[1]) * t * t -
+        Math.min(75, origin[1] * 0.35) * arc;
       coins[i].style.transform =
-        `translate(${x}px,${y}px) scale(${0.65 + arc * 0.55}) rotateY(${360 * t}deg)`;
+        `translate3d(${x}px,${y}px,0) scale(${1.15 - 0.48 * t}) rotate(${t * 300}deg)`;
     }
     if (arrived < count) requestAnimationFrame(frame);
+    else label.remove();
   }
   requestAnimationFrame(frame);
 }

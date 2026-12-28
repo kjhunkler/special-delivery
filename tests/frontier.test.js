@@ -52,47 +52,50 @@ test("All four roads lead to a playable puzzle, 18 enemies, a boss, a one-time d
       assert.equal(dest.z, g.z);
       assert.equal(trips.travel(dest, cart), undefined);
     };
-    enter();
-    const step = (i) => {
-      p.x = center + pads[i][0];
-      p.z = pads[i][1];
-      tick();
-    };
-    step((g.sequence[0] + 1) % 3);
-    assert.equal(squad().length, 0);
-    g.sequence.forEach(step);
-    for (let wave = 1; wave <= 4; wave++) {
-      tick(2);
-      const foes = squad();
-      assert.equal(foes.length, wave === 4 ? 1 : 6);
-      if (wave < 4) assert.match(panel.innerHTML, new RegExp(wave + " / 3"));
-      else assert.ok(foes[0].boss);
-      // Land real heavy blows; advance the fall animation before the next wave.
-      let swing = wave * 1000;
-      for (const foe of foes) {
-        p.x = foe.x;
-        p.z = foe.z;
-        for (let i = 0; i < 20 && foe.health > 0; i++)
-          combat.advance(
-            0.001,
-            p,
-            { attack: "slam", swing: ++swing, facing: 0 },
-            cart,
-          );
-        assert.ok(foe.health <= 0);
-      }
-      for (let i = 0; i < 18; i++)
-        combat.advance(0.05, p, { swing, facing: 0 }, cart);
+    for (const replay of [false, true]) {
+      enter();
+      const step = (i) => {
+        p.x = center + pads[i][0];
+        p.z = pads[i][1];
+        tick();
+      };
+      step((g.sequence[0] + 1) % 3);
       assert.equal(squad().length, 0);
+      g.sequence.forEach(step);
+      for (let wave = 1; wave <= 4; wave++) {
+        tick(2);
+        const foes = squad();
+        assert.equal(foes.length, wave === 4 ? 1 : 6);
+        if (wave < 4) assert.match(panel.innerHTML, new RegExp(wave + " / 3"));
+        else assert.ok(foes[0].boss);
+        // Land real heavy blows; advance the fall animation before the next wave.
+        let swing = wave * 1000;
+        for (const foe of foes) {
+          p.x = foe.x;
+          p.z = foe.z;
+          for (let i = 0; i < 20 && foe.health > 0; i++)
+            combat.advance(
+              0.001,
+              p,
+              { attack: "slam", swing: ++swing, facing: 0 },
+              cart,
+            );
+          assert.ok(foe.health <= 0);
+        }
+        for (let i = 0; i < 18; i++)
+          combat.advance(0.05, p, { swing, facing: 0 }, cart);
+        assert.equal(squad().length, 0);
+      }
+      tick();
+      tick(1);
+      tick();
+      assert.ok(gear.has(g.key));
+      assert.match(panel.innerHTML, /✓/);
+      const falls = combat.take().filter((e) => e.type === "fall");
+      assert.equal(falls.length, 19);
+      assert.ok(falls.every((e) => (replay ? e.coins === 0 : e.coins > 0)));
+      leave();
     }
-    tick();
-    tick(1);
-    tick();
-    assert.ok(gear.has(g.key));
-    leave();
-    enter();
-    assert.match(panel.innerHTML, /✓/);
-    leave();
   }
   assert.equal(saves, 4);
 });

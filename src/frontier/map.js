@@ -97,12 +97,13 @@ export const pads = [
   [0, -3],
   [5, 3],
 ];
-export function trial(g, unlocked = false) {
+export function trial(g, replay = false) {
   let step = 0,
     last = -1,
     wave = 0;
   return {
-    phase: unlocked ? "done" : "puzzle",
+    phase: "puzzle",
+    replay,
     get step() {
       return step;
     },

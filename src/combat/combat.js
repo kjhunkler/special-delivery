@@ -215,12 +215,13 @@ export function makeCombat({
         shots.length = bombs.length = 0;
         target = null;
       },
-      spawn(list, breed, p) {
+      spawn(list, breed, p, replay = false) {
         list.forEach((kind, i) => {
           const g = crew[i],
             a = (i * Math.PI) / 3;
           g.kind = kind;
           g.breed = breed;
+          g.replay = replay;
           g.boss = list.length === 1;
           g.home = { x: 500 + Math.sin(a) * 11, z: -Math.cos(a) * 11 };
           if (apart(g.home, p) < 5) g.home = { x: 500, z: 0 };
@@ -320,7 +321,7 @@ export function makeCombat({
     g.pushZ = (dz / d) * 4.6 * weight;
     if (g.health <= 0) {
       begin(g, "fall");
-      say("fall", g, { coins: kind.coins });
+      say("fall", g, { coins: g.replay ? 0 : kind.coins });
       return true;
     }
     say(broken ? "break" : "hit", g, { amount, heavy });

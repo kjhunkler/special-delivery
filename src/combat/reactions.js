@@ -76,8 +76,10 @@ export function makeReactions({
         play("hit-heavy");
         if (stone) play("crumble");
         voice("fall");
-        defeated?.(e.kind);
-        play("coin-drop");
+        if (e.coins) {
+          defeated?.(e.kind);
+          play("coin-drop");
+        }
         fx.burst(e.x, high, e.z, flash, 18, 6);
         purse.drop(e.x, e.z, e.coins);
         stop(0.11);

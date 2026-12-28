@@ -214,10 +214,10 @@ const hud = makeHud({
 const purse = makePurse();
 const caravan = makeCaravan(combat, (merchant, amount) => {
   orders.earn(amount);
-  hud.refresh(amount);
+  hud.delivery(amount);
   save();
   sound.play("quest-reward");
-  errand.reward(merchant, "good-coin", 1.8);
+  errand.reward(merchant, "delivery-star", 0.72);
 });
 const travellers = makeTravellers(scene, caravan.merchants);
 const expedition = makeExpedition(scene, combat, gear, sound, save);
@@ -297,10 +297,11 @@ function enlist(mode) {
   if (paid) {
     orders.earn(paid);
     townsfolk.celebrate(person);
-    errand.reward(person, "good-coin", 1.8);
+    errand.reward(person, "delivery-star", 0.72);
     sound.play("quest-reward");
   } else sound.play("quest-accept");
-  hud.refresh(paid);
+  if (paid) hud.delivery(paid);
+  else hud.refresh();
   save();
 }
 const bed = () => cart;

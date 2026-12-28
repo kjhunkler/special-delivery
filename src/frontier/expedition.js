@@ -87,7 +87,7 @@ export function makeExpedition(scene, combat, gear, sound, save) {
     ) {
       delay -= dt;
       if (delay <= 0) {
-        squad.spawn(run.next(), gate.breed, p);
+        squad.spawn(run.next(), gate.breed, p, run.replay);
         sound.play("growl-pack");
         delay = 1.35;
       }
@@ -97,7 +97,7 @@ export function makeExpedition(scene, combat, gear, sound, save) {
           : "⚔ " + Math.max(1, run.wave) + " / 3",
       );
     } else if (run.phase === "boss" && boss.act === "gone") {
-      run.phase = "drop";
+      run.phase = run.replay ? "done" : "drop";
       delay = 0.85;
       drop.position.set(boss.x - center, 1, boss.z);
       sound.play("quest-done");
@@ -120,7 +120,7 @@ export function makeExpedition(scene, combat, gear, sound, save) {
     }
     if (run.phase === "done") {
       drop.visible = false;
-      show("✓ " + gate.prize + " · ↩");
+      show("✓ " + (run.replay ? gate.name : gate.prize) + " · ↩");
     }
   }
   return {

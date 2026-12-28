@@ -142,3 +142,9 @@ All 194 tests and the production build passed. Tests include interrupted windups
 A jump slam with the staff now sends flames and cinders out from the landing point even without a target. The visual and combat checks share the same five-unit radius. Damage and unlock rules are unchanged.
 
 All 195 tests and the production build passed. The new regression test covers empty ground with and without the staff at 20, 60 and 120 fps. Chromium touch previews showed the fire in landscape and portrait in the market, including offline guest restore, simultaneous input and freeze/resume. Next check the flame timing during crowded fights on iPad.
+
+## The Far Beacon
+
+1. Show a gold payout and a stream of coins for parcel, seed, hunt turn-in and caravan rewards. Reset the four trials on re-entry. Replays pay no coins, hunt credit or duplicate gear. The production build and 195 tests passed, including two complete runs of every trial.
+2. Unlock a royal expedition with all four relics. Deliver a beacon flame through distant settlements, battle large warbands, sail the open ocean and reach a second city. Save progress locally at each objective. Finish with a player-built, two-way gate to the castle.
+3. Verify the route, persistence, controls, rewards and final gate. Check sustained performance on a physical iPad separately.
