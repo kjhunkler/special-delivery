@@ -702,3 +702,45 @@ dialog::backdrop {
 body.sailing #pad button:not(#bag) {
   display: none;
 }
+#reachMap,
+#reachAtlas {
+  position: fixed;
+  z-index: 4;
+  border: 2px solid #ffd474;
+  border-radius: 18px;
+  background: #142d43f7;
+  color: #fff1c4;
+}
+#reachMap {
+  top: max(14px, env(safe-area-inset-top));
+  right: calc(max(14px, env(safe-area-inset-right)) + 54px);
+  width: 47px;
+  height: 47px;
+  padding: 6px;
+}
+#reachAtlas {
+  text-align: center;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(93vw, 76vh, 490px);
+  padding: 9px;
+  font: 700 16px system-ui;
+}
+#reachAtlas small {
+  display: block;
+  font-size: 12px;
+  color: #abe7da;
+}
+#reachAtlas svg {
+  display: block;
+  width: 100%;
+  text-anchor: middle;
+}
+#reachMap svg {
+  display: block;
+  width: 100%;
+}
+#reachAtlas g {
+  cursor: pointer;
+}

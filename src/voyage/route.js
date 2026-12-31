@@ -1,3 +1,4 @@
+import { gate, clearReach, inReach } from "../reach/map.js";
 // Each chapter has its own coordinate range so the existing courier, combat,
 // camera, gear and particles can keep using world-space positions.
 const stop = (x, z, label, kind = "talk") => ({ x, z, label, kind });
@@ -147,6 +148,7 @@ export const abroad = (p) => p.x >= 700;
 export const final = chapters.length - 1;
 export const castlePad = { x: 3.6, z: 4.5 };
 export function clearVoyage(p, r = 0.4) {
+  if (inReach(p)) return clearReach(p, r);
   const c = chapters[Math.round((p.x - 800) / 200)];
   if (!c) return;
   const w = (c.sea ? 55 : c.pack ? 23 : 10) - r;
@@ -183,6 +185,7 @@ export function makeJourney(gear) {
       return this.built || this.task.kind === "build";
     },
     get goal() {
+      if (this.built) return gate;
       return { x: this.chapter.center + this.task.x, z: this.task.z };
     },
     enter() {

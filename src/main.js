@@ -240,6 +240,7 @@ const voyage = makeVoyage(
   },
   relocate,
   (goal) => orbit.face(position, goal),
+  cart,
 );
 
 function relocate(destination, chapter) {
@@ -297,6 +298,10 @@ let inside = false,
   motion = outside;
 function primary() {
   if (voyage.near) return "discover";
+  if (voyage.reach) {
+    if (!cart.held && (fighting() || !voyage.mail.load)) return "attack";
+    return motion.primary;
+  }
   if (expedition.gate || voyage.away) return "attack";
   const s = motion.state;
   if (s.aiming || position.y || s.roll || s.hit || s.lunge || s.recoil)
@@ -690,7 +695,11 @@ dialog.oncancel = () => (closedAt = performance.now());
 $("#bag").onclick = () => action("bag");
 window.onpointerdown = (e) => {
   sound.unlock();
-  if (dialog.open || e.target.closest("#voyage,#homeward")) return;
+  if (
+    dialog.open ||
+    e.target.closest("#voyage,#homeward,#reachMap,#reachAtlas")
+  )
+    return;
   const x = e.clientX,
     y = e.clientY,
     type =
@@ -823,7 +832,8 @@ function frame(t) {
   const dt = real * react.pace(real);
   if (real) charge(t);
   motion.target = inside ? null : combat.target;
-  if (voyage.away) outside.pace = voyage.sea ? 2.75 : 1.28;
+  if (voyage.away)
+    outside.pace = voyage.reach ? voyage.mail.pace : voyage.sea ? 2.75 : 1.28;
   const swing = motion.state.swing;
   motion.advance(
     dt,
@@ -917,7 +927,7 @@ function frame(t) {
     fx.update(real, p, motion.state.time);
     updateStreet(p, camera, motion.state.time, cart.held, voyage.sky);
   }
-  cart.load = orders.load;
+  cart.load = voyage.reach ? voyage.mail.load : orders.load;
   const travel = Math.hypot(cart.x - cartX, cart.z - cartZ);
   cartX = cart.x;
   cartZ = cart.z;

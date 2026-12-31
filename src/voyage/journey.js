@@ -1,3 +1,7 @@
+import { makeAtlas } from "../reach/atlas.js";
+import { makeLand } from "../reach/land.js";
+import { makeMail } from "../reach/mail.js";
+import { makeCart } from "../cart.js";
 import { makeJourney, chapters, castlePad } from "./route.js";
 import { landscape, compass, portal, landscapeTable } from "./art.js";
 import { doors, streetStep } from "../village/doors.js";
@@ -15,8 +19,12 @@ export function makeVoyage(
   pay,
   relocate,
   face,
+  cart = makeCart(),
 ) {
   const journey = makeJourney(gear);
+  const mail = makeMail(cart, p);
+  let land;
+  const atlas = makeAtlas(mail, p);
   const army = combat.reserveTrial(15);
   const lands = new Map();
   const home = streetStep(castle);
@@ -50,6 +58,7 @@ export function makeVoyage(
   function leave() {
     army.clear();
     art.root.visible = false;
+    if (journey.built) mail.leave();
     journey.leave();
     near = false;
     relocate(null, castle);
@@ -62,6 +71,14 @@ export function makeVoyage(
     wait = 0;
     near = false;
     const c = journey.chapter;
+    if (journey.built) {
+      land ??= makeLand(scene);
+      art = land;
+      land.root.visible = true;
+      relocate(mail.enter(), { name: "The Sunlit Reach" });
+      save();
+      return;
+    }
     if (!lands.has(c)) lands.set(c, landscape(scene, c));
     art = lands.get(c);
     art.root.visible = true;
@@ -77,7 +94,7 @@ export function makeVoyage(
     if (!journey.advance()) return;
     near = false;
     sound.play(task.kind === "build" ? "medal" : "quest-tick");
-    if (was !== journey.stage) load();
+    if (was !== journey.stage || journey.built) load();
     if (task.kind === "beacon") pay(250);
     else if (was !== journey.stage) pay(25);
     save();
@@ -85,7 +102,15 @@ export function makeVoyage(
   function use() {
     if (!near) return;
     if (!journey.away) return start();
-    if (journey.built) return leave();
+    if (journey.built) {
+      const result = mail.use();
+      near = false;
+      if (result === "leave") return leave();
+      if (result) pay(result);
+      else sound.play("take");
+      save();
+      return;
+    }
     advance();
   }
   function battle(dt) {
@@ -128,6 +153,7 @@ export function makeVoyage(
     const away = journey.away,
       inCastle = visit?.door.id === "castle";
     if (away && !art) return; // The save can load before the account finishes connecting.
+    atlas(!!mail.home);
     back.hidden = !away;
     panel.hidden =
       !journey.ready() ||
@@ -162,6 +188,9 @@ export function makeVoyage(
           : journey.stage || journey.index
             ? "Resume · " + journey.chapter.name
             : "Take the royal delivery";
+    } else if (journey.built) {
+      ({ name, label, near, target } = mail.guide());
+      land.update(p, time, mail, target);
     } else {
       const c = journey.chapter;
       journey.heading = facing;
@@ -196,6 +225,10 @@ export function makeVoyage(
     use,
     start,
     journey,
+    mail,
+    get reach() {
+      return !!mail.home;
+    },
     home,
     get near() {
       return near;

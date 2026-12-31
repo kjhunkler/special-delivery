@@ -27,7 +27,7 @@ const palettes = {
   blue: [0x199fc9, 0x387d85, 0x4dca6d, 0x65cbff],
   storm: [0x196492, 0x45475e, 0x8e8d91, 0x6b82af],
 };
-function palm(o, x, z) {
+export function palm(o, x, z) {
   cone(o, wood, x, 2, z, 0.29, 4, 0.6, 8);
   for (let j = 0; j < 7; j++) {
     const a = j * 0.897;
@@ -43,7 +43,7 @@ function palm(o, x, z) {
     ).rotation.set(0.28 * sin(j * 5), a, 0, "YXZ");
   }
 }
-function tower(o, x, z, h, color) {
+export function tower(o, x, z, h, color) {
   cone(o, milk, x, h / 2, z, 2.25, h, 0.74, 12);
   for (let i = 1; i < 4; i++)
     cone(o, color, x, (h * i) / 4, z, 2.32 - 0.145 * i, 0.42, 1, 12);
@@ -53,7 +53,7 @@ function tower(o, x, z, h, color) {
   box(o, wood, x, h + 4.6, z, 0.12, 3, 0.12);
   box(o, gold, x + 1, h + 5.5, z, 2, 0.81, 0.12);
 }
-function house(o, x, z, h, c, city) {
+export function house(o, x, z, h, c, city) {
   const s = Math.sign(x);
   box(o, milk, x, h / 2, z, 6, h, 8);
   box(o, wood, x, 0.4, z, 6.2, 0.8, 8.2);
@@ -83,7 +83,7 @@ function house(o, x, z, h, c, city) {
   if (city) tower(o, x + s * 2, z + 3, h + 3, c);
   else box(o, wood, x + 1, h + 2, z - 2, 0.9, 3, 0.9);
 }
-function person(o, c) {
+export function person(o, c) {
   cone(o, c, 0, 0.72, 0, 0.55, 1.13, 0.65);
   rock(o, 0xf9b478, 0, 1.58, 0, 0.5, 0.53, 0.47);
   cone(o, wood, 0, 1.95, 0, 0.74, 0.12, 1);

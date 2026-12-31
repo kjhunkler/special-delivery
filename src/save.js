@@ -42,11 +42,13 @@ export function save() {
     point = JSON.stringify({ x, z });
 
   try {
-    const cart = handcart && {
-      x: handcart.x,
-      z: handcart.z,
-      yaw: handcart.yaw,
-    };
+    const cart =
+      voyage?.mail?.home ??
+      (handcart && {
+        x: handcart.x,
+        z: handcart.z,
+        yaw: handcart.yaw,
+      });
     localStorage.setItem(
       key,
       JSON.stringify({
@@ -57,6 +59,7 @@ export function save() {
         orders: orders?.snapshot(),
         hunts: hunts?.snapshot(),
         voyage: voyage?.journey.snapshot(),
+        reach: voyage?.mail?.snapshot(),
         gear: gear ? [...gear] : [],
         keepsakes: collection?.snapshot(),
       }),
@@ -141,6 +144,7 @@ export async function start(
     for (const g of gates) if (local.gear.includes(g.key)) gear.add(g.key);
   voyage = journey;
   voyage?.journey.restore(local?.voyage);
+  if (voyage?.journey.built) voyage.mail?.restore(local?.reach);
   player = p;
   account.disabled = false;
   account.textContent = user ? "Sign out" : "Email sign-in";
