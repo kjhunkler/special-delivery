@@ -159,3 +159,9 @@ The production build and all 197 tests passed. The full route test verifies ever
 
 1. Extend completed portals into a permanent region with seven settlements, twelve roads, an interactive map, 14 merchants, repeatable parcels and freight, and a regional road-speed upgrade. Preserve castle cargo and the original voyage checkpoints. The build and 199 tests passed, including all roads, 14 deliveries, reloads, both portal directions and the upgrade. Touch emulation showed the portal hub, Windmill Vale and a saved freight pickup.
 2. Add skeleton strongholds, distinct fighting styles, repeatable bounties and a reason to clear the whole region. Check the finished map, fights, offline guest and device layouts. Physical iPad and signed-in play remain separate checks.
+
+### Skeleton strongholds and the sky gardens
+
+Six optional strongholds between the roads each spawn 8–13 skeletons and a crowned hammer boss. Skeleton runners sprint, guards block, slingers fire twin stones and the Bone King calls down a cross of falling rocks. Winning pays 125–250 coins, turns the hanging garden crystal gold, and starts a 90-second cooldown while away from that stronghold in the Reach. The first full set pays another 500 coins. Select a skull or town on the map, then tap the compass to face it.
+
+Production build and 201 tests passed, including defeating every garrison, confusion, cooldowns, saved victories, repeat bounties and waypoint priority after a delivery. Chromium touch emulation showed the map and fights in landscape and portrait. An offline guest reload restored a parcel, paid the delivery, selected a skull while beside the merchant, accepted simultaneous touches and returned to the castle after freeze/resume and rotation. Next check physical iPad frame pacing and signed-in restore.

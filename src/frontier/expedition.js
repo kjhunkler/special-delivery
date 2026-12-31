@@ -6,6 +6,7 @@ export function makeExpedition(scene, combat, gear, sound, save) {
   const rooms = new Map();
   const squad = combat.reserveTrial();
   const panel = document.createElement("div");
+  panel.hidden = true;
   panel.style.cssText =
     "position:fixed;pointer-events:none;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#192038ea;padding:7px 12px;color:#fff4ba;border-radius:18px;font:bold clamp(12px,3vmin,18px) system-ui;text-align:center";
   document.body.append(panel);

@@ -1,5 +1,6 @@
+import { keeps } from "./keeps.js";
 import { towns, roads, origin } from "./map.js";
-export function makeAtlas(mail, p) {
+export function makeAtlas(mail, p, forts) {
   const button = document.createElement("button"),
     atlas = document.createElement("div");
   button.id = "reachMap";
@@ -18,6 +19,7 @@ export function makeAtlas(mail, p) {
     }
     const count = towns.filter((t) => mail.stamps & (1 << t.id)).length;
     atlas.innerHTML = `<b>The Sunlit Reach</b><small>${mail.done} deliveries · ${count}/7 towns · ${count === 7 ? "Road speed +25%" : "Serve all 7 for +25% road speed"}</small>
+ <small>☠ ${keeps.filter((k) => forts.seals & (1 << k.id)).length}/6 strongholds · ${forts.seals === 63 ? "All crowns won" : "Win all six for +500 coins"}</small>
  <svg viewBox="-205 -191 410 382">
  <path d="M-180 -174 Q-60 -192 27 -175L159 -163 182 -88 169 -8 188 99 129 168 15 185 -93 164 -184 94 -163 15Z" fill="#437959"/>
  ${roads.map(([a, b]) => `<path stroke="#e9b674" stroke-width="6" d="M${a.x - origin} ${a.z} L${b.x - origin} ${b.z}"/>`).join("")}
@@ -30,12 +32,18 @@ export function makeAtlas(mail, p) {
  <text y="7" fill="white" font-size="23">${mail.stamps & (1 << t.id) ? "✓" : "◆"}</text><text y="37" fill="white" stroke="#203040" stroke-width="5" paint-order="stroke">${t.name}</text></g>`,
    )
    .join("")}
+ ${keeps.map((k) => `<g data-keep="${k.id}" transform="translate(${k.x - origin} ${k.z})" opacity="${forts.resting(k) ? 0.5 : 1}"><circle r="16" fill="#422d57" stroke="${forts.seals & (1 << k.id) ? "#ffde54" : "#ce9dff"}" stroke-width="3"/><path fill="#fff8e1" fill-rule="evenodd" d="M-6 10V5Q-16-10 0-10Q16-10 6 5V10Z M-7 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M1 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></g>`).join("")}
  <circle id="reachDot" r="7" fill="#ff5d37" stroke="#fff" stroke-width="3" pointer-events="none"/></svg>`;
     dot = atlas.querySelector("#reachDot");
     pins = atlas.querySelectorAll("[data-town]");
     for (const pin of pins)
       pin.onclick = () => {
         mail.pin = towns[Number(pin.dataset.town)];
+        atlas.hidden = true;
+      };
+    for (const pin of atlas.querySelectorAll("[data-keep]"))
+      pin.onclick = () => {
+        mail.pin = keeps[Number(pin.dataset.keep)];
         atlas.hidden = true;
       };
     atlas.hidden = false;

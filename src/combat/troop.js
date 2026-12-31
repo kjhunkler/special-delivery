@@ -1,3 +1,4 @@
+import { makeSkeleton } from "./skeletons.js";
 import * as T from "three";
 import { ground } from "../terrain.js";
 import {
@@ -394,7 +395,9 @@ export function makeTroop(scene, foes) {
     const shade = 0.94 + ((i * 0.37) % 1) * 0.12,
       warm = 0.95 + ((i * 0.61) % 1) * 0.1;
     const stone = golem(g.kind);
-    const rig = (stone ? makeGolem : makeGoblin)(
+    const rig = (
+      g.breed === "bone" ? makeSkeleton : stone ? makeGolem : makeGoblin
+    )(
       scene,
       g.kind,
       g.breed === "corn"

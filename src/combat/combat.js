@@ -215,21 +215,22 @@ export function makeCombat({
         shots.length = bombs.length = 0;
         target = null;
       },
-      spawn(list, breed, p, replay = false, center = 500) {
+      spawn(list, breed, p, replay = false, center = 500, z = 0) {
         const large = center >= 700;
         if (large) {
           const site = sites[camp];
           site.x = center;
+          site.z = z;
           Object.assign(site.region, {
             lose: 130,
             leash: 100,
             sight: 110,
             near: 4,
             limits: {
-              west: center - 23,
-              east: center + 23,
-              north: -49,
-              south: 49,
+              west: center - (breed === "bone" ? 42 : 23),
+              east: center + (breed === "bone" ? 42 : 23),
+              north: z - 49,
+              south: z + 49,
             },
           });
         }
@@ -242,10 +243,9 @@ export function makeCombat({
           g.boss = list.length === 1;
           g.home = {
             x: center + Math.sin(a) * (large ? 16 : 11),
-            z: -Math.cos(a) * (large ? 17 : 11),
+            z: z - Math.cos(a) * (large ? 17 : 11),
           };
-          if (apart(g.home, p) < 5)
-            g.home = { x: center + Math.sin(a) * 6, z: 0 };
+          if (apart(g.home, p) < 5) g.home = { x: center + Math.sin(a) * 6, z };
           rise(g);
           g.shown = undefined;
           if (g.boss) g.health *= 2;
@@ -455,6 +455,16 @@ export function makeCombat({
         from: g,
         friendly: false,
       });
+      if (g.breed === "bone") {
+        // Twin soul stones straddle the courier. Both can be reflected.
+        const shot = shots.pop();
+        for (const a of [-0.12, 0.12])
+          shots.push({
+            ...shot,
+            vx: 1.4 * (shot.vx * Math.cos(a) - shot.vz * Math.sin(a)),
+            vz: 1.4 * (shot.vx * Math.sin(a) + shot.vz * Math.cos(a)),
+          });
+      }
       if (g.breed === "corn") {
         // Seed volleys fan out. Every kernel can be batted back.
         const seed = shots.at(-1);
@@ -493,7 +503,24 @@ export function makeCombat({
     if (g.boss) {
       // Mist Court leaves two fizzing pods, Ember Vault calls down rocks.
       // The other two bosses scatter seeds in a fan or a rotating circle.
-      if (g.breed === "bog" || (g.kind === "colossus" && !g.breed)) {
+      if (g.breed === "bone") {
+        // The crowned hammer calls down a cross of delayed impacts.
+        for (const [dx, dz] of [
+          [0, 0],
+          [3, 0],
+          [-3, 0],
+          [0, 3],
+          [0, -3],
+        ])
+          bombs.push({
+            from: { x: g.x, z: g.z },
+            x: g.mark.x + dx,
+            z: g.mark.z + dz,
+            t: 0,
+            r: 1.65,
+            rock: true,
+          });
+      } else if (g.breed === "bog" || (g.kind === "colossus" && !g.breed)) {
         for (const s of [-1, 1]) {
           const pod = {
             from: { x: g.x, z: g.z },
@@ -614,7 +641,10 @@ export function makeCombat({
   function fight(g, p, dt, attackers) {
     const kind = kinds[g.kind],
       { pace, near } = sites[g.camp].region;
-    const chase = () => travel(g, p, dt, pace, () => pursue(p));
+    const sprint =
+      g.breed === "bone" && g.kind === "scrapper" && apart(g, p) > 4;
+    const chase = () =>
+      travel(g, p, dt, sprint ? pace * 1.65 : pace, () => pursue(p));
     const d = apart(g, p),
       toward = Math.atan2(p.x - g.x, p.z - g.z);
     g.cool -= dt;

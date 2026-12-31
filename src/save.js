@@ -60,6 +60,7 @@ export function save() {
         hunts: hunts?.snapshot(),
         voyage: voyage?.journey.snapshot(),
         reach: voyage?.mail?.snapshot(),
+        keeps: voyage?.forts?.snapshot(),
         gear: gear ? [...gear] : [],
         keepsakes: collection?.snapshot(),
       }),
@@ -144,7 +145,10 @@ export async function start(
     for (const g of gates) if (local.gear.includes(g.key)) gear.add(g.key);
   voyage = journey;
   voyage?.journey.restore(local?.voyage);
-  if (voyage?.journey.built) voyage.mail?.restore(local?.reach);
+  if (voyage?.journey.built) {
+    voyage.mail?.restore(local?.reach);
+    voyage.forts?.restore(local?.keeps);
+  }
   player = p;
   account.disabled = false;
   account.textContent = user ? "Sign out" : "Email sign-in";

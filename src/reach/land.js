@@ -1,3 +1,4 @@
+import { keeps, buildKeeps } from "./keeps.js";
 import * as T from "three";
 import { group, box, rock, cone, piece, bake, visibleGroup } from "../model.js";
 import { house, person, tower, palm, compass, portal } from "../voyage/art.js";
@@ -45,6 +46,62 @@ function dirigible(root, color) {
   box(o, color, -5.5, 1, 0, 1.7, 2.7, 0.35).rotation.z = 0.55;
   bake(o, { cast: false });
   return o;
+}
+// A high garden hangs above each captured keep. Its crystal turns gold
+// permanently, even once the garrison below has returned.
+function skyGarden(root, k) {
+  const island = group(root, k.x, 23, k.z);
+  const color = towns[k.id + 1].color;
+  cone(island, 0x62537e, 0, -4, 0, 1.6, 9, 6.4, 9);
+  cone(island, 0x609f62, 0, 0.65, 0, 10.8, 0.97, 0.97, 9);
+  for (let i = 0; i < 9; i++) {
+    const a = i * 0.698,
+      r = 7.6;
+    rock(
+      island,
+      0x80668d,
+      r * sin(a),
+      -1,
+      r * cos(a),
+      2.8,
+      3 + 1.4 * cos(i),
+      2.8,
+    );
+    if (i % 3 === 0)
+      tower(island, 5.7 * sin(a), 5.7 * cos(a), 5 + (k.id % 3), color);
+    else rock(island, 0x54875d, r * sin(a), 1, r * cos(a), 2.4, 2.6, 2.4);
+  }
+  tower(island, 0, 0, 11, color);
+  for (let i = 0; i < 5; i++) {
+    const h = 8 + 2 * sin(i);
+    box(
+      island,
+      i % 2 ? 0x73eaff : 0x47bfe7,
+      -1 + i * 0.52,
+      1.3 - h * 0.5,
+      10.35,
+      0.56,
+      h,
+      0.67,
+    );
+  }
+  bake(island, { cast: false });
+  const jewels = [0xd490ff, gold].map((c) => {
+    const o = group(island, 0, -9.5, 0);
+    piece(o, gem, c, 0, 0, 0, 1.26, 2.64, 1.26);
+    bake(o).material = glow;
+    return o;
+  });
+  const spray = group(island, 0, 0, 10.35);
+  for (let i = 0; i < 11; i++)
+    rock(spray, 0xbbfaff, sin(i * 7) * 1.5, -6 - i * 0.48, 0, 0.22, 0.46, 0.24);
+  bake(spray, { cast: false });
+  return (time, seals) => {
+    island.position.y = 23 + 1.15 * sin(time * 0.57 + k.id);
+    spray.position.y = -((time * 5) % 1.45);
+    jewels[1].visible = !!(seals & (1 << k.id));
+    jewels[0].visible = !jewels[1].visible;
+  };
 }
 function banner(o, t) {
   for (const s of [-1, 1]) {
@@ -200,7 +257,11 @@ export function makeLand(scene) {
         const dx = rand() * 40 - 20,
           dz = rand() * 40 - 20,
           pt = { x: x + origin + dx, z: z + dz };
-        if (roadDistance(pt) < 5 || towns.some((t) => distance(t, pt) < 25))
+        if (
+          keeps.some((k) => distance(k, pt) < 25) ||
+          roadDistance(pt) < 5 ||
+          towns.some((t) => distance(t, pt) < 25)
+        )
           continue;
         const h = 3 + rand() * 5;
         if (i < 11) {
@@ -263,18 +324,34 @@ export function makeLand(scene) {
     bake(o);
     return [q, o, sign(root, q.bulk)];
   });
+  const gardens = keeps.map((k) => skyGarden(root, k));
+  const ruins = buildKeeps(root);
   const ships = towns.map((t) => dirigible(root, t.color));
   const door = portal(root, origin, 0),
     star = compass(root);
   return {
     root,
     sky: 0x88d6ff,
-    update(p, time, mail, target) {
+    update(p, time, mail, target, forts, yaw) {
+      for (const hover of gardens) hover(time, forts.seals);
+      for (const show of ruins) show(p, time, forts);
       door.vortex.rotation.z = time;
       light.rotation.y = time * 0.76;
       for (const o of mills) o.rotation.z = time * 0.58;
       for (const o of patches) o.visible = distance(o.position, p) < 114;
-      for (const o of houses) o.visible = distance(o.position, p) < 121;
+      // Cut away a facade when it passes between camera and courier.
+      for (const o of houses) {
+        const dx = o.position.x - p.x,
+          dz = o.position.z - p.z;
+        const behind = dx * sin(yaw) + dz * cos(yaw);
+        o.visible =
+          dx * dx + dz * dz < 121 ** 2 &&
+          !(
+            behind > 0 &&
+            behind < 13 &&
+            Math.abs(dx * cos(yaw) - dz * sin(yaw)) < 5.2
+          );
+      }
       prizes.forEach((o, i) => {
         o.visible = !!(mail.stamps & (1 << i));
         o.rotation.y = time;
@@ -296,6 +373,7 @@ export function makeLand(scene) {
         s.position.set(q.x, 3.12 + 0.14 * sin(time * 3), q.z);
         s.rotation.y = o.rotation.y;
       }
+      star.visible = !forts.active;
       star.position.set(target.x, 4.62 + 0.22 * sin(time * 3), target.z);
       star.rotation.y = time * 2;
     },

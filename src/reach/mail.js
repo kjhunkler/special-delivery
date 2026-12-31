@@ -134,7 +134,8 @@ export function makeMail(cart, p) {
         if (distance(p, target) < 2.8 && !cart.held) action = "take";
       }
       if (this.pin && distance(this.pin, p) < 12) this.pin = null;
-      if (this.pin && !action) {
+      if (this.pin && (!action || action === "take")) {
+        action = null;
         target = this.pin;
         name = target.name;
         label = "◆ " + Math.round(distance(target, p)) + " m";

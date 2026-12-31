@@ -744,3 +744,8 @@ body.sailing #pad button:not(#bag) {
 #reachAtlas g {
   cursor: pointer;
 }
+@media (max-width: 580px) {
+  body:has(#voyage:not([hidden])) .payout {
+    top: max(150px, calc(env(safe-area-inset-top) + 136px));
+  }
+}

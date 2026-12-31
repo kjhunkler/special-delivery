@@ -1,3 +1,4 @@
+import { makeKeeps } from "../reach/keeps.js";
 import { makeAtlas } from "../reach/atlas.js";
 import { makeLand } from "../reach/land.js";
 import { makeMail } from "../reach/mail.js";
@@ -24,8 +25,9 @@ export function makeVoyage(
   const journey = makeJourney(gear);
   const mail = makeMail(cart, p);
   let land;
-  const atlas = makeAtlas(mail, p);
   const army = combat.reserveTrial(15);
+  const forts = makeKeeps(army, p, sound, pay, save);
+  const atlas = makeAtlas(mail, p, forts);
   const lands = new Map();
   const home = streetStep(castle);
   const panel = document.createElement("button");
@@ -57,6 +59,7 @@ export function makeVoyage(
   };
   function leave() {
     army.clear();
+    forts.reset();
     art.root.visible = false;
     if (journey.built) mail.leave();
     journey.leave();
@@ -67,6 +70,7 @@ export function makeVoyage(
   function load() {
     if (art) art.root.visible = false;
     army.clear();
+    forts.reset();
     wave = 0;
     wait = 0;
     near = false;
@@ -190,7 +194,12 @@ export function makeVoyage(
             : "Take the royal delivery";
     } else if (journey.built) {
       ({ name, label, near, target } = mail.guide());
-      land.update(p, time, mail, target);
+      const fight = forts.update(dt);
+      if (fight) {
+        ({ name, label, target } = fight);
+        near = false;
+      }
+      land.update(p, time, mail, target, forts, yaw);
     } else {
       const c = journey.chapter;
       journey.heading = facing;
@@ -226,6 +235,7 @@ export function makeVoyage(
     start,
     journey,
     mail,
+    forts,
     get reach() {
       return !!mail.home;
     },
