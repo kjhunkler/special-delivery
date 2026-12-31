@@ -107,6 +107,15 @@ function skyGarden(root, k) {
   cone(island, cream, 0, 1.14, 1, 5, 0.05, 1, 24);
   cone(island, color, 0, 1.18, 1, 4.6, 0.05, 1, 24);
   cone(island, cream, 0, 1.21, 1, 4.33, 0.05, 1, 24);
+  const ramp = group(island, 7, 1.12, 7);
+  ramp.rotation.y = PI / 4;
+  for (let j = -4; j <= 6; j++)
+    box(ramp, j % 2 ? 0xa75833 : 0xcf8447, 0, 0, j * 0.67, 3.47, 0.14, 0.64);
+  for (let j = 0; j < 3; j++)
+    for (const s of [-1, 1])
+      box(ramp, gold, s * 0.46, 0.085, j * 1.2, 0.22, 0.05, 1.38).rotation.y =
+        -s * 0.87;
+  bake(ramp);
   cone(island, wood, -8, 1.14, 4, 2.4, 0.11, 1, 16);
   box(island, wood, 0, 2.62, -4.76, 2.1, 3.03, 0.3);
   box(island, gold, 0, 2.4, -4.59, 0.2, 0.18, 0.12);
@@ -413,7 +422,7 @@ export function makeLand(scene) {
         s.position.set(q.x, 3.12 + 0.14 * sin(time * 3), q.z);
         s.rotation.y = o.rotation.y;
       }
-      star.visible = !forts.active && !flights.moving;
+      star.visible = !forts.active && !flights.moving && !flights.glide;
       star.position.set(
         target.x,
         flights.alt + 4.62 + 0.22 * sin(time * 3),

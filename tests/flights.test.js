@@ -51,7 +51,7 @@ test("Balloon circuits serve all six castles with walkable stars and one payout 
     if (c === port) break;
     assert.ok(Math.abs(f.alt - height(c, 0)) < 2.4);
     if (paid.length < 6) walk(c.prize);
-    else assert.equal(f.guide().target, c.dock);
+    else assert.equal(f.guide().target, c.launch);
   }
   assert.deepEqual(paid, [50, 50, 50, 50, 50, 50]);
   assert.equal(f.stamps, 63);
@@ -72,4 +72,49 @@ test("Ground saves, cart restrictions and cancelling the timetable are safe", ()
   f.fly(castles[2]);
   assert.equal(f.up, false);
   assert.equal(p.x, port.x);
+});
+
+test("Every ramp launches at courtyard height and returns to ground without needing a star", () => {
+  for (const c of castles) {
+    const { p, f, walk, move, make } = setup();
+    f.restore({ station: c.id });
+    f.enter();
+    walk(c.launch);
+    assert.ok(f.glide);
+    assert.ok(f.alt > 22);
+    const checkpoint = f.snapshot();
+    const start = { ...p };
+    for (let i = 0; i < 420 && f.up; i++) move();
+    assert.equal(f.up, false);
+    assert.equal(f.alt, 0);
+    assert.equal(f.here, port);
+    assert.ok(distance(start, p) > 80);
+    assert.ok(Math.abs(p.x - 4000) < 184 && Math.abs(p.z) < 184);
+    const reload = make();
+    reload.restore(checkpoint);
+    reload.enter();
+    assert.equal(reload.here, c);
+    assert.ok(!reload.glide);
+  }
+});
+test("The glider banks both ways and a dive reaches the ground earlier than braking", () => {
+  const run = (x, z) => {
+    const { f, p, move, walk } = setup();
+    f.restore({ station: 0 });
+    f.enter();
+    walk(castles[0].launch);
+    for (let i = 0; i < 43; i++) move(x, z);
+    const { heading, bank, speed } = f.glide;
+    let ticks = 0;
+    while (f.up && ticks++ < 420) move(0, z);
+    assert.ok(!f.up);
+    return { heading, bank, speed, ticks, p };
+  };
+  const right = run(1, 0),
+    left = run(-1, 0);
+  assert.ok(right.heading < left.heading && right.bank > 0 && left.bank < 0);
+  assert.ok(distance(right.p, left.p) > 50);
+  const dive = run(0, -1),
+    brake = run(0, 1);
+  assert.ok(dive.ticks < brake.ticks && dive.speed > brake.speed);
 });

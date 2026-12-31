@@ -116,6 +116,7 @@ export function makeVoyage(
     if (journey.built) {
       if (flights.action) {
         near = false;
+        mail.pin = null;
         flights.use();
         return;
       }

@@ -170,3 +170,9 @@ Production build and 201 tests passed, including defeating every garrison, confu
 
 1. Open all six sky gardens as walkable courtyards. Board the striped balloon left of the Beacon Bay portal, choose any castle and fly between them. Each star pays 50 coins once. Reloading during a crossing restores the departure dock. The production build and 203 tests passed, including a full circuit, repeat visit, saved flights and cart restrictions. Chromium touch emulation showed boarding, destination choice, flight and a courtyard star pickup.
 2. Add a hang glider launch from each castle, steering and a safe return to ground play. Verify offline guest reload, touch steering, rotation and background/resume. Physical iPad and signed-in testing remain separate.
+
+### Hang gliders
+
+All six courtyards have a striped wing on a wooden launch ramp. Use the hand by the wing, steer left or right, push up to dive and pull back to slow down. The glider lands automatically. On the ground, the Reach map has a Sky ferry button to guide you back to Beacon Bay. A mid-glide reload returns to the last sky dock.
+
+The production build and 205 tests passed. All six ramps landed back in the region and steering, dives, braking and save restoration were tested. Chromium touch emulation showed the flight and landing, including portrait and landscape, and a separate offline guest run restored a castle, walked to the ramp, launched, used simultaneous steering and camera input, froze and resumed, rotated and reloaded back at the dock with the star saved. Physical iPad performance and signed-in restore still need separate checks.

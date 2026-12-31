@@ -133,7 +133,8 @@ export function makeMail(cart, p) {
           " 🪙";
         if (distance(p, target) < 2.8 && !cart.held) action = "take";
       }
-      if (this.pin && distance(this.pin, p) < 12) this.pin = null;
+      if (this.pin && distance(this.pin, p) < (this.pin.arrival ?? 12))
+        this.pin = null;
       if (this.pin && (!action || action === "take")) {
         action = null;
         target = this.pin;

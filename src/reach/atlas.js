@@ -1,3 +1,4 @@
+import { port } from "./flights.js";
 import { keeps } from "./keeps.js";
 import { towns, roads, origin } from "./map.js";
 export function makeAtlas(mail, p, forts) {
@@ -33,8 +34,15 @@ export function makeAtlas(mail, p, forts) {
    )
    .join("")}
  ${keeps.map((k) => `<g data-keep="${k.id}" transform="translate(${k.x - origin} ${k.z})" opacity="${forts.resting(k) ? 0.5 : 1}"><circle r="16" fill="#422d57" stroke="${forts.seals & (1 << k.id) ? "#ffde54" : "#ce9dff"}" stroke-width="3"/><path fill="#fff8e1" fill-rule="evenodd" d="M-6 10V5Q-16-10 0-10Q16-10 6 5V10Z M-7 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M1 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></g>`).join("")}
+ <g data-balloon transform="translate(-128 -145)"><rect x="-55" y="-27" width="110" height="53" rx="14" fill="#163046" stroke="#ffcf65" stroke-width="2"/>
+ <path fill="#f95737" d="M-40 5Q-64-21-35-21Q-6-21-30 5Z"/><path fill="#fff5d2" d="M-38 5Q-47-21-35-21Q-23-21-32 5Z"/><path fill="#ffc654" d="M-41 9h12v9h-12Z"/>
+ <text x="14" y="5" fill="#fff1b8">Sky ferry</text></g>
  <circle id="reachDot" r="7" fill="#ff5d37" stroke="#fff" stroke-width="3" pointer-events="none"/></svg>`;
     dot = atlas.querySelector("#reachDot");
+    atlas.querySelector("[data-balloon]").onclick = () => {
+      mail.pin = port;
+      atlas.hidden = true;
+    };
     pins = atlas.querySelectorAll("[data-town]");
     for (const pin of pins)
       pin.onclick = () => {

@@ -931,6 +931,7 @@ function frame(t) {
     elevation,
     inside ? 0 : cart.lift,
     flights.moving ? 1 : 0,
+    flights.glide,
   );
   discoveries.update(dt, position, camera, visit, inside);
   updatePrimary();
@@ -972,6 +973,18 @@ function frame(t) {
     !inside &&
     drawCart(cart, p, motion.state.time, camera, primary() === "pickup");
   pose(rig, voyage.sea ? { ...motion.state, speed: 0 } : motion.state, grips);
+  if (flights.glide) {
+    const g = flights.glide;
+    rig.root.rotation.z = g.bank * 0.72;
+    rig.torso.rotation.x = 0.38 + g.tilt * 0.15;
+    rig.head.rotation.x = -0.26;
+    for (const [i, limb] of rig.limbs.entries()) {
+      limb.shoulder.rotation.set(-1.55, 0, (i ? 1 : -1) * 0.25);
+      limb.elbow.rotation.x = -0.58;
+      limb.hip.rotation.x = 0.63 + i * 0.11;
+      limb.knee.rotation.x = 0.5;
+    }
+  }
   if (
     !expedition.gate &&
     !voyage.away &&

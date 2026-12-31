@@ -1,8 +1,15 @@
+import { launch, soar } from "./glider.js";
 import { direction } from "../motion.js";
 import { origin, distance } from "./map.js";
 import { keeps } from "./keeps.js";
 
-export const port = { name: "Beacon Bay", id: -1, x: origin - 10, z: 2 };
+export const port = {
+  name: "Beacon Bay",
+  id: -1,
+  arrival: 2.9,
+  x: origin - 10,
+  z: 2,
+};
 export const castles = keeps.map((k, i) => ({
   ...k,
   name: [
@@ -14,6 +21,7 @@ export const castles = keeps.map((k, i) => ({
     "Cloudmill",
   ][i],
   dock: { x: k.x - 8, z: k.z + 4 },
+  launch: { x: k.x + 6.6, z: k.z + 6.6 },
   prize: { x: k.x, z: k.z - 2 },
 }));
 export const stops = [port, ...castles];
@@ -49,6 +57,7 @@ function walk(p, c) {
 export function makeFlights(p, cart, pay, sound, save, face) {
   let here = port,
     ride,
+    glide,
     restored,
     stamps = 0,
     alt = 0,
@@ -86,6 +95,9 @@ export function makeFlights(p, cart, pay, sound, save, face) {
     get up() {
       return here !== port || !!ride;
     },
+    get glide() {
+      return glide;
+    },
     get moving() {
       return !!ride;
     },
@@ -109,7 +121,7 @@ export function makeFlights(p, cart, pay, sound, save, face) {
       menu = false;
     },
     snapshot() {
-      return { stamps, station: here.id, transit: !!ride };
+      return { stamps, station: here.id, transit: !!ride || !!glide };
     },
     restore(data) {
       stamps = Number.isInteger(data?.stamps) ? data.stamps & 63 : 0;
@@ -121,7 +133,7 @@ export function makeFlights(p, cart, pay, sound, save, face) {
       restored = null;
     },
     leave() {
-      ride = restored = action = null;
+      ride = restored = action = glide = null;
       here = port;
       alt = 0;
       menu = false;
@@ -129,6 +141,12 @@ export function makeFlights(p, cart, pay, sound, save, face) {
     guide() {
       action = null;
       const pad = dock(here);
+      if (glide)
+        return {
+          target: { x: p.x + sin(heading) * 5, z: p.z + cos(heading) * 5 },
+          name: "Gliding · " + Math.ceil(alt) + " m",
+          label: "↔ Turn   ↑ Dive   ↓ Slow",
+        };
       if (ride)
         return {
           target: ride.b,
@@ -145,6 +163,15 @@ export function makeFlights(p, cart, pay, sound, save, face) {
         };
       }
       if (here === port) return;
+      if (distance(p, here.launch) < 2.95) {
+        action = "launch";
+        return {
+          target: here.launch,
+          name: here.name,
+          label: "Launch the hang glider",
+          near: true,
+        };
+      }
       const fresh = !(stamps & (1 << here.id));
       if (fresh && distance(p, here.prize) < 2.55) {
         action = "claim";
@@ -156,13 +183,20 @@ export function makeFlights(p, cart, pay, sound, save, face) {
         };
       }
       return {
-        target: fresh ? here.prize : pad,
+        target: fresh ? here.prize : here.launch,
         name: here.name,
-        label: fresh ? "Find the sky star" : "Return to the balloon",
+        label: fresh ? "Find the sky star" : "Glide down or ride the balloon",
       };
     },
     use() {
       if (action === "board") menu = true;
+      if (action === "launch") {
+        glide = launch(p, here, alt);
+        heading = glide.heading;
+        face({ x: p.x + 10, z: p.z + 10 });
+        sound.play("road-on");
+        save();
+      }
       if (action === "claim" && here !== port && !(stamps & (1 << here.id))) {
         stamps |= 1 << here.id;
         pay(50);
@@ -172,7 +206,18 @@ export function makeFlights(p, cart, pay, sound, save, face) {
       action = null;
     },
     advance(dt, time, x, z, yaw, state) {
-      if (ride) {
+      if (glide) {
+        soar(glide, p, dt, x, -z);
+        alt = glide.alt;
+        heading = glide.heading;
+        if (!alt) {
+          glide = null;
+          here = port;
+          state.landing = 1;
+          sound.play("road-off");
+          save();
+        }
+      } else if (ride) {
         const { a, b, to, duration } = ride;
         ride.t = Math.min(1, ride.t + dt / duration);
         const t = ride.t,

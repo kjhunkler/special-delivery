@@ -1,3 +1,4 @@
+import { hangar } from "./glider.js";
 import * as T from "three";
 import { group, box, cone, rock, bake, piece } from "../model.js";
 import { dock, port, castles, height } from "./flights.js";
@@ -95,6 +96,7 @@ function star(o) {
   bake(o).material = new T.MeshBasicMaterial({ vertexColors: true });
 }
 export function airfield(root) {
+  const wing = hangar(root);
   const { o, flame } = balloon(root);
   const stars = castles.map((c) => {
     const obj = group(root, c.prize.x, 0, c.prize.z);
@@ -107,6 +109,7 @@ export function airfield(root) {
   cone(pad, blue, 0, 0.105, 0, 1.88, 0.04, 1, 16);
   bake(pad);
   return (p, time, f) => {
+    wing(p, f);
     const c = f.here,
       at = f.moving ? p : dock(c);
     o.position.set(at.x, f.moving ? f.alt : height(c, time) + 0.12, at.z);
