@@ -1,3 +1,4 @@
+import { airfield } from "./balloon.js";
 import { keeps, buildKeeps } from "./keeps.js";
 import * as T from "three";
 import { group, box, rock, cone, piece, bake, visibleGroup } from "../model.js";
@@ -53,25 +54,62 @@ function skyGarden(root, k) {
   const island = group(root, k.x, 23, k.z);
   const color = towns[k.id + 1].color;
   cone(island, 0x62537e, 0, -4, 0, 1.6, 9, 6.4, 9);
-  cone(island, 0x609f62, 0, 0.65, 0, 10.8, 0.97, 0.97, 9);
+  cone(island, 0x609f62, 0, 0.65, 0, 14.6, 0.97, 0.97, 24);
   for (let i = 0; i < 9; i++) {
     const a = i * 0.698,
-      r = 7.6;
+      r = 12.1;
     rock(
       island,
       0x80668d,
       r * sin(a),
-      -1,
+      -2.8,
       r * cos(a),
       2.8,
       3 + 1.4 * cos(i),
       2.8,
     );
-    if (i % 3 === 0)
-      tower(island, 5.7 * sin(a), 5.7 * cos(a), 5 + (k.id % 3), color);
-    else rock(island, 0x54875d, r * sin(a), 1, r * cos(a), 2.4, 2.6, 2.4);
+    if (i % 3)
+      rock(island, 0x54875d, 13.8 * sin(a), 1, 13.8 * cos(a), 1.1, 1.2, 1.1);
   }
-  tower(island, 0, 0, 11, color);
+  tower(island, 0, -7, 11, color);
+  for (const side of [-1, 1]) {
+    tower(island, 7 * side, -4, 6 + (k.id % 3), color);
+    for (let j = 0; j < 2; j++) {
+      const x = 7 * side + (j - 0.5) * 1.25;
+      box(island, ink, x, 4, -2.24, 0.64, 1.98, 0.26);
+      box(island, gold, x, 4, -2.09, 0.44, 1.72, 0.07);
+    }
+    box(island, color, side * 3.65, 3.35, -4.39, 1.53, 2.54, 0.16).rotation.y =
+      -side * 0.4;
+    piece(island, gem, gold, side * 3.65, 3.48, -4.2, 0.48, 0.75, 0.24);
+    for (let j = 0; j < 20; j++) {
+      const a = j * 0.088;
+      const x = 12.7 * side * cos(a),
+        z = 12.7 * sin(a);
+      rock(island, 0x1c8857, x, 1.39, z, 0.62, 0.32, 0.71);
+      rock(island, j % 3 ? gold : cream, x, 1.71, z, 0.24, 0.21, 0.23);
+    }
+
+    box(island, cream, 3.5 * side, 2.7, -5.6, 6, 4.1, 1.4).rotation.y =
+      -0.4 * side;
+    for (let i = 0; i < 5; i++)
+      box(
+        island,
+        color,
+        (2 + i) * side,
+        4.92,
+        -6.25 + i * 0.44,
+        0.64,
+        0.84,
+        1.4,
+      );
+  }
+  cone(island, cream, 0, 1.14, 1, 5, 0.05, 1, 24);
+  cone(island, color, 0, 1.18, 1, 4.6, 0.05, 1, 24);
+  cone(island, cream, 0, 1.21, 1, 4.33, 0.05, 1, 24);
+  cone(island, wood, -8, 1.14, 4, 2.4, 0.11, 1, 16);
+  box(island, wood, 0, 2.62, -4.76, 2.1, 3.03, 0.3);
+  box(island, gold, 0, 2.4, -4.59, 0.2, 0.18, 0.12);
   for (let i = 0; i < 5; i++) {
     const h = 8 + 2 * sin(i);
     box(
@@ -79,7 +117,7 @@ function skyGarden(root, k) {
       i % 2 ? 0x73eaff : 0x47bfe7,
       -1 + i * 0.52,
       1.3 - h * 0.5,
-      10.35,
+      14.15,
       0.56,
       h,
       0.67,
@@ -92,7 +130,7 @@ function skyGarden(root, k) {
     bake(o).material = glow;
     return o;
   });
-  const spray = group(island, 0, 0, 10.35);
+  const spray = group(island, 0, 0, 14.15);
   for (let i = 0; i < 11; i++)
     rock(spray, 0xbbfaff, sin(i * 7) * 1.5, -6 - i * 0.48, 0, 0.22, 0.46, 0.24);
   bake(spray, { cast: false });
@@ -324,6 +362,7 @@ export function makeLand(scene) {
     bake(o);
     return [q, o, sign(root, q.bulk)];
   });
+  const fly = airfield(root);
   const gardens = keeps.map((k) => skyGarden(root, k));
   const ruins = buildKeeps(root);
   const ships = towns.map((t) => dirigible(root, t.color));
@@ -332,7 +371,8 @@ export function makeLand(scene) {
   return {
     root,
     sky: 0x88d6ff,
-    update(p, time, mail, target, forts, yaw) {
+    update(p, time, mail, target, forts, yaw, flights) {
+      fly(p, time, flights);
       for (const hover of gardens) hover(time, forts.seals);
       for (const show of ruins) show(p, time, forts);
       door.vortex.rotation.z = time;
@@ -373,8 +413,12 @@ export function makeLand(scene) {
         s.position.set(q.x, 3.12 + 0.14 * sin(time * 3), q.z);
         s.rotation.y = o.rotation.y;
       }
-      star.visible = !forts.active;
-      star.position.set(target.x, 4.62 + 0.22 * sin(time * 3), target.z);
+      star.visible = !forts.active && !flights.moving;
+      star.position.set(
+        target.x,
+        flights.alt + 4.62 + 0.22 * sin(time * 3),
+        target.z,
+      );
       star.rotation.y = time * 2;
     },
   };

@@ -61,6 +61,7 @@ export function save() {
         voyage: voyage?.journey.snapshot(),
         reach: voyage?.mail?.snapshot(),
         keeps: voyage?.forts?.snapshot(),
+        flights: voyage?.flights?.snapshot(),
         gear: gear ? [...gear] : [],
         keepsakes: collection?.snapshot(),
       }),
@@ -148,6 +149,7 @@ export async function start(
   if (voyage?.journey.built) {
     voyage.mail?.restore(local?.reach);
     voyage.forts?.restore(local?.keeps);
+    voyage.flights?.restore(local?.flights);
   }
   player = p;
   account.disabled = false;

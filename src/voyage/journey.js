@@ -1,3 +1,4 @@
+import { makeFlights, makeTimetable, port } from "../reach/flights.js";
 import { makeKeeps } from "../reach/keeps.js";
 import { makeAtlas } from "../reach/atlas.js";
 import { makeLand } from "../reach/land.js";
@@ -27,6 +28,8 @@ export function makeVoyage(
   let land;
   const army = combat.reserveTrial(15);
   const forts = makeKeeps(army, p, sound, pay, save);
+  const flights = makeFlights(p, cart, pay, sound, save, face);
+  const timetable = makeTimetable(flights);
   const atlas = makeAtlas(mail, p, forts);
   const lands = new Map();
   const home = streetStep(castle);
@@ -61,7 +64,10 @@ export function makeVoyage(
     army.clear();
     forts.reset();
     art.root.visible = false;
-    if (journey.built) mail.leave();
+    if (journey.built) {
+      flights.leave();
+      mail.leave();
+    }
     journey.leave();
     near = false;
     relocate(null, castle);
@@ -80,6 +86,7 @@ export function makeVoyage(
       art = land;
       land.root.visible = true;
       relocate(mail.enter(), { name: "The Sunlit Reach" });
+      flights.enter();
       save();
       return;
     }
@@ -107,6 +114,11 @@ export function makeVoyage(
     if (!near) return;
     if (!journey.away) return start();
     if (journey.built) {
+      if (flights.action) {
+        near = false;
+        flights.use();
+        return;
+      }
       const result = mail.use();
       near = false;
       if (result === "leave") return leave();
@@ -157,7 +169,8 @@ export function makeVoyage(
     const away = journey.away,
       inCastle = visit?.door.id === "castle";
     if (away && !art) return; // The save can load before the account finishes connecting.
-    atlas(!!mail.home);
+    timetable();
+    atlas(!!mail.home && !flights.up && !flights.menu);
     back.hidden = !away;
     panel.hidden =
       !journey.ready() ||
@@ -193,13 +206,25 @@ export function makeVoyage(
             ? "Resume · " + journey.chapter.name
             : "Take the royal delivery";
     } else if (journey.built) {
-      ({ name, label, near, target } = mail.guide());
-      const fight = forts.update(dt);
+      const guide = flights.guide() ?? mail.guide();
+      ({ name, label, target, near = false } = guide);
+      if (
+        !flights.up &&
+        !mail.job &&
+        !mail.pin &&
+        !near &&
+        distance(p, port) < distance(p, target)
+      ) {
+        name = "Sky ferry";
+        label = "Board at Beacon Bay";
+        target = port;
+      }
+      const fight = !flights.up && forts.update(dt);
       if (fight) {
         ({ name, label, target } = fight);
         near = false;
       }
-      land.update(p, time, mail, target, forts, yaw);
+      land.update(p, time, mail, target, forts, yaw, flights);
     } else {
       const c = journey.chapter;
       journey.heading = facing;
@@ -235,6 +260,7 @@ export function makeVoyage(
     start,
     journey,
     mail,
+    flights,
     forts,
     get reach() {
       return !!mail.home;

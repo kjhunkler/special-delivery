@@ -165,3 +165,8 @@ The production build and all 197 tests passed. The full route test verifies ever
 Six optional strongholds between the roads each spawn 8–13 skeletons and a crowned hammer boss. Skeleton runners sprint, guards block, slingers fire twin stones and the Bone King calls down a cross of falling rocks. Winning pays 125–250 coins, turns the hanging garden crystal gold, and starts a 90-second cooldown while away from that stronghold in the Reach. The first full set pays another 500 coins. Select a skull or town on the map, then tap the compass to face it.
 
 Production build and 201 tests passed, including defeating every garrison, confusion, cooldowns, saved victories, repeat bounties and waypoint priority after a delivery. Chromium touch emulation showed the map and fights in landscape and portrait. An offline guest reload restored a parcel, paid the delivery, selected a skull while beside the merchant, accepted simultaneous touches and returned to the castle after freeze/resume and rotation. Next check physical iPad frame pacing and signed-in restore.
+
+## Floating castles
+
+1. Open all six sky gardens as walkable courtyards. Board the striped balloon left of the Beacon Bay portal, choose any castle and fly between them. Each star pays 50 coins once. Reloading during a crossing restores the departure dock. The production build and 203 tests passed, including a full circuit, repeat visit, saved flights and cart restrictions. Chromium touch emulation showed boarding, destination choice, flight and a courtyard star pickup.
+2. Add a hang glider launch from each castle, steering and a safe return to ground play. Verify offline guest reload, touch steering, rotation and background/resume. Physical iPad and signed-in testing remain separate.

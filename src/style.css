@@ -749,3 +749,66 @@ body.sailing #pad button:not(#bag) {
     top: max(150px, calc(env(safe-area-inset-top) + 136px));
   }
 }
+#flights:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #1020378c;
+  display: grid;
+  place-items: center;
+}
+#flights section {
+  background: #122e46;
+  border: 2px solid #ffda89;
+  border-radius: 24px;
+  padding: 12px;
+  width: min(94vw, 490px);
+  font-size: clamp(12px, 3.4vmin, 16px);
+}
+#flights header,
+#flights section button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#flights header {
+  padding: 0 4px 9px 10px;
+  font-size: 1.3em;
+}
+#flights header button {
+  width: 36px;
+  height: 36px;
+  justify-content: center;
+}
+#flights section div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+#flights div button {
+  border-radius: 13px;
+  padding: 6px;
+  border: 1px solid #5496ac;
+  background: #235372;
+  gap: 4px;
+}
+#flights div button:first-child {
+  grid-column: 1/-1;
+}
+#flights div button:disabled {
+  opacity: 0.47;
+}
+#flights div button:active {
+  background: #0c8987;
+}
+#flights svg {
+  width: clamp(25px, 8vmin, 40px);
+}
+#flights i {
+  font-style: normal;
+  color: #ffcc55;
+}
+body.skywalk #pad :is(#jump, #roll),
+body.skywalk #attack:not([data-mode]) {
+  display: none;
+}

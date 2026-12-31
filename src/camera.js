@@ -34,6 +34,7 @@ export function followCamera(camera, view = views.outdoor, heading = 0) {
   let x,
     z,
     rise = 0,
+    ferryView = 0,
     distance = view.distance;
   // In a fight: how far drawn back, the lean toward the foe, how long the
   // player's own dragging has priority, and the shake of a heavy blow.
@@ -77,7 +78,7 @@ export function followCamera(camera, view = views.outdoor, heading = 0) {
       targetYaw = yaw + Math.atan2(Math.sin(delta), Math.cos(delta));
       targetPitch = view.pitch;
     },
-    update(p, dt, elevation = 0, pull = 0) {
+    update(p, dt, elevation = 0, pull = 0, ferry = 0) {
       const follow = (a, b, rate) => MathUtils.damp(a, b, rate, dt);
       // Snap on restore, never pan from the centre to a distant checkpoint.
       if (x === undefined || Math.hypot(x - p.x, z - p.z) > 2) {
@@ -89,11 +90,17 @@ export function followCamera(camera, view = views.outdoor, heading = 0) {
       x = follow(x, p.x, 17);
       z = follow(z, p.z, 17);
       rise = follow(rise, elevation + p.y * 0.36, 8);
-      pitch = follow(pitch, targetPitch + 0.093 * pull + 0.085 * engaged, 13);
+      ferryView = follow(ferryView, ferry, 5);
+      pitch = follow(
+        pitch,
+        targetPitch + 0.5 * ferryView + 0.093 * pull + 0.085 * engaged,
+        13,
+      );
       yaw = follow(yaw, targetYaw, 23);
       distance = follow(
         distance,
-        (camera.aspect < 1 ? view.portrait : view.distance) +
+        20 * ferryView +
+          (camera.aspect < 1 ? view.portrait : view.distance) +
           0.83 * pull +
           1.35 * engaged,
         9,
@@ -113,7 +120,11 @@ export function followCamera(camera, view = views.outdoor, heading = 0) {
       // Skim over a slope behind the courier instead of dipping into it.
       const { position } = camera;
       position.y = Math.max(position.y, ground(position.x, position.z) + 0.7);
-      camera.lookAt(cx, view.focus + rise - 0.37 * pull + cy, cz);
+      camera.lookAt(
+        cx,
+        view.focus + 4 * ferryView + rise - 0.37 * pull + cy,
+        cz,
+      );
     },
   };
 }

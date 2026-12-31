@@ -507,7 +507,12 @@ function discoverItem() {
   save();
 }
 function use(mode) {
-  if (voyage.sea) return;
+  if (
+    voyage.sea ||
+    voyage.flights.menu ||
+    (voyage.flights.up && mode !== "discover")
+  )
+    return;
   if (mode === "attack" || mode === "pickup" || mode === "drop") {
     // Swinging beside someone with a parcel usually means the satchel is full.
     if (mode === "attack" && fullBeside()) {
@@ -546,7 +551,7 @@ function strike() {
 // Holding the sword without dragging aims at the nearest goblin, or the
 // way the courier is walking.
 function holdAim() {
-  if (voyage.sea) return;
+  if (voyage.sea || voyage.flights.up || voyage.flights.menu) return;
   const foe = !inside && combat.target;
   if (foe) return motion.aim(Math.atan2(foe.x - p.x, foe.z - p.z));
   const [x, z] = direction(
@@ -672,7 +677,12 @@ function action(type) {
     sound.play("open");
     return;
   }
-  if (voyage.sea) return;
+  if (
+    voyage.sea ||
+    (voyage.flights.up && type !== "attack") ||
+    voyage.flights.menu
+  )
+    return;
   if (type === "attack") use(primary());
   else motion.action(type);
 }
@@ -697,7 +707,8 @@ window.onpointerdown = (e) => {
   sound.unlock();
   if (
     dialog.open ||
-    e.target.closest("#voyage,#homeward,#reachMap,#reachAtlas")
+    voyage.flights.menu ||
+    e.target.closest("#voyage,#homeward,#reachMap,#reachAtlas,#flights")
   )
     return;
   const x = e.clientX,
@@ -778,6 +789,10 @@ window.onpointerup = window.onpointercancel = (e) => {
 };
 onkeydown = (e) => {
   sound.unlock();
+  if (voyage.flights.menu) {
+    if (e.code === "Escape") voyage.flights.close();
+    return;
+  }
   if (dialog.open || e.repeat) return;
   keys.add(e.code);
   const type = {
@@ -835,12 +850,14 @@ function frame(t) {
   if (voyage.away)
     outside.pace = voyage.reach ? voyage.mail.pace : voyage.sea ? 2.75 : 1.28;
   const swing = motion.state.swing;
-  motion.advance(
-    dt,
-    dx + keys.has("KeyD") - keys.has("KeyA"),
-    dy + keys.has("KeyS") - keys.has("KeyW"),
-    orbit.yaw,
-  );
+  const flights = voyage.flights;
+  const x = dx + keys.has("KeyD") - keys.has("KeyA"),
+    z = dy + keys.has("KeyS") - keys.has("KeyW");
+  if (flights.up) {
+    motion.stop(flights.heading);
+    motion.state.time += dt;
+    flights.advance(dt, motion.state.time, x, z, orbit.yaw, motion.state);
+  } else if (!flights.menu) motion.advance(dt, x, z, orbit.yaw);
   fire(
     visit?.scene ?? (inside ? room.scene : scene),
     position,
@@ -880,9 +897,11 @@ function frame(t) {
       if (!expedition.gate) caravan.advance(dt, p, cart, motion.state);
       expedition.update(dt, p, motion.state.time);
     }
-    combat.advance(dt, p, motion.state, cart);
-    purse.advance(dt, p, clearVillage, !combat.target);
-    react.update();
+    if (!flights.up) {
+      combat.advance(dt, p, motion.state, cart);
+      purse.advance(dt, p, clearVillage, !combat.target);
+      react.update();
+    }
   }
   voyage.update(
     dt,
@@ -894,9 +913,10 @@ function frame(t) {
     orbit.yaw,
     motion.state.facing,
   );
-  document.body.classList.toggle("sailing", !!voyage.sea);
+  document.body.classList.toggle("sailing", !!voyage.sea || flights.moving);
+  document.body.classList.toggle("skywalk", flights.up);
   $("#jump").disabled = $("#roll").disabled = cart.held || !!voyage.sea;
-  const elevation = ground(position.x, position.z);
+  const elevation = ground(position.x, position.z) + flights.alt;
   rig.hero.position.set(
     position.x,
     elevation +
@@ -905,7 +925,13 @@ function frame(t) {
     position.z,
   );
   orbit.assist(position, fighting() ? combat.target : null, real);
-  orbit.update(position, real, elevation, inside ? 0 : cart.lift);
+  orbit.update(
+    position,
+    real,
+    elevation,
+    inside ? 0 : cart.lift,
+    flights.moving ? 1 : 0,
+  );
   discoveries.update(dt, position, camera, visit, inside);
   updatePrimary();
   showSeals();
@@ -953,8 +979,8 @@ function frame(t) {
   )
     errand.update(dt, inside, position, camera, cart, visit);
   else $("#guide").hidden = true;
-  rig.root.visible = inside || !combat.invisible;
-  cloak.visible = !inside && combat.invisible;
+  rig.root.visible = inside || flights.up || !combat.invisible;
+  cloak.visible = !inside && !flights.up && combat.invisible;
   lightning.visible = gear.has("sword");
   staff.visible = gear.has("staff");
   effects(motion.state, dt);
