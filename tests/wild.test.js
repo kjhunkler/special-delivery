@@ -1,3 +1,6 @@
+import { trees } from "../src/forest/woods.js";
+import { fits } from "../src/cart.js";
+import { veins, mineX } from "../src/wild/mine.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Scene, Vector3 } from "three";
@@ -43,7 +46,7 @@ function world(t) {
   t.after(() => (globalThis.document = doc));
   const elements = {};
   globalThis.document = {
-    createElement: () => ({}),
+    createElement: () => ({ firstChild: { style: {} } }),
     querySelector: () => ({}),
     body: {
       append(...nodes) {
@@ -53,7 +56,14 @@ function world(t) {
   };
   const scene = new Scene(),
     p = new Vector3(dock.x, 0, dock.z),
-    cart = { x: 0, z: 0 };
+    cart = {
+      x: 0,
+      z: 0,
+      place(x, z, yaw) {
+        Object.assign(this, { x, z, yaw });
+      },
+      avoid() {},
+    };
   const combat = makeCombat({
     gear: new Set(["staff"]),
     clear: clearVillage,
@@ -82,7 +92,9 @@ function world(t) {
   };
   const defeat = (breed) => {
     let foes = combat.goblins.filter(
-      (g) => g.breed === breed && g.act !== "gone",
+      (g) =>
+        (typeof breed === "function" ? breed(g) : g.breed === breed) &&
+        g.act !== "gone",
     );
     assert.ok(foes.length);
     for (const g of foes) {
@@ -135,4 +147,120 @@ test("Sail, defeat the crab patrol and king, open each chest once and sail back"
   wild.press();
   assert.ok(!wild.away);
   assert.equal(p.x, dock.x);
+});
+test("Break all five veins, fight cave spiders and golems, claim one bonus and leave", (t) => {
+  const { wild, tick, defeat, p, coins, combat } = world(t);
+  wild.update(0.05, 0, true, { door: { id: "grotto" } }, {}, { z: -1.5 });
+  wild.press();
+  assert.equal(p.x, mineX);
+  let count = 0;
+  for (const [x, z] of veins) {
+    p.set(mineX + x, 0, z);
+    tick(10);
+    tick();
+    wild.press();
+    assert.ok(
+      combat.goblins.some(
+        (g) => g.x > 6200 && g.breed === "spider" && g.act !== "gone",
+      ),
+    );
+    assert.ok(
+      combat.goblins.some(
+        (g) => g.x > 6200 && g.kind === "roller" && g.act !== "gone",
+      ),
+    );
+    tick(10);
+    tick();
+    wild.press();
+    count += defeat((g) => g.x > 6200);
+  }
+  tick(12);
+  assert.equal(count, 23);
+  assert.equal(coins(), 295);
+  p.set(mineX, 0, 20);
+  tick();
+  wild.press();
+  assert.ok(!wild.away);
+  assert.equal(p.z, 69.1);
+});
+test("Saving four beds and defeating the raiders earns a bonus, then crops regrow", (t) => {
+  const { wild, tick, defeat, p, coins, elements } = world(t);
+  for (const x of [81.25, 85.75])
+    for (const z of [5, 9]) {
+      p.set(x, 0, z);
+      tick(10);
+      wild.press();
+    }
+  assert.equal(coins(), 0);
+  assert.equal(defeat("raider"), 4);
+  assert.equal(coins(), 80);
+  p.set(81.25, 0, 5);
+  tick();
+  assert.ok(elements.workAction.hidden);
+  tick(1102);
+  assert.ok(!elements.workAction.hidden);
+});
+test("Goblins left alone can ruin unpicked beds", (t) => {
+  const { wild, tick, defeat, p, coins, combat, cart } = world(t);
+  p.set(81.25, 0, 5);
+  tick();
+  wild.press();
+  tick();
+  p.set(76, 0, 14);
+  for (let i = 0; i < 360; i++) {
+    combat.advance(0.05, p, { swing: 0, facing: 0 }, cart);
+    tick();
+  }
+  defeat("raider");
+  assert.equal(coins(), 12);
+});
+test("Chop, split, call an empty cart and sell the saved load to Bram once", (t) => {
+  const { wild, tick, cart, p, elements } = world(t);
+  p.set(-51, 0, -7);
+  for (let i = 0; i < 5; i++) {
+    tick();
+    wild.press();
+    tick(22);
+  }
+  assert.equal(wild.snapshot().timber.splits, 4);
+  assert.match(elements.workAction.textContent, /Call cart/);
+  wild.press();
+  tick();
+  assert.match(elements.workAction.textContent, /Load/);
+  wild.press();
+  tick();
+  assert.equal(cart.firewood, 6);
+  const fresh = world(t);
+  fresh.wild.restore(wild.snapshot());
+  fresh.p.set(-77, 0, -28);
+  fresh.tick();
+  fresh.wild.press();
+  assert.equal(fresh.coins(), 0);
+  fresh.cart.place(-76, -28, 0);
+  fresh.tick();
+  fresh.wild.press();
+  fresh.tick();
+  fresh.wild.press();
+  assert.equal(fresh.coins(), 87);
+  assert.equal(fresh.cart.firewood, 0);
+});
+test("From a distant pine, follow the split logs to a reachable parking spot", (t) => {
+  const { wild, cart, p, tick, elements } = world(t);
+  const pines = trees.filter((o) => o.kind === "pine");
+  const tree = pines.reduce((a, b) => (b.x < a.x ? b : a));
+  wild.restore({ timber: { index: pines.indexOf(tree), chops: 5, splits: 4 } });
+  p.set(tree.x + 0.9, 0, tree.z);
+  tick();
+  assert.match(elements.workAction.textContent, /Call cart/);
+  wild.press();
+  tick();
+  assert.ok(fits(cart.x, cart.z, cart.yaw));
+  assert.equal(wild.goal.cart, cart);
+  p.set(cart.x + 1.3, 0, cart.z);
+  tick();
+  wild.press();
+  assert.equal(cart.firewood, 6);
+  assert.ok(tree.felled);
+  tick(910);
+  assert.ok(!tree.felled);
 });

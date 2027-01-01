@@ -351,9 +351,10 @@ function cutaway(mesh, items, test) {
   return (p, camera) => {
     items.forEach((item, i) => {
       const near =
-        Math.abs(item.x - p.x) < 16 &&
-        Math.abs(item.z - p.z) < 16 &&
-        test(item, p, camera);
+        item.felled ||
+        (Math.abs(item.x - p.x) < 16 &&
+          Math.abs(item.z - p.z) < 16 &&
+          test(item, p, camera));
       if (near === hidden[i]) return;
       hidden[i] = near;
       mesh.getMatrixAt(i, matrix);

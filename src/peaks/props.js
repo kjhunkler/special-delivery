@@ -540,13 +540,25 @@ export function falls(o) {
     );
     rock(o, cream, s * 1.9, 3.1, 0.15, 0.9, 0.35, 0.7);
     rock(o, turf, s * 1.9, 8.5, -0.6, 0.85, 0.25, 0.8);
-    clump(o, rust, s * 1.5, 0.15, 0.75, 0.55, 0.55, 0.5);
+    for (let j = 0; j < 3; j++) {
+      const tip = rock(
+        o,
+        [0x67ffff, 0xbd81ff, 0x5bbbea][j],
+        s * (1.25 + j * 0.3),
+        0.4,
+        0.67,
+        0.23,
+        j === 1 ? 1.15 : 0.66,
+        0.27,
+      );
+      tip.rotation.z = s * (1 - j) * 0.33;
+    }
   }
   box(o, 0x8a5f52, 0, drop / 2 - 1, -1, 2.6, drop + 1.6, 1.1);
-  box(o, 0x5cbdf0, 0, drop / 2 - 0.4, -0.4, 1.5, drop + 0.8, 0.12);
-  box(o, 0x86d3f5, 0, drop, -0.7, 1.6, 0.16, 0.8);
-  for (let i = 0; i < 4; i++)
-    clump(o, 0xf4fdff, (i - 1.5) * 0.42, 0.12, 0.05, 0.36, 0.3, 0.35);
+  box(o, 0x5cbdf0, 0, drop / 2 - 0.4, -0.29, 2.64, drop + 0.8, 0.12);
+  box(o, 0x86d3f5, 0, drop, -0.6, 2.76, 0.16, 0.8);
+  for (let i = 0; i < 7; i++)
+    clump(o, 0xf4fdff, (i - 3) * 0.42, 0.12, 0.05, 0.36, 0.3, 0.35);
 }
 
 export function pool(o, { r }) {

@@ -393,7 +393,7 @@ export function makeTroop(scene, foes) {
     euler = new T.Euler();
 
   function build(g, i) {
-    if (g.breed === "crab") return critter(scene, g);
+    if (g.breed === "crab" || g.breed === "spider") return critter(scene, g);
     const shade = 0.94 + ((i * 0.37) % 1) * 0.12,
       warm = 0.95 + ((i * 0.61) % 1) * 0.1;
     const stone = golem(g.kind);

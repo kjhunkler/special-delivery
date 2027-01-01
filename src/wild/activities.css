@@ -114,3 +114,35 @@ dialog.fishing:not(.reading) {
     top: 16%;
   }
 }
+#precision {
+  position: fixed;
+  pointer-events: none;
+  bottom: calc(max(24px, env(safe-area-inset-bottom)) + 57px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(35vw, 205px);
+  height: 16px;
+  border-radius: 12px;
+  border: 2px solid #ffe2ae;
+  background: linear-gradient(
+    to right,
+    #522639 33.5%,
+    #25d882 33.5% 66.5%,
+    #522639 66.5%
+  );
+}
+#precision i {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  background: #fffbd6;
+  width: 7px;
+  border-radius: 6px;
+  transform: translateX(-50%);
+  box-shadow: 0 1px 3px #14202a;
+}
+@media (max-width: 560px) {
+  #precision {
+    left: 31%;
+  }
+}

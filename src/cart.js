@@ -32,7 +32,7 @@ function clear(x, z, r) {
 
 // Check the axle, shafts and courier together. Turning on the spot remains
 // possible when forward movement is blocked.
-function fits(x, z, yaw) {
+export function fits(x, z, yaw) {
   const dx = drawLength * Math.sin(yaw),
     dz = drawLength * Math.cos(yaw);
   return (

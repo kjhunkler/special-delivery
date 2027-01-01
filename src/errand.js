@@ -276,7 +276,7 @@ export function makeErrand(
     }
   }
 
-  function update(dt, inside, p, camera, cart, visit) {
+  function update(dt, inside, p, camera, cart, visit, timber) {
     time += dt;
     if (inside && !visit) quill(p, time, time - took < 2.4 ? took : null);
     if (visit) {
@@ -304,6 +304,11 @@ export function makeErrand(
       goal = waiting ? desk : exit;
       name = waiting ? "seeds" : "exit";
       height = waiting ? 2.36 : 2.68;
+    } else if (timber) {
+      goal = timber.cart ?? timber.yard;
+      person = timber.person;
+      name = timber.cart ? "good-cart" : "good-wood";
+      height = timber.cart ? 2.5 : 3.4;
     } else if (chase) {
       const { hunt, giver, camp } = chase;
       name = "foe-" + hunt.foe;

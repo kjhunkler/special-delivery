@@ -683,10 +683,15 @@ function planting(land, zone) {
       );
     }
   }
-  sow(land, pumpkins, (add) => rows(pumpkinField, 1.25, 1.25, add, beside));
-  sow(land, carrots, (add) => rows(carrotField, 0.95, 0.95, add));
-  sow(land, corn, (add) => rows(cornField, 0.86, 0.8, add));
-  sow(land, wheat, (add) => rows(wheatField, 0.7, 0.72, add, beside));
+  sow(land, pumpkins, (add) =>
+    rows(pumpkinField, 1.25, 1.25, add, beside),
+  ).name = "harvest-pumpkin";
+  sow(land, carrots, (add) => rows(carrotField, 0.95, 0.95, add)).name =
+    "harvest-carrot";
+  sow(land, corn, (add) => rows(cornField, 0.86, 0.8, add)).name =
+    "harvest-corn";
+  sow(land, wheat, (add) => rows(wheatField, 0.7, 0.72, add, beside)).name =
+    "harvest-wheat";
   sow(land, wildflowers, (add) => rows(meadow, 0.86, 0.9, add, beside));
   const grass = zone(appleField.x1, appleField.z1);
   for (const { x, z } of orchard)

@@ -116,7 +116,12 @@ export function makeOrders({ random = Math.random } = {}) {
       const r = ready && near(name, ready.count > 1 ? haulReach : reach);
       if (!r || apart(p, r) >= best) continue;
       const big = ready.count > 1;
-      if (big ? load || !beside(r) : bag.length + reserved >= bagSize) continue;
+      if (
+        big
+          ? load || cart.firewood || !beside(r)
+          : bag.length + reserved >= bagSize
+      )
+        continue;
       best = apart(p, r);
       closest = { mode: big ? "load" : "collect", order: ready };
     }

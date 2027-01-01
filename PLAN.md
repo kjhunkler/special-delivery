@@ -199,6 +199,14 @@ The production build and 223 tests passed. Moving two shrines and one stall kept
 ## Regional activities
 
 1. Fish from the west bank on entering the marsh. Time the cast and hook, then reel between surges. Four fish, streak payouts and a saved length record. Take the east pier boat to Coral Key for a crab patrol, King Claw and three treasure chests. Return whenever you like. Reload at the pier with coins and gear intact.
-2. Next extend Echo Grotto, harvest fields under attack and fell, split, cart and sell firewood to Bram.
+2. Echo Grotto, field raids and the firewood route are playable as described below.
 
 Build and 225 tests passed, including full crab and treasure progression. Chromium touch emulation showed the crossing, crabs and return, a catch and offline record restoration, both orientations, simultaneous touches and freeze/resume. Physical iPad and signed-in testing remain open.
+
+### Prism Hollow, harvests and lumber
+
+- Enter the mountain waterfall and walk through Echo Grotto to the arch. Time pickaxe blows on five veins and defend against spiders and rock golems. Veins pay separately and clearing the cavern awards an extra 125 coins. Reloading returns to the falls with coins intact and resets the encounter.
+- Pick marked pumpkin, carrot, wheat and corn beds before raiders destroy them. Save all four and clear the enemies for an 80-coin harvest. The plot regrows after 55 seconds.
+- Time chops and splits at a forest pine. Call the empty cart to a nearby trail, load six logs and follow the firewood marker to Bram for 72 coins plus timing bonuses. The work in progress and cart load persist locally. Tap the activity button or press E.
+
+Production build and 230 tests passed. Tests cover 23 cavern enemies, harvest losses with live goblin attacks, regrowth, loading, saved firewood and one-time payment. Chromium touch emulation showed the grotto passage, mining, field raid, falling pine, cart call, load, route marker and a sale after loading a saved cart. Physical iPad performance and signed-in saves remain unchecked. Next playtest the five waves and crop timing on a tablet with early equipment.

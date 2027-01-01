@@ -296,6 +296,8 @@ function relocate(destination, chapter) {
   sound.play(chapter.sea ? "road-on" : "ascend");
 }
 const wild = makeActivities({
+  orders,
+  bram: () => townsfolk.find("Bram"),
   scene,
   p,
   cart,
@@ -959,7 +961,7 @@ function frame(t) {
       : quest.cross(position, inside) || (!inside && doorAt(p, true)))
   )
     crossDoor(inside ? null : doorAt(p, true));
-  wild.update(dt, motion.state.time, inside, visit, motion.state);
+  wild.update(dt, motion.state.time, inside, visit, motion.state, position);
   if (!inside) {
     if (!voyage.away && !wild.away) {
       const destination = dt && expedition.travel(p, cart);
@@ -1053,7 +1055,11 @@ function frame(t) {
       wild.sky ?? voyage.sky,
     );
   }
-  cart.load = voyage.reach ? voyage.mail.load : orders.load;
+  cart.load = voyage.reach
+    ? voyage.mail.load
+    : cart.firewood
+      ? { good: "wood", count: cart.firewood }
+      : orders.load;
   const travel = Math.hypot(cart.x - cartX, cart.z - cartZ);
   cartX = cart.x;
   cartZ = cart.z;
@@ -1090,7 +1096,7 @@ function frame(t) {
     !voyage.away &&
     !(visit?.door.id === "castle" && voyage.journey.ready())
   )
-    errand.update(dt, inside, position, camera, cart, visit);
+    errand.update(dt, inside, position, camera, cart, visit, wild.goal);
   else $("#guide").hidden = true;
   rig.root.visible = inside || flights.up || !combat.invisible;
   cloak.visible = !inside && !flights.up && combat.invisible;

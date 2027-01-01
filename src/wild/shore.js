@@ -9,9 +9,10 @@ export const treasures = [
   [1, -18],
 ];
 export function clearIsland(p, r) {
-  const d = Math.hypot(p.x - island, p.z),
+  const center = p.x > 6200 ? 6400 : island;
+  const d = Math.hypot(p.x - center, p.z),
     k = Math.max(1, d / (23 - r));
-  p.x = island + (p.x - island) / k;
+  p.x = center + (p.x - center) / k;
   p.z /= k;
 }
 function boat(root, x, z) {

@@ -13,7 +13,30 @@ export function makeGrotto() {
   box(floor, 0x4aceea, 0, 0, 4.4, 2.4, 0.06, 1.6);
   bake(floor);
   const walls = [];
+  const opening = group(scene, 0, 0, -4.5);
+  for (let i = 0; i < 11; i++) {
+    const a = (i - 5) * 0.3;
+    rock(
+      opening,
+      0x8972e3,
+      1.68 * Math.sin(a),
+      3.15 * Math.cos(a),
+      0,
+      0.39,
+      0.5,
+      0.51,
+    );
+  }
+  bake(opening);
+  const shaft = new T.Mesh(
+    new T.CircleGeometry(1.48, 24),
+    new T.MeshBasicMaterial({ color: 0x391878 }),
+  );
+  shaft.position.set(0, 0, -4.47);
+  shaft.scale.y = 2;
+  scene.add(shaft);
   for (let i = 1; i < 20; i++) {
+    if (Math.abs(i - 10) < 2) continue;
     const a = (i * Math.PI) / 10,
       x = 5 * Math.sin(a),
       z = 5 * Math.cos(a);

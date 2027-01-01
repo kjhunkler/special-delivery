@@ -1,3 +1,6 @@
+import { makeTimber } from "./timber.js";
+import { makeHarvest } from "./harvest.js";
+import { makeMine } from "./mine.js";
 import { makePond } from "./pond.js";
 import { shore, pool, dock, island, treasures } from "./shore.js";
 
@@ -11,8 +14,13 @@ export function makeActivities({
   reset,
   relocate,
   pay,
+  orders,
+  bram,
   pond = makePond,
 }) {
+  const timber = makeTimber({ scene, p, cart, orders, save, sound, pay, bram });
+  const farm = makeHarvest({ scene, combat, p, cart, pay, save, sound });
+  const mine = makeMine({ scene, combat, p, relocate, sound, save, pay });
   const coast = shore(scene),
     army = combat.reserveTrial(8);
   const button = document.createElement("button"),
@@ -20,7 +28,17 @@ export function makeActivities({
   button.id = "workAction";
   note.id = "activityNote";
   button.hidden = note.hidden = true;
-  document.body.append(button, note);
+  const bar = document.createElement("div");
+  bar.id = "precision";
+  bar.innerHTML = "<i></i>";
+  bar.hidden = true;
+  function meter(phase) {
+    bar.hidden = false;
+    const fraction = 0.5 + 0.5 * Math.sin(phase);
+    bar.firstChild.style.left = 100 * fraction + "%";
+    return Math.abs(fraction - 0.5) < 0.165;
+  }
+  document.body.append(button, note, bar);
   let action,
     label,
     message,
@@ -60,10 +78,15 @@ export function makeActivities({
     label = text;
     action = fn;
   }
-  function update(dt, time, inside, visit, state) {
+  function update(dt, time, inside, visit, state, position = p) {
+    bar.hidden = true;
     coast.update(time);
     action = label = message = null;
-    if (trip) {
+    if (mine.active) message = mine.update(dt, time, near, offer, meter);
+    else if (visit?.door.id === "grotto") {
+      message = "◆  Prism Hollow beyond the arch";
+      if (position.z < -0.65) offer("⛏  Crystal cavern", mine.enter);
+    } else if (trip) {
       if (ride > 0) {
         ride = Math.max(0, ride - dt);
         coast.ferry.position.z = p.z = 25 + 35 * (ride / 3.8) ** 1.45;
@@ -130,7 +153,15 @@ export function makeActivities({
       if (near(pool.x, pool.z, 3.65)) offer("🎣  Fish", fish);
       if (near(dock.x, dock.z, 3.55)) offer("⛵  Coral Key", board);
     }
-    if (state.roll || p.y || state.lunge) action = null;
+    if (!inside && !trip && !mine.active && p.x < 450) {
+      const crops = farm.update(dt, time, near, offer);
+      const logs = timber.update(dt, time, near, offer, meter, state.facing);
+      message = crops ?? message ?? logs;
+    }
+    if (state.roll || p.y || state.lunge || state.scare > 0.7) {
+      action = null;
+      bar.hidden = true;
+    }
     if (button.textContent !== label && label) button.textContent = label;
     button.hidden = !action;
     note.hidden = !message;
@@ -149,19 +180,23 @@ export function makeActivities({
     update,
     press,
     get away() {
-      return trip;
+      return trip || mine.active;
     },
     get riding() {
       return ride > 0;
     },
     get sky() {
-      return trip ? 0x89def8 : undefined;
+      return trip ? 0x89def8 : mine.active ? 0x241a50 : undefined;
     },
     get home() {
-      return trip ? dock : null;
+      return trip ? dock : mine.home;
     },
-    snapshot: () => ({ best }),
+    get goal() {
+      return timber.goal;
+    },
+    snapshot: () => ({ best, timber: timber.snapshot() }),
     restore(s) {
+      timber.restore(s?.timber);
       best =
         Number.isInteger(s?.best) && s.best >= 0 && s.best <= 61 ? s.best : 0;
     },

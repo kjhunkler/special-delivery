@@ -315,7 +315,7 @@ function waterfall(o) {
   props.falls(o);
   bake(o);
   // Bright streaks slide down the sheet, one after the other.
-  const n = 30,
+  const n = 50,
     root = new T.Group();
   rock(root, 0xf2fcff, 0, 0, 0, 1, 1, 1);
   const { geometry, material } = bake(root);
@@ -328,9 +328,9 @@ function waterfall(o) {
     for (let i = 0; i < n; i++) {
       const t = (time * (0.42 + 0.02 * (i % 5)) + i * 0.618) % 1;
       s.position.set(
-        ((i * 0.377) % 1) * 1.36 - 0.68,
+        ((i * 0.377) % 1) * 2.6 - 1.3,
         props.drop * (1 - t * t) + 0.1,
-        -0.28 + 0.12 * t,
+        -0.18 + 0.23 * t,
       );
       s.scale.set(0.07 + 0.03 * (i % 3), 0.3 + 0.55 * t, 0.06);
       s.updateMatrix();

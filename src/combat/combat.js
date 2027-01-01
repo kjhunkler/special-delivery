@@ -209,15 +209,16 @@ export function makeCombat({
     });
     return {
       crew,
-      clear() {
+      clear(local = false) {
         for (const g of crew) {
           g.aggro = false;
           begin(g, "gone");
         }
-        shots.length = bombs.length = 0;
-        target = null;
+        if (!local) shots.length = bombs.length = 0;
+        if (!local || crew.includes(target)) target = null;
       },
       spawn(list, breed, p, replay = false, center = 500, z = 0) {
+        const field = breed === "raider";
         const large = center >= 700;
         if (large) {
           const site = sites[camp];
@@ -236,6 +237,21 @@ export function makeCombat({
             },
           });
         }
+        if (field) {
+          const site = sites[camp];
+          site.x = center;
+          site.z = z;
+          Object.assign(site.region, {
+            open: (q) => apart(q, site) < 20,
+            near: 3,
+            limits: {
+              west: center - 12,
+              east: center + 12,
+              north: z - 12,
+              south: z + 12,
+            },
+          });
+        }
         list.forEach((kind, i) => {
           const g = crew[i],
             a = (i * 2 * Math.PI) / list.length;
@@ -248,6 +264,12 @@ export function makeCombat({
             z: z - Math.cos(a) * (large ? 17 : 11),
           };
           if (apart(g.home, p) < 5) g.home = { x: center + Math.sin(a) * 6, z };
+          if (field) {
+            g.home = { x: center + Math.sin(a) * 6, z: z - Math.cos(a) * 6 };
+            clear(g.home, kinds[kind].radius);
+            g.victim = null;
+            g.robbing = false;
+          }
           rise(g);
           g.shown = undefined;
           if (g.boss) g.health *= 2;
@@ -750,7 +772,9 @@ export function makeCombat({
     const kind = kinds[g.kind],
       { pace, near } = sites[g.camp].region;
     const sprint =
-      g.breed === "bone" && g.kind === "scrapper" && apart(g, p) > 4;
+      (g.breed === "bone" || g.breed === "spider") &&
+      g.kind === "scrapper" &&
+      apart(g, p) > 4;
     const chase = () =>
       travel(g, p, dt, sprint ? pace * 1.65 : pace, () => pursue(p));
     const d = apart(g, p),
@@ -934,7 +958,7 @@ export function makeCombat({
           g.robbing =
             !!g.victim &&
             g.health === kinds[g.kind].health &&
-            d > (g.id % 2 ? 3 : 8);
+            d > (g.breed === "raider" ? 2.4 : g.id % 2 ? 3 : 8);
         if (
           think(g, g.robbing ? g.victim : p, dt, attackers, state) === "strike"
         )
@@ -967,7 +991,7 @@ export function makeCombat({
       part(cart.x, cart.z, radius + 1.05);
       if (g.victim) {
         part(g.victim.x, g.victim.z, radius + 0.44);
-        part(g.victim.axle.x, g.victim.axle.z, radius + 1);
+        if (g.victim.axle) part(g.victim.axle.x, g.victim.axle.z, radius + 1);
       }
       g.walk = damp(g.walk, g.moving, 12, dt);
       g.phase +=
