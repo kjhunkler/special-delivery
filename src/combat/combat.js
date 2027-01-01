@@ -1,3 +1,4 @@
+import { equipped, affinity } from "../gear/catalog.js";
 import { MathUtils } from "three";
 import * as forest from "../forest/trails.js";
 import * as peaks from "../peaks/trails.js";
@@ -318,7 +319,7 @@ export function makeCombat({
     };
   }
 
-  function damage(g, amount, from, heavy) {
+  function damage(g, amount, from, heavy, periodic = false) {
     if (down(g)) return false;
     notice(g);
     const kind = kinds[g.kind];
@@ -335,10 +336,10 @@ export function makeCombat({
       return false;
     }
     const broken = g.shieldUp && facing;
-    g.health -= amount;
+    g.health = Math.round((g.health - amount) * 100) / 100;
     g.flash = 1;
     g.lean = 1;
-    const weight = kind.heavy ? 0.22 : heavy ? 1.5 : 1;
+    const weight = periodic ? 0 : kind.heavy ? 0.22 : heavy ? 1.5 : 1;
     g.pushX = (dx / d) * 4.6 * weight;
     g.pushZ = (dz / d) * 4.6 * weight;
     if (g.health <= 0) {
@@ -346,6 +347,7 @@ export function makeCombat({
       say("fall", g, { coins: g.replay ? 0 : kind.coins });
       return true;
     }
+    if (periodic) return true;
     say(broken ? "break" : "hit", g, { amount, heavy });
     if (broken) {
       // Crystal takes a while to grow back.
@@ -375,25 +377,88 @@ export function makeCombat({
     return true;
   }
 
+  const fields = [];
+  let rolling = false,
+    dodge,
+    visual;
+  function cast(piece, origin) {
+    const area = {
+      x: origin.x,
+      z: origin.z,
+      piece,
+      life: piece.field,
+      tick: 0.5,
+    };
+    if (piece.field) fields.push(area);
+    visual?.(piece, area);
+    return area;
+  }
+  function pulse(piece, origin, periodic = false) {
+    for (const g of goblins) {
+      if (
+        down(g) ||
+        apart(g, origin) > piece.radius + kinds[g.kind].radius ||
+        blocked(origin.x, origin.z, g.x, g.z)
+      )
+        continue;
+      const factor = affinity(piece.element, g);
+      if (piece.power) damage(g, piece.power * factor, origin, true, periodic);
+      if (piece.stun) {
+        notice(g);
+        stun(g, piece.stun * factor);
+      }
+    }
+  }
+  function spells(dt, p, state) {
+    if (!rolling && state.roll) {
+      dodge = equipped(gear, "ring");
+      if (dodge?.id === "nova") pulse(dodge, cast(dodge, p));
+    }
+    if (rolling && !state.roll && dodge?.id === "snow")
+      pulse(dodge, cast(dodge, p));
+    rolling = !!state.roll;
+    for (let i = fields.length - 1; i >= 0; i--) {
+      const f = fields[i];
+      f.tick -= dt;
+      f.life -= dt;
+      if (apart(f, p) > 45 || f.life <= 0) {
+        fields.splice(i, 1);
+        continue;
+      }
+      if (f.tick <= 0) {
+        f.tick += 0.65;
+        pulse({ ...f.piece, power: 1, stun: 0 }, f, true);
+      }
+    }
+  }
   // Test the current blow against everyone it could reach.
   function blows(p, state) {
     const { attack, swing, hit, lunge, facing } = state;
+    const slam = attack === "slam";
+    const piece = equipped(gear, slam ? "staff" : "sword");
     let live = false,
       amount = 1,
       heavy = false;
     if (attack === "slam") {
       live = swing !== lastSwing;
       if (live) events.push({ type: "slam", x: p.x, z: p.z });
-      amount = 3;
+      amount = piece?.power ?? 3;
+      if (live && piece) cast(piece, p);
       heavy = true;
     } else if (attack === "lunge") {
       live = lunge > 0 || swing !== lastSwing;
-      amount = 2 + Math.round(2 * (state.power ?? 0));
+      amount =
+        2 +
+        Math.round(
+          ((piece?.charged ?? (piece?.power ?? 1) + 3) - 2) *
+            (state.power ?? 0),
+        );
       heavy = true;
     } else {
       live = hit > 0.14 && hit < 0.78;
       // The third swing of a combination knocks a shield aside.
-      heavy = state.combo === 2;
+      heavy = state.combo === 2 || !!piece?.breaker;
+      amount = piece?.power ?? 1;
     }
     lastSwing = swing;
     if (!live) return;
@@ -401,34 +466,42 @@ export function makeCombat({
       if (g.felt === swing || down(g)) continue;
       const { radius } = kinds[g.kind];
       const gap = apart(g, p) - radius;
-      const flame = gear.has("staff") && attack === "slam";
-      if (attack === "slam" ? gap > (flame ? staffRadius : 2.2) : gap > 1.65)
-        continue;
-      if (flame && blocked(p.x, p.z, g.x, g.z)) continue;
+      const flame = piece?.id === "staff" && slam;
+      if (slam ? gap > (piece?.radius ?? 2.2) : gap > 1.65) continue;
+      if (slam && piece && blocked(p.x, p.z, g.x, g.z)) continue;
       const off = Math.abs(wrap(Math.atan2(g.x - p.x, g.z - p.z) - facing));
       if (attack !== "slam" && gap > 0.2 && off > 1.25) continue;
       g.felt = swing;
-      damage(g, amount, p, heavy);
+      const factor = affinity(piece?.element, g);
+      const landed = damage(g, amount * factor, p, heavy);
+      if (landed && piece) visual?.(piece, g, factor);
+      if (landed && piece?.id === "rime" && state.combo === 2)
+        stun(g, 1.7 * factor);
       // Only a direct player strike (including a shield block) can pick a
       // camera subject. Ignore chain lightning, deflections and enemy fire.
       if (!down(g) && (!contact || g === target)) contact = g;
       if (flame) events.push({ type: "boom", x: g.x, z: g.z });
-      if (gear.has("sword") && attack !== "slam") {
+      let source = g;
+      for (let n = 0; n < (piece?.chain ?? 0); n++) {
         const other = goblins.find(
           (o) =>
-            o !== g &&
+            o !== source &&
             !down(o) &&
             o.felt !== swing &&
-            apart(g, o) < 4 &&
-            !blocked(g.x, g.z, o.x, o.z),
+            apart(source, o) < 4 &&
+            !blocked(source.x, source.z, o.x, o.z),
         );
-        if (other) {
-          other.felt = swing;
-          damage(other, 2, g, true);
-          events.push({ type: "bolt", x: g.x, z: g.z, to: other });
-        }
+        if (!other) break;
+        other.felt = swing;
+        const scale = affinity(piece.element, other);
+        damage(other, 2 * scale, source, true);
+        if (slam) stun(other, piece.stun * scale);
+        events.push({ type: "bolt", x: source.x, z: source.z, to: other });
+        visual?.(piece, other, scale, source);
+        source = other;
       }
-      if (attack === "slam") stun(g, 1.8);
+      if (slam && (!piece || piece.stun))
+        stun(g, (piece?.stun ?? 1.8) * factor);
     }
     for (const s of shots) {
       if (s.friendly || apart(s, p) > 2.1) continue;
@@ -770,7 +843,8 @@ export function makeCombat({
   function advance(dt, p, state, cart) {
     contact = null;
     if (dt <= 0) return;
-    veil = gear.has("ring") && state.roll ? 1.6 : Math.max(0, veil - dt);
+    spells(dt, p, state);
+    veil = dodge?.id === "ring" && state.roll ? 1.6 : Math.max(0, veil - dt);
     if (
       state.hit ||
       state.lunge ||
@@ -983,6 +1057,10 @@ export function makeCombat({
     shots,
     bombs,
     advance,
+    fields,
+    set visual(fn) {
+      visual = fn;
+    },
     get contact() {
       return contact;
     },

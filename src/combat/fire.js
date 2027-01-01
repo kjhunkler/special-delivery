@@ -1,3 +1,4 @@
+import { equipped } from "../gear/catalog.js";
 import * as T from "three";
 import { ground } from "../terrain.js";
 import { staffRadius } from "./combat.js";
@@ -52,7 +53,7 @@ export function makeFire(gear) {
     if (
       state.swing !== previousSwing &&
       state.attack === "slam" &&
-      gear.has("staff")
+      equipped(gear, "staff")?.id === "staff"
     ) {
       scene.add(flames);
       x = p.x;

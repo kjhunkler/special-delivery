@@ -18,7 +18,7 @@ const auth = new UserManager({
   automaticSilentRenew: false,
   loadUserInfo: false,
 });
-import { approach, gates } from "./frontier/map.js";
+import { approach } from "./frontier/map.js";
 let gear, expedition, voyage;
 let key = "delivery.guest",
   db,
@@ -63,6 +63,7 @@ export function save() {
         keeps: voyage?.forts?.snapshot(),
         flights: voyage?.flights?.snapshot(),
         gear: gear ? [...gear] : [],
+        equipped: gear?.selected(),
         keepsakes: collection?.snapshot(),
       }),
     );
@@ -142,8 +143,7 @@ export async function start(
   collection?.restore(local?.keepsakes);
   gear = inventory;
   expedition = trips;
-  if (gear && Array.isArray(local?.gear))
-    for (const g of gates) if (local.gear.includes(g.key)) gear.add(g.key);
+  gear?.restore(local?.gear, local?.equipped);
   voyage = journey;
   voyage?.journey.restore(local?.voyage);
   if (voyage?.journey.built) {

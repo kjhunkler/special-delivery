@@ -78,6 +78,11 @@ export function makeMotion(p, cart, clear = clearVillage) {
     pushZ = 0,
     target = null,
     pace = 1;
+  let airJump = false,
+    blade,
+    feet,
+    band,
+    duration = hitTime;
   let desired = state.facing;
   // Turn a blow toward a foe in reach, unless the stick or aim points away.
   function lockOn(range, spread) {
@@ -98,7 +103,8 @@ export function makeMotion(p, cart, clear = clearVillage) {
     state.attack = "swing";
     state.swing++;
     state.combo = chain > 0 ? (state.combo + 1) % 3 : 0;
-    hit = hitTime;
+    duration = hitTime / (blade?.rate ?? 1);
+    hit = duration;
     chain = 0.73;
     buffered = false;
   }
@@ -118,6 +124,11 @@ export function makeMotion(p, cart, clear = clearVillage) {
   return {
     state,
     // The foe that blows home in on, as { x, z, radius }.
+    set outfit(value) {
+      blade = value.sword;
+      feet = value.boots;
+      band = value.ring;
+    },
     set target(foe) {
       target = foe;
     },
@@ -217,7 +228,9 @@ export function makeMotion(p, cart, clear = clearVillage) {
         state.aiming = buffered = false;
         return;
       }
-      if (name === "jump" && p.y === 0) {
+      if (name === "jump" && (p.y === 0 || (feet?.jumps === 2 && !airJump))) {
+        airJump = p.y > 0;
+        if (airJump) state.flap = (state.flap ?? 0) + 1;
         vy = jumpSpeed;
         state.landing = 0;
         hairVelocity = -28;
@@ -237,7 +250,7 @@ export function makeMotion(p, cart, clear = clearVillage) {
         lockOn(3.2, 3.2);
       } else if (name === "attack") {
         if (hit <= 0) attack();
-        else if (hit < 0.23) buffered = true;
+        else if (hit < duration * 0.64) buffered = true;
       }
     },
     advance(dt, inputX, inputY, yaw) {
@@ -247,7 +260,10 @@ export function makeMotion(p, cart, clear = clearVillage) {
       const rooted = lunge > 0 || state.recoil > 0.3 || state.scare > 0.72;
       const [x, z] = rooted ? [0, 0] : direction(inputX, inputY, yaw);
       if (state.aiming)
-        state.charge = Math.min(1, state.charge + dt / chargeTime);
+        state.charge = Math.min(
+          1,
+          state.charge + dt / (chargeTime * (blade?.charge ?? 1)),
+        );
       const moving = Math.hypot(x, z) > 0.07;
       state.time += dt;
       if (moving || state.aiming || roll || hit || vy || lunge) greetingEnd = 0;
@@ -293,7 +309,10 @@ export function makeMotion(p, cart, clear = clearVillage) {
         const a = roll / rollTime;
         roll = Math.max(0, roll - dt);
         const b = roll / rollTime;
-        const distance = 4.15 * (a * a * (3 - 2 * a) - b * b * (3 - 2 * b));
+        const distance =
+          4.15 *
+          (band?.stride ?? 1) *
+          (a * a * (3 - 2 * a) - b * b * (3 - 2 * b));
         slide(
           distance * Math.sin(state.facing),
           distance * Math.cos(state.facing),
@@ -388,7 +407,7 @@ export function makeMotion(p, cart, clear = clearVillage) {
       hit = Math.max(0, hit - dt);
       chain = Math.max(0, chain - dt);
       if (hit === 0 && buffered) attack();
-      state.hit = hit > 0 ? 1 - hit / hitTime : 0;
+      state.hit = hit > 0 ? 1 - hit / duration : 0;
     },
   };
 }

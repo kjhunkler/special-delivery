@@ -16,7 +16,10 @@ import { makeEffects } from "./effects.js";
 import { pose } from "./pose.js";
 import { direction, makeMotion } from "./motion.js";
 import { followCamera, views } from "./camera.js";
-import { save, start } from "./save.js";
+import { Armory } from "./gear/catalog.js";
+import { makeWardrobe } from "./gear/wardrobe.js";
+import { makeMagic } from "./gear/magic.js";
+import { save as checkpoint, start } from "./save.js";
 import { ground } from "./terrain.js";
 import { makeCart, drawLength } from "./cart.js";
 import { makeHandcart } from "./handcart.js";
@@ -174,7 +177,13 @@ const insideMotion = makeMotion(lobby, null, (q) =>
   visit ? visit.clear(q) : clearRoom(q),
 );
 
-const gear = new Set();
+const gear = new Armory();
+outside.outfit = insideMotion.outfit = gear.current;
+const wardrobe = makeWardrobe(gear, sound, save);
+function save() {
+  gear.awards({ orders, quest, voyage, collection });
+  checkpoint();
+}
 const combat = makeCombat({
   gear,
   clear: clearVillage,
@@ -268,6 +277,7 @@ function relocate(destination, chapter) {
 }
 const troop = makeTroop(scene, combat.goblins);
 const fire = makeFire(gear);
+const magic = makeMagic(gear, combat, rig);
 const fx = makeCombatFx(scene, combat, purse, troop.crown);
 const react = makeReactions({
   combat,
@@ -342,6 +352,7 @@ function enlist(mode) {
   const deal = hunts.exchange(mode, p, townsfolk.find);
   if (!deal) return;
   const { hunt, paid } = deal;
+  if (paid) gear.add("iron");
   const person = townsfolk.find(hunt.from);
   motion.greet(Math.atan2(person.x - p.x, person.z - p.z));
   if (paid) {
@@ -452,7 +463,7 @@ function rideRoad() {
   const level = (boost(p) - 1) / (roadSpeed - 1);
   outside.pace =
     (1 + level * (roadSpeed - 1)) *
-    (gear.has("boots") && !cart.held ? 1.28 : 1);
+    (!cart.held ? (gear.current.boots?.speed ?? 1) : 1);
   if (level > 0.6 !== carried > 0.6)
     sound.play(level > 0.6 ? "road-on" : "road-off");
   carried = level;
@@ -673,6 +684,7 @@ function action(type) {
     reset();
     save();
     hud.refresh();
+    wardrobe.refresh();
     dialog.showModal();
     sound.play("open");
     return;
@@ -827,6 +839,8 @@ start(p, cart, quest, orders, hunts, collection, gear, expedition, voyage)
   .catch(() => ($("#status").textContent = "Playing locally"))
   .finally(() => {
     hud.refresh();
+    gear.awards({ orders, quest, voyage, collection });
+    gear.notify = wardrobe.reward;
     album.sync();
     if (voyage.away) voyage.start();
     else if (underground(p)) lookFrom(0);
@@ -852,6 +866,12 @@ function frame(t) {
   motion.target = inside ? null : combat.target;
   if (voyage.away)
     outside.pace = voyage.reach ? voyage.mail.pace : voyage.sea ? 2.75 : 1.28;
+  if (voyage.away && !cart.held && !voyage.sea)
+    outside.pace =
+      ((voyage.reach ? voyage.mail.pace : 1.28) *
+        (gear.current.boots?.speed ?? 1)) /
+      1.28;
+  motion.outfit = gear.current;
   const swing = motion.state.swing;
   const flights = voyage.flights;
   const x = dx + keys.has("KeyD") - keys.has("KeyA"),
@@ -1005,9 +1025,13 @@ function frame(t) {
   else $("#guide").hidden = true;
   rig.root.visible = inside || flights.up || !combat.invisible;
   cloak.visible = !inside && !flights.up && combat.invisible;
-  lightning.visible = gear.has("sword");
-  staff.visible = gear.has("staff");
-  effects(motion.state, dt);
+  const { sword, staff: wandGear } = gear.current;
+  lightning.visible = !!sword;
+  staff.visible = !!wandGear;
+  if (sword) lightning.material.color.set(sword.color);
+  if (wandGear) flame.material.color.set(wandGear.color);
+  magic(visit?.scene ?? (inside ? room.scene : scene), motion.state, dt);
+  effects(motion.state, dt, sword);
   renderer.render(visit?.scene ?? (inside ? room.scene : scene), camera);
 }
 renderer.setAnimationLoop(frame);

@@ -182,3 +182,10 @@ The production build and 205 tests passed. All six ramps landed back in the regi
 On foot, ease the view ahead after a sustained run. Limit diagonal correction to about 14 degrees and preserve the held course. Acquire camera focus only on direct contact with a living foe. Release on retreat, passing, rolling, losing the foe or 2.4 seconds without another hit. Manual camera drags and compass turns take priority for 1.4 seconds.
 
 The production build and all 210 tests passed, including held course at 20, 60 and 120 fps, sword contact, disengagement and manual override. Chromium touch emulation on the offline guest build showed straight diagonal travel, simultaneous movement and camera drag, rotation and freeze/resume. Next check the delay and turn rate on a physical iPad. Signed-in play remains unchecked.
+
+## Equipment collection
+
+1. A four-slot backpack with original art, swipes, arrows and individual selections. Sixteen items including the original trial drops, quest prizes, secret finds, sky stars, forts and regional album milestones. Only the original four relics unlock the voyage. Combat now uses the selected pieces for swing rate, charge, slam, dodge, running and double jump. Gold upward and grey downward marks indicate elemental advantages and resistances.
+2. Next add eight more pieces, merchants in town and the Reach, and hidden puzzles across the regions. Verify transaction safety, puzzle access and each new effect.
+
+Production build and 218 tests passed, including the complete boss and voyage routes. Chromium touch emulation showed the gear rack in landscape and portrait and Stormcaller on an empty street. Swiping, using arrows, restoring the selected staff offline, simultaneous touch movement and camera input, rotation and background/resume passed. Physical iPad and signed-in play remain unchecked.

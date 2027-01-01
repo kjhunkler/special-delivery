@@ -64,7 +64,19 @@ export function makeEffects(scene, hero) {
   const particles = [];
   let lastStep = 0,
     landed = false;
-  return (state, dt) => {
+  let tint;
+  return (state, dt, sword) => {
+    if (tint !== sword) {
+      tint = sword;
+      const attr = swing.geometry.attributes.color;
+      const inner = new T.Color(sword?.color ?? 0xffb438);
+      const outer = new T.Color(sword ? 0xffffff : 0xfffdd9);
+      for (let i = 0; i < attr.count; i++) {
+        const c = i % 2 ? outer : inner;
+        attr.setXYZ(i, c.r, c.g, c.b);
+      }
+      attr.needsUpdate = true;
+    }
     const { aiming, hit, combo, phase, speed, air, landing, roll, facing } =
       state;
     aim.visible = aiming;
