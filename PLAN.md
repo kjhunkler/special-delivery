@@ -210,3 +210,8 @@ Build and 225 tests passed, including full crab and treasure progression. Chromi
 - Time chops and splits at a forest pine. Call the empty cart to a nearby trail, load six logs and follow the firewood marker to Bram for 72 coins plus timing bonuses. The work in progress and cart load persist locally. Tap the activity button or press E.
 
 Production build and 230 tests passed. Tests cover 23 cavern enemies, harvest losses with live goblin attacks, regrowth, loading, saved firewood and one-time payment. Chromium touch emulation showed the grotto passage, mining, field raid, falling pine, cart call, load, route marker and a sale after loading a saved cart. Physical iPad performance and signed-in saves remain unchecked. Next playtest the five waves and crop timing on a tablet with early equipment.
+
+## Skeletons and the lower caverns
+
+1. Rebuilt the four Reach skeletons with hollow rib cages, jointed bones, moving eyes and brows, individual headgear and new weapons. Their health bars follow the new silhouettes. Checked a rendered lineup in Chromium, shared geometry, attack and stun poses, and triangle limits. Production build and 231 tests passed.
+2. Next extend the deep roads beyond the four existing lairs with themed encounters for skeletons, island and cavern creatures, and regional enemies. Keep the old fast routes and checkpoints usable. Verify touch, offline play and cart access. Physical iPad and signed-in testing remain open.

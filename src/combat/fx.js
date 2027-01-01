@@ -128,7 +128,7 @@ export function makeCombatFx(scene, combat, purse, crown) {
       )
         continue;
       const width = 0.75 + radius * 1.1,
-        y = ground(g.x, g.z) + crown(g.kind) + 0.36 + g.y;
+        y = ground(g.x, g.z) + crown(g.kind, g.breed) + 0.36 + g.y;
       const [frame, ghost, left] = bars[n++];
       frame.visible = true;
       frame.position.set(g.x, y, g.z);

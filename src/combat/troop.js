@@ -1,5 +1,5 @@
 import { critter } from "../wild/critters.js";
-import { makeSkeleton } from "./skeletons.js";
+import { makeSkeleton, skeletonModel } from "./skeletons.js";
 import * as T from "three";
 import { ground } from "../terrain.js";
 import {
@@ -1306,6 +1306,9 @@ export function makeTroop(scene, foes) {
   }
   return {
     update,
-    crown: (kind) => (golem(kind) ? golemModel : goblinModel)(kind).crown,
+    crown: (kind, breed) =>
+      breed === "bone"
+        ? skeletonModel(kind).crown
+        : (golem(kind) ? golemModel : goblinModel)(kind).crown,
   };
 }

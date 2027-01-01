@@ -1,3 +1,4 @@
+import { skeletonModel } from "../src/combat/skeletons.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
@@ -254,5 +255,37 @@ test("fierce foes differ only in colour and cost no more to draw", () => {
     wild.t = 0.7;
     s.draw();
     assert.equal(violet(s.scene.getObjectByName("Goblin smoke")), 0);
+  }
+});
+
+test("The four skeleton outfits share one skinned draw per foe and track their own crown height", () => {
+  for (const kind of ["guard", "brute", "slinger", "scrapper"]) {
+    const g = goblin(kind, { breed: "bone", aggro: true });
+    const s = stage([g, { ...g, x: 2, id: 2 }]);
+    for (const act of [
+      "idle",
+      "chase",
+      "windup",
+      "strike",
+      "stunned",
+      "fall",
+    ]) {
+      Object.assign(g, { act, t: 0.46, walk: 1, phase: 1 });
+      s.draw(0.06);
+      assert.ok(s.snapshot().every(Number.isFinite));
+      assert.equal(s.bodies.length, 2);
+      const [first, second] = s.bodies;
+      assert.equal(first.geometry, second.geometry);
+      assert.ok(
+        first.geometry.index.count / 3 <= (kind === "brute" ? 2800 : 1800),
+      );
+      assert.ok(
+        Math.abs(
+          (first.boundingSphere.radius / 1.15) *
+            skeletonModel(kind).build.size -
+            s.troop.crown(kind, "bone"),
+        ) < 0.00001,
+      );
+    }
   }
 });
