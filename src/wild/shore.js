@@ -1,3 +1,4 @@
+import { clearPrism, inMine } from "./prism-map.js";
 import * as T from "three";
 import { group, box, cone, rock, oval, bake } from "../model.js";
 export const island = 6000,
@@ -9,7 +10,8 @@ export const treasures = [
   [1, -18],
 ];
 export function clearIsland(p, r) {
-  const center = p.x > 6200 ? 6400 : island;
+  if (inMine(p.x)) return clearPrism(p, r);
+  const center = island;
   const d = Math.hypot(p.x - center, p.z),
     k = Math.max(1, d / (23 - r));
   p.x = center + (p.x - center) / k;

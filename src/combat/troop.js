@@ -1281,6 +1281,7 @@ export function makeTroop(scene, foes) {
       rig.material.opacity = rig.material.transparent ? rig.veil : 1;
       if (rig.animate) {
         rig.animate(g, clear);
+        hero.position.y += floor;
         return;
       }
       body.castShadow = d < shadows;

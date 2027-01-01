@@ -1,6 +1,9 @@
 import * as T from "three";
 import { bake, group, rock, cone, box, piece } from "../model.js";
-export const mineX = 6400;
+import { makeDescent } from "./descent.js";
+import { mineX, floorAt } from "./prism-map.js";
+import { hollowGate, cutaway } from "./prism-art.js";
+export { mineX };
 const colors = [0x71ffff, 0xff69b9, 0xb48aff, 0x5affe0, 0xffc75e];
 const gemstone = new T.OctahedronGeometry();
 export const veins = [
@@ -15,12 +18,13 @@ export function cavern(scene) {
     rockwork = group(root),
     facets = group(root);
   root.visible = false;
-  cone(rockwork, 0x2e375c, 0, -0.35, 0, 27, 0.64, 1, 48);
+  cone(rockwork, 0x2e375c, 0, -0.35, 0, 23.15, 0.64, 1, 48);
   for (let j = 0; j < 64; j++) {
     const a = j * 2.4,
       x = Math.sin(a) * 25,
       z = Math.cos(a) * 25,
       h = 5 + (j % 7);
+    if (z < 0 && Math.abs(x) < 7) continue;
     rock(rockwork, j % 2 ? 0x263158 : 0x3d3768, x, h * 0.48, z, 3, h, 3);
     for (let i = 0; i < 3; i++) {
       const gem = piece(
@@ -74,6 +78,18 @@ export function cavern(scene) {
   }
   for (let j = -2; j <= 2; j++)
     box(facets, j % 2 ? 0x45baf7 : 0x96ffff, j, 1.9, 21, 0.99, 3.8, 0.24);
+  hollowGate(root);
+  const lift = group(root, -8, 1.4, -12);
+  for (const s of [-1, 1])
+    piece(
+      lift,
+      new T.TorusGeometry(1.6, 0.12, 6, 30),
+      0x6cffff,
+      0,
+      0,
+      0,
+    ).rotation.y = s * 0.54;
+  bake(lift).material = new T.MeshBasicMaterial({ vertexColors: true });
   bake(rockwork);
   bake(facets).material = new T.MeshStandardMaterial({
     vertexColors: true,
@@ -144,6 +160,7 @@ export function cavern(scene) {
     ).rotation.z = i;
   }
   bake(shards);
+  cutaway(root, { value: 0 });
   const glints = new T.InstancedMesh(
     gemstone,
     new T.MeshBasicMaterial({ color: 0xfffbbb }),
@@ -183,7 +200,9 @@ export function cavern(scene) {
   }
   return { root, update };
 }
-export function makeMine({ scene, combat, p, relocate, sound, save, pay }) {
+export function makeMine(options) {
+  const { scene, combat, p, relocate, sound, save, pay } = options;
+  const lower = makeDescent(options);
   let art,
     hits,
     active = false,
@@ -205,6 +224,7 @@ export function makeMine({ scene, combat, p, relocate, sound, save, pay }) {
   }
   function exit() {
     active = false;
+    lower.hide();
     swarm.clear();
     art.root.visible = false;
     relocate({ x: 27.58, z: 69.1 }, { name: "Mountain peaks" });
@@ -212,7 +232,10 @@ export function makeMine({ scene, combat, p, relocate, sound, save, pay }) {
   }
   function update(dt, time, near, offer, meter) {
     rest = Math.max(0, rest - dt);
-    art.update(time, hits, last, rest);
+    art.root.visible = p.z > -63;
+    if (art.root.visible) art.update(time, hits, last, rest);
+    const below = lower.update(dt, time, near, offer, meter);
+    if (below) return below;
     const remaining = swarm.crew.filter((g) => g.act !== "gone").length;
     const mined = hits.filter((k) => k === 4).length;
     if (near(mineX, 20, 3.3)) offer("↩  Waterfall", exit);
@@ -239,7 +262,7 @@ export function makeMine({ scene, combat, p, relocate, sound, save, pay }) {
             ...(mined >= 2 ? ["hurler"] : []),
             ...(mined === 4 ? ["colossus"] : []),
           ];
-          swarm.spawn(enemies, "spider", p, false, mineX);
+          swarm.spawn(enemies, "spider", p, false, mineX, 0, 22);
           for (const g of swarm.crew)
             if (["roller", "hurler", "colossus"].includes(g.kind))
               g.breed = undefined;
@@ -252,6 +275,7 @@ export function makeMine({ scene, combat, p, relocate, sound, save, pay }) {
         }
       });
     }
+    if (!remaining && p.z < -7) return "↓  Beyond the gold arch · Opal Falls";
     return bonus
       ? "★  Prism Hollow cleared · +125"
       : "◆  Prism Hollow   " +
@@ -262,6 +286,11 @@ export function makeMine({ scene, combat, p, relocate, sound, save, pay }) {
   return {
     enter,
     update,
+    snapshot: lower.snapshot,
+    restore: lower.restore,
+    get sky() {
+      return floorAt(p.z)?.sky ?? 0x241a50;
+    },
     get active() {
       return active;
     },

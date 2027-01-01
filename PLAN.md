@@ -219,3 +219,8 @@ Production build and 230 tests passed. Tests cover 23 cavern enemies, harvest lo
 Eight rooms and twelve tunnels add 44 respawning enemies, including six bosses. These camps use ordinary combat coin drops and leave trial unlocks alone. Hunt guidance skips species that cannot fulfill the hunt. Scenery loads by proximity and releases distant geometry to stay within the existing triangle and draw limits.
 
 Production build and 233 tests passed. Checked both directions of every new tunnel on foot and with cart clearance, all eight clears and respawns, guest checkpoints, cloud position conversion, camera clearance, room budgets and original express routes. Chromium touch emulation covered the skeleton, spider and crab fights, the skull turn, simultaneous touches, rotation, freeze and resume, and reloading the Court of Bones offline. Next check physical iPad performance crossing between rooms and signed-in play.
+
+## Prism Hollow descent
+- The waterfall mine now opens through a crystal arch to Opal Falls, the Violet Ossuary and Pillars of Cinder. Each tier has a lift, two guarded wing crystals, a central ambush, two caches and a seal guardian. Cleared rooms and the deepest lift are saved. The original five veins still work.
+- Production build and all 235 tests passed, including bridge and ramp traversal, guardian unlocks, rewards and lift restoration. Checked the entrance cutaway, descent and combat in landscape Chromium.
+- Next playable step is the Sunless Deep with its own zombie breed and a finale for the four seals. Portrait, multi-touch, background/resume and offline QA follow the finale. Physical iPad and signed-in checks remain open.

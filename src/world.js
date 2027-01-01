@@ -11,6 +11,7 @@ import { altitude, makePeaks } from "./peaks/peaks.js";
 import { makeSwamp } from "./swamp/swamp.js";
 import { bounds as marsh } from "./swamp/trails.js";
 import { bounds as range } from "./peaks/trails.js";
+import { inMine, floorAt } from "./wild/prism-map.js";
 import { ground } from "./terrain.js";
 import { bounds } from "./village/acres.js";
 import { blocksView, keep } from "./village/layout.js";
@@ -347,7 +348,17 @@ export function updateStreet(p, camera, time = 0, hauling = false, sky) {
       air.intensity = 1.7;
       sun.color.set(0xffedd6);
       sun.intensity = 2.05;
-      sun.position.set(p.x - 17, 30, p.z + 14);
+      const floor = ground(p.x, p.z);
+      sun.target.position.y = floor;
+      sun.position.set(p.x - 17, floor + 30, p.z + 14);
+      if (inMine(p.x)) {
+        const level = floorAt(p.z);
+        scene.fog.density = 0.026;
+        air.color.set(level?.tint ?? 0xbbeeff).lerp(sun.color, 0.52);
+        air.groundColor.set(0x514777);
+        air.intensity = 1.55;
+        sun.intensity = 1.72;
+      }
     }
     return;
   }

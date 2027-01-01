@@ -208,7 +208,7 @@ export function makeActivities({
       return ride > 0;
     },
     get sky() {
-      return trip ? 0x89def8 : mine.active ? 0x241a50 : undefined;
+      return trip ? 0x89def8 : mine.active ? mine.sky : undefined;
     },
     get home() {
       return trip ? dock : mine.home;
@@ -216,9 +216,14 @@ export function makeActivities({
     get goal() {
       return timber.goal;
     },
-    snapshot: () => ({ best, timber: timber.snapshot() }),
+    snapshot: () => ({
+      best,
+      timber: timber.snapshot(),
+      prism: mine.snapshot(),
+    }),
     restore(s) {
       timber.restore(s?.timber);
+      mine.restore(s?.prism);
       best =
         Number.isInteger(s?.best) && s.best >= 0 && s.best <= 61 ? s.best : 0;
     },

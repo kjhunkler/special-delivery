@@ -219,7 +219,7 @@ export function makeCombat({
         if (!local) shots.length = bombs.length = 0;
         if (!local || crew.includes(target)) target = null;
       },
-      spawn(list, breed, p, replay = false, center = 500, z = 0) {
+      spawn(list, breed, p, replay = false, center = 500, z = 0, radius = 0) {
         const field = breed === "raider";
         const large = center >= 700;
         if (large) {
@@ -237,6 +237,14 @@ export function makeCombat({
               north: z - 49,
               south: z + 49,
             },
+          });
+        }
+        if (radius) {
+          const site = sites[camp];
+          site.arena = radius;
+          Object.assign(site.region, {
+            near: 3,
+            open: (q) => apart(q, site) < radius + 4,
           });
         }
         if (field) {
@@ -266,6 +274,13 @@ export function makeCombat({
             z: z - Math.cos(a) * (large ? 17 : 11),
           };
           if (apart(g.home, p) < 5) g.home = { x: center + Math.sin(a) * 6, z };
+          if (radius) {
+            const distance = list.length === 1 ? radius * 0.38 : radius * 0.62;
+            g.home = {
+              x: center + Math.sin(a) * distance,
+              z: z - Math.cos(a) * distance,
+            };
+          }
           if (field) {
             g.home = { x: center + Math.sin(a) * 6, z: z - Math.cos(a) * 6 };
             clear(g.home, kinds[kind].radius);
@@ -739,7 +754,13 @@ export function makeCombat({
   function settle(g) {
     const { radius } = kinds[g.kind];
     clear(g, radius);
-    const { limits, havens } = sites[g.camp].region;
+    const site = sites[g.camp];
+    if (site.arena) {
+      const k = Math.max(1, apart(g, site) / (site.arena - radius));
+      g.x = site.x + (g.x - site.x) / k;
+      g.z = site.z + (g.z - site.z) / k;
+    }
+    const { limits, havens } = site.region;
     g.x = clamp(g.x, limits.west + radius, limits.east - radius);
     g.z = clamp(g.z, limits.north + radius, limits.south - radius);
     for (const h of havens) {

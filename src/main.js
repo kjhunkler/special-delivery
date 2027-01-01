@@ -754,6 +754,7 @@ function closePack() {
   if (!dialog.open) return;
   closedAt = performance.now();
   dialog.close();
+  if (wild.away) outside.pace = gear.current.boots?.speed ?? 1;
   motion.outfit = gear.current;
   hud.refresh();
   sound.play("close");
@@ -928,6 +929,7 @@ function frame(t) {
         ? pace
         : (pace * (gear.current.boots?.speed ?? 1)) / 1.28;
   }
+  if (wild.away) outside.pace = gear.current.boots?.speed ?? 1;
   motion.outfit = gear.current;
   const swing = motion.state.swing;
   const flights = voyage.flights;

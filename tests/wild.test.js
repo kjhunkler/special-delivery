@@ -265,3 +265,87 @@ test("From a distant pine, follow the split logs to a reachable parking spot", (
   tick(910);
   assert.ok(!tree.felled);
 });
+
+import { floors, prismHeight } from "../src/wild/prism-map.js";
+test("The entire descent is walkable, including each bridge and both ends of each slope", () => {
+  for (const f of floors) {
+    assert.equal(prismHeight(f.top), f.y + 14);
+    assert.equal(prismHeight(f.bottom), f.y);
+    assert.equal(prismHeight(f.z - 64), f.y);
+    for (const b of [
+      ...f.bridges,
+      { x: mineX, z: f.top + 2, dx: 0, dz: f.bottom - f.top - 4 },
+    ]) {
+      for (let i = 0; i <= 80; i++) {
+        const x = b.x + (b.dx * i) / 80,
+          z = b.z + (b.dz * i) / 80;
+        const p = new Vector3(x, 0, z);
+        clearVillage(p, 0.45);
+        assert.ok(Math.hypot(p.x - x, p.z - z) < 0.001);
+      }
+    }
+  }
+});
+function enterHollow({ wild }) {
+  wild.update(0.05, 0, true, { door: { id: "grotto" } }, {}, { z: -1.5 });
+  wild.press();
+}
+test("Two wings unlock each guardian, both caches pay once, and a saved lift skips the descent", (t) => {
+  const run = world(t),
+    { p, tick, wild, defeat, coins } = run;
+  enterHollow(run);
+  for (const f of floors) {
+    const go = (id) => {
+      const room = f.rooms.find((r) => r.id === id);
+      p.set(room.x, 0, room.z);
+      tick();
+    };
+    go("lift");
+    go("seal");
+    wild.press();
+    assert.ok(!wild.snapshot().prism[f.i].seal);
+    for (const id of ["west", "east", "guard", "seal"]) {
+      tick(10);
+      go(id);
+      assert.equal(
+        defeat((g) => g.x > 6200),
+        id === "seal"
+          ? 1
+          : f.pack.length + ["guard", "west", "east"].indexOf(id),
+      );
+      tick(10);
+      go(id);
+      wild.press();
+      if (id !== "seal") {
+        tick(10);
+        tick();
+        wild.press();
+      }
+      assert.ok(wild.snapshot().prism[f.i][id], id);
+    }
+    let before = coins();
+    for (const id of ["chest", "echo"]) {
+      tick(10);
+      go(id);
+      wild.press();
+      tick();
+      wild.press();
+    }
+    assert.equal(coins() - before, 100);
+  }
+  const next = world(t);
+  next.wild.restore(JSON.parse(JSON.stringify(wild.snapshot())));
+  enterHollow(next);
+  next.p.set(mineX - 8, 0, -12);
+  next.tick();
+  next.wild.press();
+  assert.equal(next.p.z, floors.at(-1).z + 5);
+  assert.deepEqual(
+    next.wild.snapshot().prism.map((r) => r.seal),
+    floors.map(() => true),
+  );
+  next.p.set(mineX, 0, floors.at(-1).z);
+  next.tick();
+  next.wild.press();
+  assert.equal(next.p.z, -9);
+});

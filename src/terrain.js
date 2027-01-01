@@ -1,4 +1,5 @@
 import { MathUtils } from "three";
+import { inMine, prismHeight } from "./wild/prism-map.js";
 import { slope } from "./peaks/slopes.js";
 
 // The north passage sits alongside the keep instead of passing through it.
@@ -9,6 +10,7 @@ export const lotusGateX = 19;
 // the sun gate the land climbs into the mountains.
 export function ground(x, z) {
   // The deep roads are level, far off to the east.
+  if (inMine(x)) return prismHeight(z);
   if (x > 200) return 0;
   if (z > 42) {
     // Beyond the original cliffs, ease onto the high viaduct. Its
