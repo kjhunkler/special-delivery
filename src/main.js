@@ -846,6 +846,9 @@ function frame(t) {
   // Everything holds still for an instant when a blow connects.
   const dt = real * react.pace(real);
   if (real) charge(t);
+  // A stationary finger at the end of a camera drag is still controlling it.
+  for (const v of pointers.values())
+    if (v.type === "camera" && v.distance >= 6) orbit.holdOrbit();
   motion.target = inside ? null : combat.target;
   if (voyage.away)
     outside.pace = voyage.reach ? voyage.mail.pace : voyage.sea ? 2.75 : 1.28;
@@ -857,7 +860,7 @@ function frame(t) {
     motion.stop(flights.heading);
     motion.state.time += dt;
     flights.advance(dt, motion.state.time, x, z, orbit.yaw, motion.state);
-  } else if (!flights.menu) motion.advance(dt, x, z, orbit.yaw);
+  } else if (!flights.menu) motion.advance(dt, x, z, orbit.movementYaw(x, z));
   fire(
     visit?.scene ?? (inside ? room.scene : scene),
     position,
@@ -924,7 +927,15 @@ function frame(t) {
       (voyage.sea ? 0.66 + 0.12 * Math.sin(motion.state.time * 2.8) : 0),
     position.z,
   );
-  orbit.assist(position, fighting() ? combat.target : null, real);
+  const onFoot =
+    !inside && !flights.up && !flights.menu && !voyage.sea && !cart.held;
+  orbit.assist(
+    position,
+    onFoot ? combat.contact : null,
+    real,
+    motion.state,
+    onFoot,
+  );
   orbit.update(
     position,
     real,

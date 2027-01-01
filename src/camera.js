@@ -26,6 +26,8 @@ export const views = {
   },
 };
 
+const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
 export function followCamera(camera, view = views.outdoor, heading = 0) {
   let pitch = view.pitch,
     yaw = heading,
@@ -45,36 +47,134 @@ export function followCamera(camera, view = views.outdoor, heading = 0) {
     manual = 0,
     shake = 0,
     time = 0;
+  let focus = null,
+    remaining = 0,
+    stick,
+    course = heading,
+    travel = 0;
+  let inputAngle = 0,
+    forwardX = 0,
+    forwardZ = 0;
+  function override() {
+    manual = 1.4;
+    focus = null;
+    stick = undefined;
+    travel = 0;
+  }
   return {
+    // Movement is camera-relative. A correction must not turn a held stick
+    // into a curve, so adopt the new view when the player redirects the stick.
+    movementYaw(inputX, inputZ) {
+      const amount = Math.hypot(inputX, inputZ);
+      const angle = Math.atan2(inputX, -inputZ);
+      if (
+        manual ||
+        amount < 0.18 ||
+        stick === undefined ||
+        Math.abs(wrap(angle - stick)) > 0.2
+      ) {
+        course = yaw;
+        stick = amount < 0.18 ? undefined : angle;
+        travel = 0;
+      }
+      inputAngle = angle;
+      forwardX = stick === undefined ? 0 : Math.sin(angle - course);
+      forwardZ = stick === undefined ? 0 : -Math.cos(angle - course);
+      return course;
+    },
+    holdOrbit: override,
     orbit(dx, dy) {
-      manual = 1.4;
+      override();
       targetYaw -= dx * 0.008;
       targetPitch = MathUtils.clamp(targetPitch + dy * 0.005, 0.07, 0.96);
     },
     jolt(amount) {
       shake = Math.max(shake, amount);
     },
-    // Bring the foe into view beyond the courier. Leave a wide dead zone,
-    // since the walking stick turns with the camera.
-    assist(p, foe, dt) {
+    // Contact is a new sword or slam hit, never the proximity-based aim
+    // candidate. Keep that particular enemy until the player disengages.
+    assist(p, contact, dt, state = {}, travelEnabled = false) {
       manual = Math.max(0, manual - dt);
-      engaged = MathUtils.damp(engaged, foe ? 1 : 0, foe ? 3.4 : 1.6, dt);
-      const dx = foe ? foe.x - p.x : 0,
-        dz = foe ? foe.z - p.z : 0;
-      const d = Math.hypot(dx, dz);
-      const lean = d ? Math.min(1.5, d * 0.3) / d : 0;
-      leanX = MathUtils.damp(leanX, dx * lean, 3.6, dt);
-      leanZ = MathUtils.damp(leanZ, dz * lean, 3.6, dt);
-      if (!foe || manual || d < 1.1) return;
-      const delta = Math.atan2(-dx, -dz) - targetYaw;
-      const off = Math.atan2(Math.sin(delta), Math.cos(delta));
-      const excess = Math.max(0, Math.abs(off) - 0.42);
-      targetYaw += Math.sign(off) * excess * (1 - Math.exp(-2.3 * dt));
+      if (focus) remaining -= dt;
+      if (contact && !manual) {
+        focus = contact;
+        remaining = 2.4;
+      }
+      let dx = 0,
+        dz = 0,
+        d = 0;
+      if (focus) {
+        dx = focus.x - p.x;
+        dz = focus.z - p.z;
+        d = Math.hypot(dx, dz);
+        const away = forwardX * dx + forwardZ * dz < -0.18 * d;
+        if (
+          away ||
+          state.roll ||
+          state.pull ||
+          remaining <= 0 ||
+          d > 8 ||
+          focus.health <= 0 ||
+          focus.act === "gone" ||
+          focus.aggro === false
+        ) {
+          focus = null;
+          // Discard pending automatic rotation on the very first escape frame.
+          targetYaw = yaw;
+        }
+      }
+      engaged = MathUtils.damp(engaged, focus ? 1 : 0, focus ? 3.4 : 3.8, dt);
+      let lookX = 0,
+        lookZ = 0;
+      if (focus) {
+        travel = 0;
+        const lean = d ? Math.min(1.5, d * 0.3) / d : 0;
+        lookX = dx * lean;
+        lookZ = dz * lean;
+        if (d >= 1.1) {
+          const off = wrap(Math.atan2(-dx, -dz) - targetYaw);
+          const excess = Math.max(0, Math.abs(off) - 0.42);
+          targetYaw +=
+            Math.sign(off) *
+            Math.min(2.5 * dt, excess * (1 - Math.exp(-2.3 * dt)));
+        }
+      } else if (
+        travelEnabled &&
+        !manual &&
+        stick !== undefined &&
+        state.speed > 0.45 &&
+        !state.aiming &&
+        !state.roll &&
+        !state.hit &&
+        !state.lunge &&
+        !state.slam &&
+        !state.scare &&
+        !state.pull
+      ) {
+        travel += dt;
+        const ease = MathUtils.smoothstep(travel, 0.32, 0.85);
+        // Show a little more of the path, even running straight ahead.
+        lookX = 0.95 * ease * forwardX;
+        lookZ = 0.95 * ease * forwardZ;
+        // A short diagonal nudge only. Never swivel around for a backstep.
+        const offset = inputAngle;
+        if (
+          Math.abs(offset) < 1.36 &&
+          Math.abs(wrap(targetYaw - course)) < 0.26
+        ) {
+          const correction = MathUtils.clamp(Math.abs(offset) - 0.22, 0, 0.24);
+          const goal = course - Math.sign(offset) * correction;
+          targetYaw = MathUtils.damp(targetYaw, goal, 1.6 * ease, dt);
+        }
+      } else travel = 0;
+      leanX = MathUtils.damp(leanX, lookX, 3.6, dt);
+      leanZ = MathUtils.damp(leanZ, lookZ, 3.6, dt);
     },
     get yaw() {
       return yaw;
     },
     face(p, goal) {
+      override();
       const delta = Math.atan2(p.x - goal.x, p.z - goal.z) - yaw;
       targetYaw = yaw + Math.atan2(Math.sin(delta), Math.cos(delta));
       targetPitch = view.pitch;

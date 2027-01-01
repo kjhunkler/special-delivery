@@ -127,6 +127,7 @@ export function makeCombat({
   const crews = camps.map((_, c) => goblins.filter((g) => g.camp === c));
   const rest = camps.map(() => 0);
   let target = null,
+    contact = null,
     danger = 0,
     lastSwing = 0;
 
@@ -408,6 +409,9 @@ export function makeCombat({
       if (attack !== "slam" && gap > 0.2 && off > 1.25) continue;
       g.felt = swing;
       damage(g, amount, p, heavy);
+      // Only a direct player strike (including a shield block) can pick a
+      // camera subject. Ignore chain lightning, deflections and enemy fire.
+      if (!down(g) && (!contact || g === target)) contact = g;
       if (flame) events.push({ type: "boom", x: g.x, z: g.z });
       if (gear.has("sword") && attack !== "slam") {
         const other = goblins.find(
@@ -764,6 +768,7 @@ export function makeCombat({
 
   let veil = 0;
   function advance(dt, p, state, cart) {
+    contact = null;
     if (dt <= 0) return;
     veil = gear.has("ring") && state.roll ? 1.6 : Math.max(0, veil - dt);
     if (
@@ -978,6 +983,9 @@ export function makeCombat({
     shots,
     bombs,
     advance,
+    get contact() {
+      return contact;
+    },
     get target() {
       return (
         target && {

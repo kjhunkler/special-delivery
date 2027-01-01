@@ -176,3 +176,9 @@ Production build and 201 tests passed, including defeating every garrison, confu
 All six courtyards have a striped wing on a wooden launch ramp. Use the hand by the wing, steer left or right, push up to dive and pull back to slow down. The glider lands automatically. On the ground, the Reach map has a Sky ferry button to guide you back to Beacon Bay. A mid-glide reload returns to the last sky dock.
 
 The production build and 205 tests passed. All six ramps landed back in the region and steering, dives, braking and save restoration were tested. Chromium touch emulation showed the flight and landing, including portrait and landscape, and a separate offline guest run restored a castle, walked to the ramp, launched, used simultaneous steering and camera input, froze and resumed, rotated and reloaded back at the dock with the star saved. Physical iPad performance and signed-in restore still need separate checks.
+
+## Camera assistance
+
+On foot, ease the view ahead after a sustained run. Limit diagonal correction to about 14 degrees and preserve the held course. Acquire camera focus only on direct contact with a living foe. Release on retreat, passing, rolling, losing the foe or 2.4 seconds without another hit. Manual camera drags and compass turns take priority for 1.4 seconds.
+
+The production build and all 210 tests passed, including held course at 20, 60 and 120 fps, sword contact, disengagement and manual override. Chromium touch emulation on the offline guest build showed straight diagonal travel, simultaneous movement and camera drag, rotation and freeze/resume. Next check the delay and turn rate on a physical iPad. Signed-in play remains unchecked.
