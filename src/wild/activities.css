@@ -1,0 +1,116 @@
+dialog.fishing:not(.reading) {
+  width: min(96vw, 620px);
+  background: #102841;
+}
+.fishing .pack,
+.fishing #book {
+  display: none;
+}
+#pond {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 0 14px 12px;
+}
+#pond svg {
+  width: 100%;
+  max-height: 41dvh;
+  border-radius: 18px;
+}
+#fishNote {
+  font: bold clamp(14px, 4vmin, 21px) Georgia;
+  padding: 7px 0;
+}
+#castBar,
+#reelBars div {
+  position: relative;
+  background: #0a192e;
+  height: 18px;
+  border-radius: 15px;
+  border: 2px solid #486780;
+}
+#castBar b,
+#castBar i,
+#reelBars b {
+  position: absolute;
+  inset-block: 0;
+  background: #57dba7;
+  border-radius: 15px;
+  width: 23%;
+}
+#castBar i {
+  width: 7px;
+  transform: translateX(-50%);
+  background: #fff0a8;
+  inset-block: -4px;
+}
+#reelBars:not([hidden]) {
+  display: grid;
+  grid-template-columns: 30px 1fr 30px 1fr;
+}
+#reelBars b {
+  left: 0;
+}
+#reelBars div:last-child b {
+  background: #ff745b;
+}
+#reel {
+  margin: 10px auto 6px;
+  padding: 8px 16px;
+  font-size: 19px;
+  background: #168878;
+  min-width: 60%;
+  touch-action: none;
+}
+#reel.hot {
+  background: #c53f30;
+}
+#pond small {
+  display: block;
+  color: #9edee4;
+}
+@media (max-height: 410px) {
+  #pond svg {
+    max-height: 35dvh;
+  }
+  #pond small {
+    display: none;
+  }
+}
+#workAction,
+#activityNote {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  z-index: 4;
+}
+#workAction {
+  bottom: max(24px, env(safe-area-inset-bottom));
+  padding: 10px 16px;
+  background: #116454;
+  font: bold clamp(14px, 3.8vmin, 20px) Georgia;
+  max-width: 43vw;
+  touch-action: none;
+}
+#workAction:active {
+  filter: brightness(1.5);
+}
+#activityNote {
+  pointer-events: none;
+  background: #112740ed;
+  border-radius: 17px;
+  padding: 7px 14px;
+  top: max(68px, env(safe-area-inset-top));
+  font-size: 14px;
+  color: #ffefbf;
+  max-width: 66vw;
+}
+@media (max-width: 560px) {
+  #workAction {
+    left: 31%;
+    max-width: 49vw;
+  }
+  #activityNote {
+    top: 16%;
+  }
+}

@@ -77,7 +77,8 @@ export function makeReactions({
         if (stone) play("crumble");
         voice("fall");
         if (e.coins) {
-          if (e.foe?.breed !== "bone") defeated?.(e.kind);
+          if (!["bone", "crab", "spider"].includes(e.foe?.breed))
+            defeated?.(e.kind);
           play("coin-drop");
         }
         fx.burst(e.x, high, e.z, flash, 18, 6);

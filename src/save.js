@@ -19,7 +19,7 @@ const auth = new UserManager({
   loadUserInfo: false,
 });
 import { approach } from "./frontier/map.js";
-let gear, expedition, voyage;
+let gear, expedition, voyage, activities;
 let key = "delivery.guest",
   db,
   rev = 0,
@@ -35,9 +35,11 @@ let key = "delivery.guest",
 const show = (s) => (status.textContent = s);
 export function save() {
   if (!player) return;
-  const checkpoint = voyage?.away
-    ? voyage.home
-    : (expedition?.gate ?? approach(player) ?? player);
+  const checkpoint =
+    activities?.home ??
+    (voyage?.away
+      ? voyage.home
+      : (expedition?.gate ?? approach(player) ?? player));
   const { x, z } = checkpoint,
     point = JSON.stringify({ x, z });
 
@@ -62,6 +64,7 @@ export function save() {
         reach: voyage?.mail?.snapshot(),
         keeps: voyage?.forts?.snapshot(),
         flights: voyage?.flights?.snapshot(),
+        activities: activities?.snapshot(),
         gear: gear ? [...gear] : [],
         equipped: gear?.selected(),
         keepsakes: collection?.snapshot(),
@@ -95,6 +98,7 @@ export async function start(
   inventory,
   trips,
   journey,
+  wild,
 ) {
   account.disabled = true;
   let failed = false;
@@ -151,6 +155,8 @@ export async function start(
     voyage.forts?.restore(local?.keeps);
     voyage.flights?.restore(local?.flights);
   }
+  activities = wild;
+  activities?.restore(local?.activities);
   player = p;
   account.disabled = false;
   account.textContent = user ? "Sign out" : "Email sign-in";
@@ -194,7 +200,7 @@ export async function start(
           if (row) {
             if (p.x !== initial[0] || p.z !== initial[1])
               return show("Online save found. Reload and wait to restore.");
-            if (!voyage?.away) restorePoint(p, row, true);
+            if (!voyage?.away && !activities?.away) restorePoint(p, row, true);
             rev = row.revision;
             last = JSON.stringify({ x: p.x, z: p.z });
           }

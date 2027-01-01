@@ -1,3 +1,5 @@
+import "./wild/activities.css";
+import { makeActivities } from "./wild/activities.js";
 import { makeVoyage } from "./voyage/journey.js";
 import { makeFire } from "./combat/fire.js";
 import { makeExpedition } from "./frontier/expedition.js";
@@ -293,6 +295,21 @@ function relocate(destination, chapter) {
   canvas.classList.add("arrival");
   sound.play(chapter.sea ? "road-on" : "ascend");
 }
+const wild = makeActivities({
+  scene,
+  p,
+  cart,
+  combat,
+  sound,
+  save,
+  reset,
+  relocate,
+  pay(amount) {
+    orders.earn(amount);
+    hud.delivery(amount);
+    sound.play("quest-reward");
+  },
+});
 const troop = makeTroop(scene, combat.goblins);
 const fire = makeFire(gear);
 const magic = makeMagic(gear, combat, rig);
@@ -330,7 +347,7 @@ function primary() {
     if (!cart.held && (fighting() || !voyage.mail.load)) return "attack";
     return motion.primary;
   }
-  if (expedition.gate || voyage.away) return "attack";
+  if (wild.away || expedition.gate || voyage.away) return "attack";
   const s = motion.state;
   if (s.aiming || position.y || s.roll || s.hit || s.lunge || s.recoil)
     return motion.primary === "pickup" ? "attack" : motion.primary;
@@ -537,6 +554,7 @@ function discoverItem() {
 }
 function use(mode) {
   if (
+    wild.riding ||
     voyage.sea ||
     voyage.flights.menu ||
     (voyage.flights.up && mode !== "discover")
@@ -589,7 +607,8 @@ function strike() {
 // Holding the sword without dragging aims at the nearest goblin, or the
 // way the courier is walking.
 function holdAim() {
-  if (voyage.sea || voyage.flights.up || voyage.flights.menu) return;
+  if (wild.riding || voyage.sea || voyage.flights.up || voyage.flights.menu)
+    return;
   const foe = !inside && combat.target;
   if (foe) return motion.aim(Math.atan2(foe.x - p.x, foe.z - p.z));
   const [x, z] = direction(
@@ -705,6 +724,7 @@ function reset() {
   $("#attack").classList.remove("held");
 }
 function action(type) {
+  if (wild.riding) return;
   if (type === "bag") {
     // The same touch that closed the satchel can arrive again as a click.
     if (dialog.open || performance.now() - closedAt < 400) return;
@@ -749,7 +769,10 @@ window.onpointerdown = (e) => {
   if (
     dialog.open ||
     voyage.flights.menu ||
-    e.target.closest("#voyage,#homeward,#reachMap,#reachAtlas,#flights")
+    wild.riding ||
+    e.target.closest(
+      "#workAction,#voyage,#homeward,#reachMap,#reachAtlas,#flights",
+    )
   )
     return;
   const x = e.clientX,
@@ -835,6 +858,8 @@ onkeydown = (e) => {
     return;
   }
   if (dialog.open || e.repeat) return;
+  if (e.code === "KeyE") return wild.press();
+  if (wild.riding) return;
   keys.add(e.code);
   const type = {
     Space: "jump",
@@ -864,7 +889,7 @@ document.onvisibilitychange = () => {
   else sound.resume();
 };
 addEventListener("pagehide", save);
-start(p, cart, quest, orders, hunts, collection, gear, expedition, voyage)
+start(p, cart, quest, orders, hunts, collection, gear, expedition, voyage, wild)
   .catch(() => ($("#status").textContent = "Playing locally"))
   .finally(() => {
     hud.refresh();
@@ -906,7 +931,10 @@ function frame(t) {
   const flights = voyage.flights;
   const x = dx + keys.has("KeyD") - keys.has("KeyA"),
     z = dy + keys.has("KeyS") - keys.has("KeyW");
-  if (flights.up) {
+  if (wild.riding) {
+    motion.stop(Math.PI);
+    motion.state.time += dt;
+  } else if (flights.up) {
     motion.stop(flights.heading);
     motion.state.time += dt;
     flights.advance(dt, motion.state.time, x, z, orbit.yaw, motion.state);
@@ -931,8 +959,9 @@ function frame(t) {
       : quest.cross(position, inside) || (!inside && doorAt(p, true)))
   )
     crossDoor(inside ? null : doorAt(p, true));
+  wild.update(dt, motion.state.time, inside, visit, motion.state);
   if (!inside) {
-    if (!voyage.away) {
+    if (!voyage.away && !wild.away) {
       const destination = dt && expedition.travel(p, cart);
       if (destination) {
         const { x, z, heading, name } = destination;
@@ -950,7 +979,7 @@ function frame(t) {
       if (!expedition.gate) caravan.advance(dt, p, cart, motion.state);
       expedition.update(dt, p, motion.state.time);
     }
-    if (!flights.up) {
+    if (!flights.up && !wild.riding) {
       combat.advance(dt, p, motion.state, cart);
       purse.advance(dt, p, clearVillage, !combat.target);
       react.update();
@@ -962,14 +991,15 @@ function frame(t) {
     position,
     visit,
     inside,
-    expedition.gate,
+    expedition.gate || wild.away,
     orbit.yaw,
     motion.state.facing,
   );
   document.body.classList.toggle("sailing", !!voyage.sea || flights.moving);
   document.body.classList.toggle("skywalk", flights.up);
   $("#jump").disabled = $("#roll").disabled = cart.held || !!voyage.sea;
-  const elevation = ground(position.x, position.z) + flights.alt;
+  const elevation =
+    ground(position.x, position.z) + flights.alt + (wild.riding ? 0.22 : 0);
   rig.hero.position.set(
     position.x,
     elevation +
@@ -1015,7 +1045,13 @@ function frame(t) {
     travellers(p, camera, motion.state.time);
     troop.update(dt, camera, p);
     fx.update(real, p, motion.state.time);
-    updateStreet(p, camera, motion.state.time, cart.held, voyage.sky);
+    updateStreet(
+      p,
+      camera,
+      motion.state.time,
+      cart.held,
+      wild.sky ?? voyage.sky,
+    );
   }
   cart.load = voyage.reach ? voyage.mail.load : orders.load;
   const travel = Math.hypot(cart.x - cartX, cart.z - cartZ);
@@ -1049,6 +1085,7 @@ function frame(t) {
     }
   }
   if (
+    !wild.away &&
     !expedition.gate &&
     !voyage.away &&
     !(visit?.door.id === "castle" && voyage.journey.ready())

@@ -1,3 +1,4 @@
+import { critter } from "../wild/critters.js";
 import { makeSkeleton } from "./skeletons.js";
 import * as T from "three";
 import { ground } from "../terrain.js";
@@ -392,6 +393,7 @@ export function makeTroop(scene, foes) {
     euler = new T.Euler();
 
   function build(g, i) {
+    if (g.breed === "crab") return critter(scene, g);
     const shade = 0.94 + ((i * 0.37) % 1) * 0.12,
       warm = 0.95 + ((i * 0.61) % 1) * 0.1;
     const stone = golem(g.kind);
@@ -1231,7 +1233,8 @@ export function makeTroop(scene, foes) {
       let rig = rigs[i];
       if (rig && (rig.kind !== g.kind || rig.breed !== g.breed)) {
         rig.hero.removeFromParent();
-        rig.body.skeleton.dispose();
+        if (rig.dispose) rig.dispose();
+        else rig.body.skeleton.dispose();
         rig.material.dispose();
         rig = rigs[i] = null;
       }
@@ -1276,6 +1279,10 @@ export function makeTroop(scene, foes) {
       rig.veil = was ? damp(rig.veil ?? 1, veil, 9, dt) : veil;
       rig.material.transparent = rig.veil < 0.99;
       rig.material.opacity = rig.material.transparent ? rig.veil : 1;
+      if (rig.animate) {
+        rig.animate(g, clear);
+        return;
+      }
       body.castShadow = d < shadows;
       if (g.fierce && g.act === "chase") fume(g, rig, floor, clear);
       if (rig.stone) {
