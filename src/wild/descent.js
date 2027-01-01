@@ -42,7 +42,7 @@ export function makeDescent({ scene, p, combat, relocate, pay, sound, save }) {
         : [...f.pack, ...f.pack.slice(0, room.id === "east" ? 2 : 1)];
     const breed = boss && f.breed === "spider" ? undefined : f.breed;
     army.spawn(list, breed, p, false, room.x, room.z, room.r - 0.6);
-    fight = { room, state };
+    fight = { room, state, breed };
     sound.play("growl-pack");
   }
   function update(dt, time, near, offer, meter) {
@@ -64,12 +64,19 @@ export function makeDescent({ scene, p, combat, relocate, pay, sound, save }) {
         stop();
         save();
       } else if (distance(p, room) > room.r + 5) stop();
-      else
+      else if (fight.breed === "zombie") {
+        return (
+          "⚔ " +
+          left +
+          (room.id === "seal" ? " · Lantern King" : " · Lantern Dead") +
+          " · Slam to stop revival"
+        );
+      } else
         return (
           "⚔  " +
           left +
           "  ·  " +
-          (room.id === "seal" ? "Guardian" : "Clear the island")
+          (room.id === "seal" ? "Guardian" : "Clear the chamber")
         );
     }
     if (p.z >= -21) {
@@ -80,6 +87,8 @@ export function makeDescent({ scene, p, combat, relocate, pay, sound, save }) {
       }
       return;
     }
+    const slope = floors.find((q) => p.z <= q.top && p.z > q.bottom);
+    if (slope) return "↓ " + slope.name;
     const f = floorAt(p.z);
     if (!f || p.z > f.z + 14) return "↓  " + (f ?? floors[0]).name;
     const state = progress[f.i];
@@ -94,9 +103,45 @@ export function makeDescent({ scene, p, combat, relocate, pay, sound, save }) {
       const d = distance(p, room),
         id = room.id;
       if (d > room.r) continue;
+      if (id === "heart") {
+        const missing = floors.find((q) => !progress[q.i].seal);
+        if (missing) {
+          if (d < 4)
+            offer("↓  " + (missing.i + 1) + " · " + missing.name, () =>
+              enter(missing),
+            );
+          return "★ Missing seal · " + missing.name;
+        }
+        if (d < 4) {
+          if (state.heart)
+            offer("↻ New descent", () => {
+              progress = progress.map((row) => ({ visit: row.visit }));
+              enter();
+            });
+          else
+            offer("💎 500 coins", () => {
+              state.heart = true;
+              reward(500);
+            });
+        }
+        return state.heart
+          ? "★ Heart restored · Replay resets chambers"
+          : "★ 4/4 · Heart of the Hollow";
+      }
       if (id === "lift") {
         if (d < 3.5) offer("↑  Prism Hollow", () => enter());
-        return summary + (keyCount < 2 ? "  ·  Mine both wings" : "");
+        return (
+          summary +
+          (keyCount === 0
+            ? "  ·  Mine both wings"
+            : keyCount === 1
+              ? state.west
+                ? "  ·  East crystal"
+                : "  ·  West crystal"
+              : state.seal
+                ? ""
+                : "  ·  Find the gold seal")
+        );
       }
       if (id === "chest" || id === "echo") {
         if (!state[id] && d < 3.6) {
@@ -120,6 +165,8 @@ export function makeDescent({ scene, p, combat, relocate, pay, sound, save }) {
           });
         }
         if (state.seal && d < 4) offer("↑  Prism Hollow", () => enter());
+        if (state.seal && f === floors.at(-1))
+          return "★ Follow the last bridge to the Heart";
         return state.seal ? summary : label + " · Claim the seal";
       }
       if (!state[id] && d < 3.6) {
@@ -142,6 +189,9 @@ export function makeDescent({ scene, p, combat, relocate, pay, sound, save }) {
   return {
     update,
     hide,
+    get unlocked() {
+      return progress.some((row) => row.visit);
+    },
     snapshot: () => progress,
     restore(data) {
       progress = empty();
@@ -153,9 +203,15 @@ export function makeDescent({ scene, p, combat, relocate, pay, sound, save }) {
         out.visit = true;
         for (const { id } of f.rooms) {
           if (row[id + "Won"] === true) out[id + "Won"] = true;
+          const hits = row[id + "Hits"];
+          if (out[id + "Won"] && Number.isInteger(hits) && hits > 0 && hits < 4)
+            out[id + "Hits"] = hits;
           if (
             row[id] === true &&
-            (out[id + "Won"] || id === "chest" || id === "echo")
+            (out[id + "Won"] ||
+              id === "chest" ||
+              id === "echo" ||
+              (id === "heart" && out.seal))
           )
             out[id] = true;
         }

@@ -149,6 +149,7 @@ export function makeCombat({
       aggro: false,
       robbing: false,
       shieldUp: !!kinds[g.kind].guard,
+      revived: false,
       cracked: 0,
       dash: null,
       aim: null,
@@ -381,6 +382,12 @@ export function makeCombat({
     g.pushX = (dx / d) * 4.6 * weight;
     g.pushZ = (dz / d) * 4.6 * weight;
     if (g.health <= 0) {
+      if (g.breed === "zombie" && !g.revived && !heavy) {
+        g.revived = true;
+        g.health = Math.ceil(kind.health * 0.5);
+        stun(g, 1.85);
+        return true;
+      }
       begin(g, "fall");
       say("fall", g, { coins: g.replay ? 0 : kind.coins });
       return true;
@@ -797,8 +804,15 @@ export function makeCombat({
       (g.breed === "bone" || g.breed === "spider") &&
       g.kind === "scrapper" &&
       apart(g, p) > 4;
-    const chase = () =>
-      travel(g, p, dt, sprint ? pace * 1.65 : pace, () => pursue(p));
+    const speed =
+      g.breed === "zombie"
+        ? Math.sin(g.time * 2.45) > 0.62
+          ? 2.05
+          : 0.56
+        : sprint
+          ? 1.65
+          : 1;
+    const chase = () => travel(g, p, dt, speed * pace, () => pursue(p));
     const d = apart(g, p),
       toward = Math.atan2(p.x - g.x, p.z - g.z);
     g.cool -= dt;

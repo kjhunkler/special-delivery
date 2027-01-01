@@ -198,7 +198,7 @@ export function cavern(scene) {
     }
     glints.instanceMatrix.needsUpdate = true;
   }
-  return { root, update };
+  return { root, update, lift };
 }
 export function makeMine(options) {
   const { scene, combat, p, relocate, sound, save, pay } = options;
@@ -233,6 +233,7 @@ export function makeMine(options) {
   function update(dt, time, near, offer, meter) {
     rest = Math.max(0, rest - dt);
     art.root.visible = p.z > -63;
+    art.lift.visible = lower.unlocked;
     if (art.root.visible) art.update(time, hits, last, rest);
     const below = lower.update(dt, time, near, offer, meter);
     if (below) return below;
@@ -281,7 +282,7 @@ export function makeMine(options) {
       : "◆  Prism Hollow   " +
           mined +
           "/5" +
-          (remaining ? "    ⚔ " + remaining : "");
+          (remaining ? "    ⚔ " + remaining : "  ·  ↓ Opal Falls");
   }
   return {
     enter,

@@ -358,6 +358,13 @@ export function updateStreet(p, camera, time = 0, hauling = false, sky) {
         air.groundColor.set(0x514777);
         air.intensity = 1.55;
         sun.intensity = 1.72;
+        if (level?.breed === "zombie") {
+          scene.fog.density = 0.065;
+          air.intensity = 0.46;
+          air.groundColor.set(0x142042);
+          sun.intensity = 0.54;
+          sun.color.set(0x9fc6fb);
+        }
       }
     }
     return;

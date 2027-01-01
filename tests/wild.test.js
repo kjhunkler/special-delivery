@@ -349,3 +349,59 @@ test("Two wings unlock each guardian, both caches pay once, and a saved lift ski
   next.wild.press();
   assert.equal(next.p.z, -9);
 });
+
+test("The Lantern Dead reanimate once, unless a heavy blow finishes them", (t) => {
+  const { wild, combat, tick, p, cart } = world(t);
+  enterHollow({ wild });
+  const room = floors.at(-1).rooms.find((q) => q.id === "guard");
+  p.set(room.x, 0, room.z);
+  tick();
+  const [first, second] = combat.goblins.filter(
+    (g) => g.breed === "zombie" && g.kind === "scrapper",
+  );
+  let swing = 0;
+  const hit = (g, attack) => {
+    p.set(g.x, 0, g.z);
+    combat.advance(
+      0.001,
+      p,
+      { swing: ++swing, attack, hit: 0.5, facing: 0 },
+      cart,
+    );
+  };
+  first.health = 1;
+  hit(first, "slash");
+  assert.equal(first.act, "stunned");
+  assert.equal(first.health, 3);
+  for (let i = 0; i < 3; i++) hit(first, "slash");
+  assert.equal(first.act, "fall");
+  second.health = 1;
+  hit(second, "slam");
+  assert.equal(second.act, "fall");
+  assert.equal(second.revived, false);
+});
+
+test("Heart requires every seal, pays once across reload, then starts a fresh descent with lifts intact", (t) => {
+  const { wild, coins, tick, p } = world(t);
+  const sealed = () => ({ visit: true, sealWon: true, seal: true });
+  const heart = floors.at(-1).rooms.find((q) => q.id === "heart");
+  function use() {
+    p.set(heart.x, 0, heart.z);
+    tick();
+    wild.press();
+  }
+  wild.restore({ prism: floors.map((_, i) => (i === 1 ? {} : sealed())) });
+  enterHollow({ wild });
+  use();
+  assert.equal(p.z, floors[1].z + 5);
+  assert.equal(coins(), 0);
+  wild.restore({ prism: floors.map(sealed) });
+  use();
+  assert.equal(coins(), 500);
+  wild.restore(JSON.parse(JSON.stringify(wild.snapshot())));
+  assert.ok(wild.snapshot().prism.at(-1).heart);
+  use();
+  assert.equal(coins(), 500);
+  assert.equal(p.z, -9);
+  assert.ok(wild.snapshot().prism.every((q) => q.visit && !q.seal && !q.heart));
+});

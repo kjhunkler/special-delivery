@@ -306,6 +306,12 @@ export const matchups = {
   light: ["bone", "goblin"],
 };
 export function affinity(element, g) {
+  if (g.breed === "zombie")
+    return element === "light" || element === "fire"
+      ? 1.6
+      : element === "ice"
+        ? 0.75
+        : 1;
   const family = g.breed === "bone" ? "bone" : kinds[g.kind]?.family;
   const pair = matchups[element];
   return !pair ? 1 : family === pair[0] ? 1.6 : family === pair[1] ? 0.75 : 1;

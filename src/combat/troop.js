@@ -1,3 +1,4 @@
+import { zombie, zombieCrown } from "../wild/zombie.js";
 import { critter } from "../wild/critters.js";
 import { makeSkeleton, skeletonModel } from "./skeletons.js";
 import * as T from "three";
@@ -393,6 +394,7 @@ export function makeTroop(scene, foes) {
     euler = new T.Euler();
 
   function build(g, i) {
+    if (g.breed === "zombie") return zombie(scene, g);
     if (g.breed === "crab" || g.breed === "spider") return critter(scene, g);
     const shade = 0.94 + ((i * 0.37) % 1) * 0.12,
       warm = 0.95 + ((i * 0.61) % 1) * 0.1;
@@ -1308,8 +1310,10 @@ export function makeTroop(scene, foes) {
   return {
     update,
     crown: (kind, breed) =>
-      breed === "bone"
-        ? skeletonModel(kind).crown
-        : (golem(kind) ? golemModel : goblinModel)(kind).crown,
+      breed === "zombie"
+        ? zombieCrown(kind)
+        : breed === "bone"
+          ? skeletonModel(kind).crown
+          : (golem(kind) ? golemModel : goblinModel)(kind).crown,
   };
 }

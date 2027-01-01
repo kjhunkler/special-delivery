@@ -30,6 +30,12 @@ The pine gate leads into the dark forest. Three residents live there in lantern-
 
 The sun gate leads up into the mountains. Tor, Garnet and Edel live on lamp-lit terraces that golems never enter. Rollers curl up and bowl down a marked lane, so step aside. Hurlers lob rocks at a marked circle. Crystal golems turn swings away from every side until a third swing, a lunge or a jump attack cracks them. The colossus takes twenty swings.
 
+Behind the mountain waterfall, walk to the back of Echo Grotto and tap the pickaxe to enter Prism Hollow. Follow the glowing stones through the gold arch. Four ramps lead down to Opal Falls, the Violet Ossuary, Pillars of Cinder and the Sunless Deep. The blue lift in the original mine returns to your deepest landing.
+
+Follow both streams of sparks from each landing. Clear the guards and tap the pickaxe when the marker crosses green. Lighting both crystals awakens the seal guardian. Look for two treasure caches on the side paths. In the Sunless Deep, the Lantern Dead rise once after a light finishing blow. Finish with a jump slam or charged attack to keep them down. They are weak to fire and light and resist ice.
+
+Bring all four seals across the last bridge for 500 coins. The Heart can send you back to a missing seal. After collecting the bonus, choose New descent at the Heart to refill the caches and reset the fights while keeping the lifts.
+
 Lantern Marsh is open from the start. Walk uphill toward the castle between the bakery and post office. Turn right at the lotus sign, then left at the next one. Follow the teal paving through the arch beside the keep. The crown over the arch marks the way home.
 
 Lanterns mark twelve cart-friendly boardwalks linking eight islands. Meet Reed by the boat, Iris at the stilt house and Luma at the glowing lotus. Approach a frog to see it leap onto a lily pad. After eight deliveries the residents can offer firewood, potions and flowers. The marsh is peaceful. The stilt house is still closed.

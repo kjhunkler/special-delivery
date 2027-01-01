@@ -73,7 +73,13 @@ function gate(o, g, x, y, z, light) {
 export function hollowGate(parent) {
   const stone = group(parent),
     glints = group(parent);
-  gate(stone, glints, 0, 0, -21, floors[0].tint);
+  gate(stone, glints, 0, 0, -21, gold);
+  for (const s of [-1, 1])
+    for (let i = 0; i < 25; i++) {
+      const z = 10 - 1.25 * i;
+      const x = s * (1.5 + 0.7 * sin(i * 0.45));
+      gem(glints, i % 4 ? floors[0].tint : gold, x, 0.08, z, 0.115, 0.1);
+    }
   for (const s of [-1, 1])
     for (let j = 0; j < 4; j++)
       box(
@@ -217,6 +223,27 @@ function scenery(o, g, f) {
           0.24,
         );
   }
+  // Glowing cataracts bracket the entrance. The fall breaks into
+  // several narrow ribbons that disappear into the shaft below.
+  if (f.i === 0 || f.i === 2)
+    for (const s of [-1, 1]) {
+      const x = s * 18;
+      pillar(o, g, f, x, 9, 15, 3.8, 2);
+      for (let k = -3; k <= 3; k++) {
+        const u = x + k * 0.67;
+        box(
+          g,
+          k % 3 ? tint : accent,
+          u,
+          -8,
+          12.71 + 0.1 * cos(k),
+          0.57,
+          45 + 0.8 * sin(k),
+          0.32,
+        );
+        rock(o, stone, u, 14.7, 12.28, 0.69, 0.93, 0.54);
+      }
+    }
   // Basalt colonnades and curtains of falling water or magma flank the road.
   for (const s of [-1, 1])
     for (let j = 0; j < 9; j++) {
@@ -263,6 +290,22 @@ function scenery(o, g, f) {
         for (const s of [-1, 1])
           box(g, gold, u, 1.25, v + 0.27, 0.42, 0.083, 0.06).rotation.z =
             s * 0.78;
+      } else if (f.breed === "zombie") {
+        // Broken headstones and ghost lanterns hanging from the roof.
+        box(o, 0x536079, u, 0.73, v, 1.29, 1.85, 0.56).rotation.z =
+          0.28 * sin(j * 7);
+        rock(o, 0x536079, u, 1.5, v, 0.72, 0.61, 0.34);
+        for (const s of [-1, 1])
+          box(g, tint, u + s * 0.18, 1.27, v + 0.315, 0.14, 0.24, 0.04);
+        if (j % 2) {
+          const h = 3.8 + sin(j);
+          cone(o, 0x4c475f, u, h + 9, v, 0.047, 18, 1, 6);
+          for (const side of [-1, 1]) {
+            cone(o, 0x49465c, u, h + side * 0.67, v, 0.63, 0.32, 0.49, 6);
+            box(o, 0x46485f, u + side * 0.45, h, v, 0.068, 1.36, 0.08);
+          }
+          gem(g, accent, u, h, v, 0.29, 0.54);
+        }
       } else {
         for (let k = -1; k <= 1; k++) {
           cone(o, 0x342840, u + k * 0.65, 0.38, v, 0.47, k ? 1.2 : 2.5, 1, 6);
@@ -307,7 +350,7 @@ function scenery(o, g, f) {
       b.r < 3 ? accent : tint,
     );
   }
-  bridge(o, g, { x: 0, z: 47 }, { x: 0, z: 13 }, 3.5, tint, 14);
+
   gate(o, g, 0, 0, 11, tint);
   if (f.i + 1 < floors.length) gate(o, g, 0, 0, -78, floors[f.i + 1].tint);
 }
@@ -318,7 +361,17 @@ function landmark(parent, room, f) {
     o = group(base),
     g = group(base);
   const color = id === "west" ? f.tint : id === "east" ? f.accent : gold;
-  if (id === "chest" || id === "echo") {
+  if (id === "heart") {
+    for (const f of floors) {
+      const a = (f.i * PI) / 2 + PI / 4;
+      const halo = ring(g, f.tint, 0, 3.6, 0, 2.8 + f.i * 0.34, 0.105);
+      halo.rotation.set(0.4 + a * 0.26, a, 0.65);
+      gem(g, f.tint, 3.74 * sin(a), 3.5, 3.74 * cos(a), 0.65, 1.36);
+      cone(o, 0x52456c, 6 * sin(a), 1.42, 6 * cos(a), 0.83, 2.88, 0.74, 6);
+      gem(o, f.tint, 6 * sin(a), 3.37, 6 * cos(a), 0.41, 0.86);
+    }
+    gem(g, gold, 0, 3.6, 0, 1.41, 2.81);
+  } else if (id === "chest" || id === "echo") {
     box(o, 0x813626, 0, 0.56, 0, 2.24, 1.12, 1.25);
     for (const s of [-1, 1]) box(o, gold, s * 0.78, 0.61, 0, 0.16, 1.22, 1.39);
     box(g, gold, 0, 0.86, 0.67, 0.46, 0.55, 0.11);
@@ -343,6 +396,23 @@ function landmark(parent, room, f) {
   }
   bake(o);
   const light = glow(g);
+  let burst, previous, since;
+  if (["west", "east", "guard"].includes(id)) {
+    const bits = group(base);
+    for (let i = 0; i < 22; i++) {
+      const a = i * 2.4;
+      gem(
+        bits,
+        i % 2 ? color : gold,
+        sin(a),
+        0.3 * sin(i * 4),
+        cos(a),
+        0.055,
+        0.11,
+      ).rotation.z = a;
+    }
+    burst = glow(bits);
+  }
   return (time, state) => {
     const done = state[id];
     light.rotation.y = id === "chest" || id === "echo" ? 0 : time * 0.77;
@@ -352,10 +422,55 @@ function landmark(parent, room, f) {
     } else if (id === "chest" || id === "echo") {
       base.visible = !done;
     } else {
-      light.scale.setScalar(done ? 0.32 : 1);
-      light.position.y += done ? 0.72 : 0;
+      const hits = state[id + "Hits"] ?? 0;
+      if (burst) {
+        if (hits > previous) since = time;
+        previous = hits;
+        const t = (time - since) / 0.56;
+        burst.visible = t >= 0 && t < 1;
+        if (burst.visible) {
+          burst.position.y = 2 + 3 * t - 5 * t * t;
+          burst.rotation.y = t * 1.2;
+          burst.scale.setScalar(0.5 + 2 * t);
+        }
+      }
+      const size = done ? 0.32 : 1 - hits * 0.12;
+      light.scale.setScalar(size);
+      light.position.y += (1 - size) * 1.08;
       light.rotation.x = done ? 0 : sin(time) * 0.08;
     }
+  };
+}
+// Twin streams of sparks lead away from the lift. A stream goes dark
+// when its crystal is lit, so a returning player can read the fork.
+function wingLights(root, f) {
+  const mesh = new T.InstancedMesh(crystal, new T.MeshBasicMaterial(), 40);
+  mesh.frustumCulled = false;
+  root.add(mesh);
+  const dot = new T.Object3D();
+  const wings = f.rooms.filter((q) => q.id === "west" || q.id === "east");
+  for (const [i, q] of wings.entries()) {
+    const tint = new T.Color(q.id === "west" ? f.tint : f.accent);
+    for (let j = 0; j < 20; j++) mesh.setColorAt(i * 20 + j, tint);
+  }
+  return (time, state) => {
+    mesh.visible = !(state.west && state.east);
+    if (!mesh.visible) return;
+    wings.forEach((q, i) => {
+      for (let j = 0; j < 20; j++) {
+        const t = (time * 0.17 + j / 20) % 1;
+        const h = state[q.id] ? 0 : 0.16 * Math.sin(t * PI);
+        dot.position.set(
+          (q.x - mineX) * t,
+          0.53 + 0.23 * sin(21 * t + time * 2),
+          (q.z - f.z) * t,
+        );
+        dot.scale.set(h, h * 1.6, h);
+        dot.updateMatrix();
+        mesh.setMatrixAt(i * 20 + j, dot.matrix);
+      }
+    });
+    mesh.instanceMatrix.needsUpdate = true;
   };
 }
 export function buildFloor(parent, f) {
@@ -368,6 +483,17 @@ export function buildFloor(parent, f) {
   glow(shine);
   const marks = f.rooms.map((q) => landmark(root, q, f));
   cutaway(root, { value: f.y });
+  // Keep the sloping surface outside the camera cutaway. Near the
+  // bottom of a ramp the ground behind the courier is above this tier.
+  const ramp = group(root),
+    rails = group(root);
+  bridge(ramp, rails, { x: 0, z: 47 }, { x: 0, z: 13 }, 3.5, f.tint, 14);
+  bake(ramp, { cast: false });
+  glow(rails);
+  const trails = wingLights(root, f);
+  const lamp =
+    f.breed === "zombie" ? new T.PointLight(0x8effdf, 27, 16, 1.76) : null;
+  if (lamp) root.add(lamp);
   const pos = new Float32Array(290 * 3);
   const dust = new T.BufferGeometry();
   const attr = new T.BufferAttribute(pos, 3);
@@ -388,6 +514,13 @@ export function buildFloor(parent, f) {
   return {
     root,
     update(time, state, p) {
+      if (lamp) {
+        lamp.position.set(p.x - mineX, 3.25, p.z - f.z);
+        lamp.intensity =
+          (29 + sin(time * 4)) *
+          T.MathUtils.clamp((f.bottom + 17 - p.z) / 17, 0, 1);
+      }
+      trails(time, state);
       for (const animate of marks) animate(time, state);
       for (let i = 0; i < attr.count; i++) {
         const radius = 2 + ((i * 11.38) % 27);
