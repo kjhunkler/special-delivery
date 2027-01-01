@@ -4,12 +4,12 @@
 // goblins, golems and the guide all read these numbers.
 export const centre = { x: 300, z: 0 };
 export const underground = (p) => p.x > 200;
-export const bounds = { west: 232, east: 368, north: -64, south: 64 };
+export const bounds = { west: 222, east: 378, north: -78, south: 78 };
 
 const at = (x, z) => ({ x: centre.x + x, z: centre.z + z });
 const room = (x, z, r) => ({ ...at(x, z), r });
 // The great hall lies right below the castle. Each arm runs from there to
-// a gate chamber. The four caverns between the arms form an outer ring.
+// a gate chamber. Four caverns between the arms lead out to lower galleries.
 export const hall = room(0, 0, 13);
 export const gates = {
   farm: room(54, 3, 7),
@@ -23,11 +23,87 @@ export const bends = {
   peaks: room(5, 28, 5.5),
   marsh: room(-5, -28, 5.5),
 };
+// A loop off each corner. The first foe in a royal chamber is its boss.
+// No new room intersects the old delivery lanes or stair landings.
+function den(name, x, z, breed, foes, boss = false) {
+  return {
+    ...room(x, z, boss ? 12 : 10),
+    name,
+    breed,
+    foes: foes.split(" "),
+    boss,
+  };
+}
+export const dens = {
+  crypt: den(
+    "Lantern Crypt",
+    -62,
+    -30,
+    "bone",
+    "guard slinger scrapper scrapper guard slinger",
+  ),
+  throne: den(
+    "Court of Bones",
+    -33,
+    -62,
+    "bone",
+    "brute guard slinger scrapper guard",
+    true,
+  ),
+  fen: den(
+    "Sunken Shrine",
+    31,
+    -62,
+    "bog",
+    "brute bomber guard scrapper slinger",
+    true,
+  ),
+  reef: den(
+    "Claw Cove",
+    62,
+    -33,
+    "crab",
+    "brute scrapper slinger scrapper scrapper slinger",
+    true,
+  ),
+  cellar: den(
+    "Raider Cellar",
+    62,
+    31,
+    "raider",
+    "brute bomber scrapper guard scrapper slinger",
+    true,
+  ),
+  silo: den(
+    "The Old Granary",
+    33,
+    62,
+    "corn",
+    "colossus roller slinger scrapper roller",
+    true,
+  ),
+  nest: den(
+    "Silk Hollow",
+    -31,
+    62,
+    "spider",
+    "scrapper slinger scrapper slinger scrapper scrapper",
+  ),
+  forge: den(
+    "Geode Forge",
+    -62,
+    34,
+    undefined,
+    "colossus roller hurler crystal roller",
+    true,
+  ),
+};
 export const caverns = {
   northeast: room(31, -33, 10),
   southeast: room(33, 31, 11),
   southwest: room(-31, 34, 10),
   northwest: room(-33, -29, 11),
+  ...dens,
 };
 export const chambers = [
   hall,
@@ -59,7 +135,24 @@ export const passages = [
   tunnel(bends.forest, caverns.northwest, 2.3),
   tunnel(caverns.northwest, bends.marsh, 2.3),
 ];
-export const tunnels = [...roads, ...passages];
+export const wings = [
+  ["northwest", "crypt", "throne"],
+  ["northeast", "fen", "reef"],
+  ["southeast", "cellar", "silo"],
+  ["southwest", "nest", "forge"],
+];
+export const galleries = wings.flatMap(([start, a, b]) =>
+  [
+    [start, a],
+    [a, b],
+    [b, start],
+  ].map(([from, to]) => ({
+    ...tunnel(caverns[from], caverns[to], 2.8),
+    from,
+    to,
+  })),
+);
+export const tunnels = [...roads, ...passages, ...galleries];
 
 // Solid things inside the hall: the root crystal in the middle, and the
 // foundation pillars of the castle around it.
@@ -88,6 +181,12 @@ export const camps = [
   camp(caverns.southeast, ["colossus", "roller", "hurler"]),
   camp(caverns.southwest, ["crystal", "roller", "crystal"]),
   camp(caverns.northwest, ["brute", "bomber", "guard", "scrapper"]),
+  ...Object.values(dens).map((o) => ({
+    ...camp(o, o.foes),
+    breed: o.breed,
+    boss: o.boss,
+    name: o.name,
+  })),
 ];
 
 // A way down in each territory. `yaw` faces out of the opening, on the

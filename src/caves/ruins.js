@@ -32,6 +32,9 @@ const diamond = (x, y, w, h, turn = 0) =>
 
 // The signs of the gates in the town wall, and two faces that warn.
 const fields = {
+  skull: 0x4c2869,
+  crab: 0x184a85,
+  spider: 0x462163,
   farm: 0x1f7a56,
   forest: 0x2f66a6,
   peaks: 0xc8452f,
@@ -41,6 +44,63 @@ const fields = {
   golem: 0x7b1f55,
 };
 const pictures = {
+  skull(draw) {
+    draw(cream, round(0.76, 12, 0, 0.17));
+    draw(
+      cream,
+      [
+        [-0.49, 0.06],
+        [0.49, 0.06],
+        [0.42, -0.76],
+        [-0.42, -0.76],
+      ],
+      1,
+    );
+    for (const s of sides) {
+      draw(dark, round(0.218, 7, 0.307 * s, 0.11), 2);
+      draw(dark, diamond(0.15 * s, -0.69, 0.046, 0.19), 2);
+    }
+    draw(dark, diamond(0, -0.27, 0.083, 0.14), 2);
+  },
+  crab(draw) {
+    const red = 0xff633c;
+    draw(red, round(0.54, 8, 0, -0.21));
+    for (const s of sides) {
+      draw(
+        red,
+        [
+          [0.22, 0.03],
+          [0.46, 0.68],
+          [0.65, 0.39],
+          [0.91, 0.64],
+          [0.94, 0.13],
+          [0.4, -0.27],
+        ].map(([x, y]) => [x * s, y]),
+      );
+      for (const y of [-0.21, -0.46])
+        draw(red, diamond(s * 0.56, y, 0.39, 0.08, -s * 0.47));
+      draw(cream, round(0.088, 6, s * 0.2, -0.01), 1);
+    }
+  },
+  spider(draw) {
+    for (const s of sides)
+      for (let i = -1; i <= 2; i++) {
+        const y = 0.15 - i * 0.19;
+        draw(
+          cream,
+          [
+            [0.13, y],
+            [0.67, y * 2],
+            [0.87, y * 2 - 0.34],
+            [0.63, y * 2 - 0.14],
+            [0.13, y - 0.08],
+          ].map(([x, z]) => [s * x, z]),
+        );
+      }
+    draw(cream, round(0.42, 9, 0, 0.26), 1);
+    draw(cream, round(0.33, 9, 0, -0.32), 1);
+    for (const s of sides) draw(0x922364, round(0.081, 6, s * 0.14, -0.38), 2);
+  },
   farm(draw) {
     draw(0xe0912a, [
       [-0.05, -0.8],
@@ -234,10 +294,28 @@ export function emblem(g, kind, size, y, z, step = 0.02) {
   });
 }
 // Inlaid in the floor, to be seen from the courier's side.
-export function medallion(kind, size) {
+export function medallion(kind, size, arrow) {
   return (o, g) => {
     const laid = new T.Group();
     emblem(laid, kind, size, 0, 0, 0.0025);
+    if (arrow) {
+      for (const side of sides) {
+        const x = side * size * 1.57;
+        shape(
+          laid,
+          arrow,
+          [
+            [x - 0.26, -0.32],
+            [x, 0.06],
+            [x + 0.26, -0.32],
+            [x + 0.26, 0.03],
+            [x, 0.41],
+            [x - 0.26, 0.03],
+          ],
+          0.003,
+        );
+      }
+    }
     laid.rotation.x = -PI / 2;
     laid.updateMatrix();
     for (const child of [...laid.children]) {
@@ -627,3 +705,72 @@ export const circle = (light, r) => (o, g) => {
     m.position.set(-sin(a) * r * 0.88, 0.022, -cos(a) * r * 0.88);
   }
 };
+
+// Wall reliefs in the outer galleries.
+export function tomb(o, g) {
+  box(o, 0x292541, 0, 1.35, 0, 1.53, 2.7, 0.72);
+  box(o, 0x514567, 0, 1.56, 0.34, 1.23, 2.61, 0.22);
+  for (const s of sides) {
+    box(o, 0x827494, s * 0.73, 1.47, 0.37, 0.19, 2.94, 0.27);
+    cone(o, gold, s * 0.73, 3.16, 0.37, 0.18, 0.61, 0, 4);
+  }
+  box(o, 0x827494, 0, 2.88, 0.24, 1.94, 0.32, 0.79);
+  emblem(g, "skull", 0.426, 2, 0.49);
+  for (const s of sides)
+    box(g, 0x51fdff, s * 0.2, 0.86, 0.47, 0.044, 0.84, 0.03);
+}
+export function standard(o, g) {
+  box(o, 0x801937, 0, 2.07, 0, 1.72, 3.68, 0.18);
+  box(o, gold, 0, 3.94, 0, 2.16, 0.14, 0.24);
+  for (const s of sides) box(o, gold, s * 0.76, 2.07, 0.1, 0.084, 3.69, 0.067);
+  emblem(g, "skull", 0.57, 2.46, 0.14);
+  for (const i of [-1, 0, 1])
+    cone(g, gold, 0.24 * i, 3.38, 0.18, 0.172, 0.42, 0, 4);
+}
+export function coral(o, g, v) {
+  const red = v % 2 ? 0xfe6475 : 0xff9653;
+  for (const s of sides) {
+    box(o, red, s * 0.43, 0.76, 0.2, 0.24, 1.75, 0.29).rotation.z = -s * 0.49;
+    for (let i = 0; i < 3; i++) {
+      const x = s * (0.31 + i * 0.31),
+        y = 0.66 + i * 0.45;
+      box(o, red, x, y + 0.35, 0.23, 0.17, 0.85, 0.18);
+      rock(g, 0xffd49a, x, y + 0.8, 0.23, 0.124, 0.163, 0.124);
+    }
+  }
+  cone(o, red, 0, 1, 0.18, 0.23, 2.14, 0.58, 6);
+  rock(g, 0xfff2a1, 0, 2.1, 0.18, 0.163, 0.18, 0.163);
+}
+export function web(o, g) {
+  // Concentric silks and spokes cling to the wall above the egg sacs.
+  const n = 8,
+    tint = 0xbfc9ff;
+  for (let i = 0; i < n; i++) {
+    const a = (i * 2 * PI) / n;
+    box(
+      g,
+      tint,
+      0.86 * sin(a),
+      2.42 + 0.86 * cos(a),
+      0.36,
+      0.038,
+      1.76,
+      0.03,
+    ).rotation.z = -a;
+    for (const r of [0.45, 0.88, 1.31]) {
+      const b = a + PI / n;
+      box(
+        g,
+        tint,
+        r * sin(b),
+        2.42 + r * cos(b),
+        0.36,
+        0.84 * r,
+        0.026,
+        0.026,
+      ).rotation.z = -b;
+    }
+  }
+  for (const s of sides)
+    rock(o, 0xd3c4f3, s * 0.36, 0.58, 0.36, 0.44, 0.64, 0.4);
+}

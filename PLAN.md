@@ -214,4 +214,8 @@ Production build and 230 tests passed. Tests cover 23 cavern enemies, harvest lo
 ## Skeletons and the lower caverns
 
 1. Rebuilt the four Reach skeletons with hollow rib cages, jointed bones, moving eyes and brows, individual headgear and new weapons. Their health bars follow the new silhouettes. Checked a rendered lineup in Chromium, shared geometry, attack and stun poses, and triangle limits. Production build and 231 tests passed.
-2. Next extend the deep roads beyond the four existing lairs with themed encounters for skeletons, island and cavern creatures, and regional enemies. Keep the old fast routes and checkpoints usable. Verify touch, offline play and cart access. Physical iPad and signed-in testing remain open.
+2. Added four loops beyond the original corner caverns. Follow floor symbols at the bends, then pass the original camp. Skulls lead northwest to Lantern Crypt and Court of Bones. Crabs lead northeast to Sunken Shrine and Claw Cove. Wheat leads southeast to Raider Cellar and The Old Granary. Spiders lead southwest to Silk Hollow and Geode Forge.
+
+Eight rooms and twelve tunnels add 44 respawning enemies, including six bosses. These camps use ordinary combat coin drops and leave trial unlocks alone. Hunt guidance skips species that cannot fulfill the hunt. Scenery loads by proximity and releases distant geometry to stay within the existing triangle and draw limits.
+
+Production build and 233 tests passed. Checked both directions of every new tunnel on foot and with cart clearance, all eight clears and respawns, guest checkpoints, cloud position conversion, camera clearance, room budgets and original express routes. Chromium touch emulation covered the skeleton, spider and crab fights, the skull turn, simultaneous touches, rotation, freeze and resume, and reloading the Court of Bones offline. Next check physical iPad performance crossing between rooms and signed-in play.

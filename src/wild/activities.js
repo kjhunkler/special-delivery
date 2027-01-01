@@ -1,3 +1,4 @@
+import { underground, wings, caverns, hall } from "../caves/map.js";
 import { makeTimber } from "./timber.js";
 import { makeHarvest } from "./harvest.js";
 import { makeMine } from "./mine.js";
@@ -18,6 +19,27 @@ export function makeActivities({
   bram,
   pond = makePond,
 }) {
+  const lairs = combat.camps.flatMap((camp, index) =>
+    camp.name && underground(camp)
+      ? [{ camp, crew: combat.goblins.filter((g) => g.camp === index) }]
+      : [],
+  );
+  function caveNote() {
+    if (near(hall.x, hall.z, hall.r))
+      return "◆  Follow the floor symbols at the bends";
+    for (const { camp, crew } of lairs) {
+      if (!near(camp.x, camp.z, camp.r + 6)) continue;
+      const left = crew.filter((g) => g.act !== "gone").length;
+      return left
+        ? camp.name + "  ·  ⚔ " + left
+        : "★  " + camp.name + " cleared";
+    }
+    for (const [corner, a, b] of wings) {
+      const room = caverns[corner];
+      if (near(room.x, room.z, room.r + 3))
+        return "◆  " + caverns[a].name + "  ·  " + caverns[b].name;
+    }
+  }
   const timber = makeTimber({ scene, p, cart, orders, save, sound, pay, bram });
   const farm = makeHarvest({ scene, combat, p, cart, pay, save, sound });
   const mine = makeMine({ scene, combat, p, relocate, sound, save, pay });
@@ -156,7 +178,7 @@ export function makeActivities({
     if (!inside && !trip && !mine.active && p.x < 450) {
       const crops = farm.update(dt, time, near, offer);
       const logs = timber.update(dt, time, near, offer, meter, state.facing);
-      message = crops ?? message ?? logs;
+      message = underground(p) ? caveNote() : (crops ?? message ?? logs);
     }
     if (state.roll || p.y || state.lunge || state.scare > 0.7) {
       action = null;

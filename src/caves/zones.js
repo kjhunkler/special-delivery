@@ -3,14 +3,15 @@ import {
   bends,
   caverns,
   gates,
+  galleries,
   hall,
   passages,
   portals,
   roads,
 } from "./map.js";
 
-// Every place below belongs to the hall, to one of the four arms or to one
-// of the four caverns. Light, fog, rock and scenery all follow from that.
+// Split each outer gallery at its midpoint. Light, fog, rock and scenery
+// follow the nearest chamber, blending where two zones meet.
 const disc = ({ x, z, r }) => ({ x1: x, z1: z, dx: 0, dz: 0, inv: 0, r });
 const line = ({ x1, z1, x2, z2, half }) => {
   const dx = x2 - x1,
@@ -36,6 +37,17 @@ export const zones = [
     areas: [
       disc(caverns[id]),
       ...passages.filter((o) => ends(o, caverns[id])).map(line),
+      ...galleries
+        .filter((o) => o.to === id || o.from === id)
+        .map((o) =>
+          line({
+            ...o,
+            x1: caverns[id].x,
+            z1: caverns[id].z,
+            x2: (o.x1 + o.x2) / 2,
+            z2: (o.z1 + o.z2) / 2,
+          }),
+        ),
     ],
   })),
 ];
@@ -85,6 +97,18 @@ function share(x, z) {
 }
 
 const palette = {
+  crypt: [0x121128, 0xbee6ff, 0x544479, 0xb9e5ff, 0x68faff, 0x516984, 0x4a4a78],
+  throne: [
+    0x230926, 0xffccd8, 0x75395a, 0xffb596, 0xff6154, 0x765166, 0x6e354f,
+  ],
+  fen: [0x041e24, 0xa5ffe1, 0x316b68, 0xaffeae, 0x77ffef, 0x37695e, 0x285264],
+  reef: [0x072038, 0xb5faff, 0x42518d, 0xffdec3, 0x6beeff, 0x648ca2, 0x395375],
+  cellar: [
+    0x241222, 0xffdbb2, 0x844650, 0xffab75, 0xff7e4a, 0x945b4e, 0x6f4253,
+  ],
+  silo: [0x20170d, 0xfff0ad, 0x7a6520, 0xffdd6e, 0xb1ff58, 0x927f43, 0x7e5834],
+  nest: [0x110c2d, 0xf5c1ff, 0x73418b, 0xc997ff, 0xff7dff, 0x56427a, 0x392960],
+  forge: [0x220e1a, 0xffc893, 0x893245, 0xff9737, 0xff5334, 0x72484b, 0x643948],
   // void, sky light, ground light, sun, rim, floor, rock
   hall: [0x11111f, 0xffeedb, 0x77688c, 0xffe2b4, 0xbfd8ff, 0xa08c86, 0x8d7c99],
   farm: [0x14121a, 0xffe9b4, 0x7d6549, 0xffd67e, 0xffe6a0, 0xb0914f, 0x9a6c3c],
@@ -137,6 +161,14 @@ export function blend(x, z, targets) {
 
 // The colour of each arm, of its road and of its markers.
 export const glow = {
+  crypt: 0x51fdff,
+  throne: 0xff4156,
+  fen: 0x49ffc7,
+  reef: 0x61cfff,
+  cellar: 0xff833a,
+  silo: 0xffdf3a,
+  nest: 0xee77ff,
+  forge: 0xff522b,
   hall: 0xffd36b,
   farm: 0xffcb3d,
   forest: 0x6df07a,

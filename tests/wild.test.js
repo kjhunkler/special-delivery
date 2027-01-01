@@ -93,6 +93,7 @@ function world(t) {
   const defeat = (breed) => {
     let foes = combat.goblins.filter(
       (g) =>
+        Math.hypot(p.x - g.x, p.z - g.z) < 50 &&
         (typeof breed === "function" ? breed(g) : g.breed === breed) &&
         g.act !== "gone",
     );

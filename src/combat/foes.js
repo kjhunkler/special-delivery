@@ -48,6 +48,9 @@ export const kinds = {
   // A walking boulder pile twice the courier's height.
   colossus: foe("golem", 20, 1.25, 1.6, 3, 1.35, 3.3, 28, { heavy: true }),
 };
+// These creatures borrow a combat style, but do not count toward a
+// goblin or golem hunt. Keep guide destinations and credited kills in sync.
+export const huntable = (breed) => !["bone", "spider", "crab"].includes(breed);
 export const families = { goblin: "slinger", golem: "roller" };
 
 // What a foe can be doing. `t` runs from 0 to 1 through every act that

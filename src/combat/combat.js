@@ -115,6 +115,7 @@ export function makeCombat({
         kind,
         camp: c,
         breed: camp.breed,
+        boss: !!camp.boss && i === 0,
         home,
         health: 0,
         fierce: !!camp.region.fierce,
@@ -153,7 +154,8 @@ export function makeCombat({
       aim: null,
       think: 0,
       time: g.id * 1.7,
-      health: kinds[g.kind].health,
+      health: kinds[g.kind].health * (g.boss ? 2 : 1),
+      shown: undefined,
       felt: 0,
       cool: 0.4,
       stun: 0,
@@ -271,8 +273,7 @@ export function makeCombat({
             g.robbing = false;
           }
           rise(g);
-          g.shown = undefined;
-          if (g.boss) g.health *= 2;
+
           notice(g);
         });
       },
@@ -866,7 +867,7 @@ export function makeCombat({
     if (g.act === "retreat") {
       g.back ??= () => (g.wayHome ??= route(g.home));
       if (travel(g, g.home, dt, 0.7, g.back) || g.t > (g.fierce ? 40 : 14)) {
-        g.health = kind.health;
+        g.health = kind.health * (g.boss ? 2 : 1);
         begin(g, "idle");
       }
       return;

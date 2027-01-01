@@ -55,6 +55,11 @@ test("the deep roads stay within their budget", () => {
   ])
     for (let yaw = 0; yaw < 6; yaw += 1.57) {
       const { camera } = look({ x: spot.x, z: spot.z + 4 }, yaw);
+      let resident = 0;
+      root.traverse((o) => {
+        if (o.isMesh) resident += size(o);
+      });
+      assert.ok(resident < 90000, JSON.stringify({ spot, resident }));
       const frame = new Frustum().setFromProjectionMatrix(
         new Matrix4().multiplyMatrices(
           camera.projectionMatrix,
@@ -82,26 +87,30 @@ test("far parts rest, and everything does while the courier is above", () => {
 });
 
 test("solid scenery stays by the walls, off the roads and out of the camps", () => {
-  look(hall);
   const v = new Vector3();
-  for (const name of ["Ruins", "Glow", "Rock"])
-    root.traverse((o) => {
-      if (o.name !== name) return;
-      const { position } = o.geometry.attributes;
-      for (let i = 0; i < position.count; i++) {
-        v.fromBufferAttribute(position, i);
-        // Flat on the floor, or well overhead.
-        if (v.y <= 0.036 || v.y > 2.9) continue;
-        if (pillars.some((q) => Math.hypot(q.x - v.x, q.z - v.z) < q.r + 0.4))
-          continue;
-        const gap = fromWall(v.x, v.z);
-        assert.ok(gap > -1.2, JSON.stringify({ name, v, gap }));
-        for (const c of camps)
-          assert.ok(
-            Math.hypot(c.x - v.x, c.z - v.z) > c.r - 0.05 || gap > -0.6,
-          );
-      }
-    });
+  // Rooms stream in on approach. Check each zone's geometry while resident.
+  for (const [id, room] of Object.entries({ hall, ...gates, ...caverns })) {
+    look(room);
+    const section = scene.getObjectByName("Deep " + id);
+    for (const name of ["Ruins", "Glow", "Rock"])
+      section.traverse((o) => {
+        if (o.name !== name) return;
+        const { position } = o.geometry.attributes;
+        for (let i = 0; i < position.count; i++) {
+          v.fromBufferAttribute(position, i);
+          // Flat on the floor, or well overhead.
+          if (v.y <= 0.036 || v.y > 2.9) continue;
+          if (pillars.some((q) => Math.hypot(q.x - v.x, q.z - v.z) < q.r + 0.4))
+            continue;
+          const gap = fromWall(v.x, v.z);
+          assert.ok(gap > -1.2, JSON.stringify({ name, v, gap }));
+          for (const c of camps)
+            assert.ok(
+              Math.hypot(c.x - v.x, c.z - v.z) > c.r - 0.05 || gap > -0.6,
+            );
+        }
+      });
+  }
 });
 
 test("no wall or prop comes between the courier and the camera", () => {

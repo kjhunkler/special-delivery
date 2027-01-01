@@ -1,6 +1,10 @@
+import { makeCombat } from "../src/combat/combat.js";
+import { kinds } from "../src/combat/foes.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  dens,
+  galleries,
   portals,
   chambers,
   caverns,
@@ -177,4 +181,91 @@ test("device saves resume below, the cloud gets the nearest way out", () => {
   const cart = makeCart();
   cart.restore({ x: hall.x + 6, z: hall.z + 1, yaw: 0 });
   assert.equal(cart.x, hall.x + 6);
+});
+
+test("Every new gallery is open both ways for a courier and cart, with working guest checkpoints", () => {
+  assert.equal(galleries.length, 12);
+  for (const { from, to } of galleries) {
+    const a = caverns[from],
+      b = caverns[to];
+    for (const cart of [false, true]) {
+      assert.ok(travel(a, b, cart) < apart(a, b) + 3, from + " to " + to);
+      assert.ok(travel(b, a, cart) < apart(a, b) + 3, to + " to " + from);
+    }
+  }
+  for (const o of Object.values(dens)) {
+    const p = { x: 0, z: 0 };
+    restorePoint(p, o);
+    assert.equal(apart(p, o), 0);
+    const row = onlinePoint(p);
+    assert.ok(Math.hypot(row.x, row.z) < 18.001);
+  }
+});
+
+test("All eight new camps fight, clear and respawn with their own enemies and boss strength", () => {
+  const combat = makeCombat({
+    clear: clearVillage,
+    blocked,
+    route: makeRoute,
+    gear: new Set(["staff"]),
+  });
+  const p = { x: 0, z: 0, y: 0 },
+    cart = { x: 0, z: 0 };
+  let swing = 0;
+  const tick = () => combat.advance(0.05, p, { swing, facing: 0 }, cart);
+  const lairs = Object.values(dens);
+  assert.equal(lairs.length, 8);
+  const crews = [];
+  for (const room of lairs) {
+    const crew = combat.goblins.filter(
+      (g) => combat.camps[g.camp].name === room.name,
+    );
+    crews.push(crew);
+    assert.deepEqual(
+      crew.map((g) => g.kind),
+      room.foes,
+    );
+    assert.equal(crew.filter((g) => g.boss).length, Number(room.boss));
+    assert.ok(
+      crew.every(
+        (g) => g.breed === room.breed && clear(g, kinds[g.kind].radius),
+      ),
+    );
+    p.x = room.x;
+    p.z = room.z;
+    tick();
+    assert.ok(
+      crew.every((g) => g.aggro),
+      room.name,
+    );
+    for (const g of crew) {
+      p.x = g.x;
+      p.z = g.z;
+      for (let i = 0; i < 35 && g.health > 0; i++)
+        combat.advance(
+          0.001,
+          p,
+          { swing: ++swing, attack: "slam", facing: 0 },
+          cart,
+        );
+    }
+    for (let i = 0; i < 20; i++) tick();
+    assert.ok(
+      crew.every((g) => g.act === "gone"),
+      room.name,
+    );
+    assert.ok(
+      combat.take().some((e) => e.type === "cleared" && crew.includes(e.foe)),
+    );
+  }
+  p.x = 0;
+  p.z = 0;
+  for (let i = 0; i < 1610; i++) tick();
+  const roster = crews.flat();
+  assert.equal(roster.length, 44);
+  assert.equal(roster.filter((g) => g.boss).length, 6);
+  for (const g of roster) {
+    assert.notEqual(g.act, "gone");
+    assert.equal(g.health, kinds[g.kind].health * (g.boss ? 2 : 1));
+  }
 });

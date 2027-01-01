@@ -4,6 +4,8 @@ import {
   bends,
   caverns,
   crystal,
+  galleries,
+  dens,
   gates,
   hall,
   passages,
@@ -28,7 +30,10 @@ import * as built from "./ruins.js";
 
 const { PI, abs, sin, cos, hypot, min, max } = Math;
 const sides = [-1, 1];
-const seen = 44;
+// Keep walls beyond the last visible decorations. A small margin on the
+// way out avoids rebuilding a room while pacing near its threshold.
+const seen = 33,
+  detail = 22;
 
 // Collect the scenery of each zone in two batches, one lit and one that
 // glows. Every item keeps its place in them, so it can be left out.
@@ -37,7 +42,13 @@ function stage(root) {
   const sets = zones.map(({ id }) => {
     const base = group(root);
     base.name = `Deep ${id}`;
-    return { base, solid: group(base), shine: group(base), items: [] };
+    return {
+      base,
+      solid: group(base),
+      shine: group(base),
+      items: [],
+      plan: [],
+    };
   });
   const matrix = new T.Matrix4(),
     turn = new T.Quaternion(),
@@ -46,10 +57,15 @@ function stage(root) {
     part = new T.Box3();
   let count = 0;
   function add(model, o) {
-    const { x, z, y = 0, yaw = 0, size = 1, zone = zoneAt(x, z), light } = o;
-    const set = sets[zone];
+    const { x, z, zone = zoneAt(x, z), light } = o;
+    sets[zone].plan.push({ model, o, v: o.v ?? count++ });
+    if (light)
+      lamps.push({ x, z, y: o.high ?? 1.2, r: 4, color: light, ...o.lamp });
+  }
+  function build(set, { model, o, v }) {
+    const { x, z, y = 0, yaw = 0, size = 1 } = o;
     const drafts = [new T.Group(), new T.Group()];
-    model(...drafts, o.v ?? count++);
+    model(...drafts, v);
     matrix.compose(
       new T.Vector3(x, y, z),
       turn.setFromAxisAngle(up, yaw),
@@ -69,8 +85,6 @@ function stage(root) {
       }
       return [start, target.children.length];
     });
-    if (light)
-      lamps.push({ x, z, y: o.high ?? 1.2, r: 4, color: light, ...o.lamp });
     if (o.fixed) return;
     const { min: a, max: b } = bounds;
     set.items.push({
@@ -85,8 +99,18 @@ function stage(root) {
       hidden: false,
     });
   }
-  function finish() {
-    for (const set of sets) {
+  function stream(set, distance) {
+    if (set.lit && distance > detail + 2) {
+      for (const group of [set.solid, set.shine]) {
+        group.children[0].geometry.dispose();
+        group.clear();
+      }
+      set.glow.dispose();
+      set.lit = set.glow = null;
+      set.items.length = 0;
+    }
+    if (!set.lit && distance < detail) {
+      for (const draft of set.plan) build(set, draft);
       const { solid, shine, items } = set;
       const starts = [solid, shine].map((o) => {
         let n = 0;
@@ -114,7 +138,7 @@ function stage(root) {
         );
     }
   }
-  return { sets, lamps, add, finish };
+  return { sets, lamps, add, stream };
 }
 
 // Things that glow take no light, so give their facets some depth.
@@ -320,6 +344,14 @@ function dress({ add }) {
       }
   });
 
+  // Show the outer wing at the first turn off the fast lane, before
+  // the original camp. Keep its own warning overhead.
+  const trailSigns = {
+    northwest: "skull",
+    northeast: "crab",
+    southwest: "spider",
+    southeast: "farm",
+  };
   // Each of the smaller ways ends in a cavern, and says so.
   for (const o of passages) {
     const lair = lairs.find((id) =>
@@ -350,6 +382,13 @@ function dress({ add }) {
             lamp: { y: 0.8, r: 4 },
           });
         if (!inner)
+          add(built.medallion(trailSigns[lair], 0.98, 0xffd160), {
+            ...m,
+            y: 0.018,
+            zone,
+            fixed: true,
+          });
+        if (!inner)
           add(built.crest(face, "hall"), {
             ...m,
             y: -0.55,
@@ -357,6 +396,52 @@ function dress({ add }) {
             light: glow[lair],
             lamp: { y: 5, r: 4 },
           });
+      });
+    }
+  }
+
+  // Both ends show the creature ahead. The reverse indicates the way back.
+  const signs = {
+    crypt: "skull",
+    throne: "skull",
+    reef: "crab",
+    fen: "marsh",
+    nest: "spider",
+    forge: "golem",
+    cellar: "goblin",
+    silo: "farm",
+  };
+  for (const { from, to } of galleries) {
+    for (const [id, goal] of [
+      [from, to],
+      [to, from],
+    ]) {
+      const a = caverns[id],
+        b = caverns[goal];
+      const distance = hypot(b.x - a.x, b.z - a.z),
+        dx = (b.x - a.x) / distance,
+        dz = (b.z - a.z) / distance;
+      const x = a.x + dx * (a.r + 1.25),
+        z = a.z + dz * (a.r + 1.25);
+      const zone = 1 + arms.length + lairs.indexOf(id),
+        light = glow[goal];
+      const sign = signs[goal] ?? "hall";
+      doorway(x, z, dx, dz, 3.17, (m, legs) => {
+        for (const leg of legs)
+          add(built.fang(0x4b425c, light), {
+            ...leg,
+            zone,
+            light,
+            lamp: { y: 1.9, r: 3.3 },
+          });
+        add(built.medallion(sign, 1.1, light), {
+          ...m,
+          zone,
+          y: 0.018,
+          fixed: true,
+          light,
+          lamp: { r: 3.8, power: 0.32 },
+        });
       });
     }
   }
@@ -482,6 +567,60 @@ function dress({ add }) {
       [grown.stalagmite(0x5c4c98, 0xc0a0ff)],
     ],
   );
+  const denArt = {
+    crypt: [
+      [built.tomb],
+      [built.monolith(glow.crypt), glow.crypt],
+      [built.candles, 0xffbe5a],
+    ],
+    throne: [
+      [built.standard, glow.throne],
+      [built.tomb],
+      [built.brazier, 0xff5533],
+    ],
+    fen: [
+      [pool(grown.lotus(1.1)), 0x83ffdd],
+      [grown.root(undefined, 0x55ffdd)],
+      [grown.reeds],
+    ],
+    reef: [
+      [built.coral, 0xff856a],
+      [pool(grown.reeds), 0x61cfff],
+      [built.crate],
+    ],
+    cellar: [
+      [built.tent],
+      [grown.barrels],
+      [built.brazier, 0xff9244],
+      [built.crate],
+    ],
+    silo: [
+      [grown.wheat, glow.silo],
+      [built.crate],
+      [grown.root()],
+      [grown.barrels],
+    ],
+    nest: [
+      [built.web, 0xac82ff],
+      [grown.mushrooms(violet, 0.77), glow.nest],
+      [built.web],
+    ],
+    forge: [
+      [built.mineCart],
+      [grown.gems(orange, 2.7), glow.forge],
+      [built.sleeper, 0xff4428],
+    ],
+  };
+  for (const id of Object.keys(dens)) {
+    const zone = 1 + arms.length + lairs.indexOf(id);
+    line(zone, 3.65, 1.24, -0.23, denArt[id], {
+      only: (q) => hypot(q.x - dens[id].x, q.z - dens[id].z) < dens[id].r + 1,
+    });
+    line(zone, 3.1, 0.39, -0.13, [
+      [grown.stalagmite(0x514564, glow[id])],
+      [grown.ore([glow[id], 0xffedbd])],
+    ]);
+  }
   lairs.forEach((id, i) => {
     const c = caverns[id];
     add(built.circle(glow[id], c.r * 0.46), {
@@ -1020,11 +1159,12 @@ export function makeDepths(scene) {
   const set = stage(root);
   pave(set);
   dress(set);
-  set.finish();
+
   makeRock(
     set.sets.map((o) => o.base),
     set.lamps,
   ).forEach(({ mesh, columns }, i) => {
+    set.sets[i].rock = mesh;
     set.sets[i].columns = columns.map((o) => ({
       ...o,
       hidden: false,
@@ -1041,11 +1181,21 @@ export function makeDepths(scene) {
     root.visible = underground(p);
     if (!root.visible) return;
     const c = camera.position;
-    set.sets.forEach(({ base, items, columns, lit: solid, glow: shine }, i) => {
-      base.visible = reach(zones[i], p.x, p.z) < seen;
-      if (!base.visible) return;
-      solid.castShadow = reach(zones[i], p.x, p.z) < 14;
-      shine.color.setScalar(
+    set.sets.forEach((section, i) => {
+      const { base, items, columns, rock } = section;
+      const distance = reach(zones[i], p.x, p.z);
+      set.stream(section, distance);
+      base.visible = distance < seen;
+      if (!base.visible) {
+        if (rock.parent && distance > seen + 3) {
+          rock.removeFromParent();
+          rock.geometry.dispose();
+        }
+        return;
+      }
+      if (!rock.parent) base.add(rock);
+      if (section.lit) section.lit.castShadow = distance < 14;
+      section.glow?.color.setScalar(
         1 + 0.07 * sin(time * 2.3 + i * 2) + 0.03 * sin(time * 7.1 + i),
       );
       for (const item of items) {

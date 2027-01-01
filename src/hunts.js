@@ -1,4 +1,4 @@
-import { kinds, families } from "./combat/foes.js";
+import { kinds, families, huntable } from "./combat/foes.js";
 import { homes } from "./orders.js";
 
 // Who asks for help against which foes. A family name counts every kind.
@@ -140,7 +140,7 @@ export function makeHunts({ random = Math.random } = {}) {
         camp = null;
       for (const g of foes) {
         // Ambushers count for the bounty, but have no permanent camp.
-        if (g.raider) continue;
+        if (g.raider || !huntable(g.breed)) continue;
         if (!matches(hunt.foe, g.kind)) continue;
         const c = camps[g.camp];
         const cost = apart(p, c) + (g.act === "gone" ? 200 : 0);

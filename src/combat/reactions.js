@@ -1,4 +1,4 @@
-import { kinds } from "./foes.js";
+import { kinds, huntable } from "./foes.js";
 
 const chips = [0xd9c7a8, 0xfff0c8, 0x9a8c7c];
 const flash = [0xffffff, 0xffe36b, 0xffa62e],
@@ -77,8 +77,7 @@ export function makeReactions({
         if (stone) play("crumble");
         voice("fall");
         if (e.coins) {
-          if (!["bone", "crab", "spider"].includes(e.foe?.breed))
-            defeated?.(e.kind);
+          if (huntable(e.foe?.breed)) defeated?.(e.kind);
           play("coin-drop");
         }
         fx.burst(e.x, high, e.z, flash, 18, 6);
