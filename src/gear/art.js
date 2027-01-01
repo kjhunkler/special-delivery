@@ -64,14 +64,14 @@ export function art(i) {
         ][n],
         "#ffc456",
       ) +
-      gem(0, -29, 12) +
+      gem(0, -29, n === 1 || n === 3 ? 9 : 12) +
       gem(0, 39, 5);
     body = `<g transform="translate(45 52) rotate(36)">${body}</g>`;
   } else if (i.slot === "ring") {
     body =
       '<circle cx="48" cy="56" r="24" fill="none" stroke="#361f38" stroke-width="15"/><circle cx="48" cy="56" r="24" fill="none" stroke="#ec9238" stroke-width="11"/><circle cx="48" cy="55" r="23" fill="none" stroke="#ffe79a" stroke-width="5"/>' +
       path("M50 41 17 37 25 27 39 30 48 20 58 30 71 27 79 37Z", "#ffcc61") +
-      gem(48, 29, 18) +
+      gem(48, 29, 17) +
       gem(24, 53, 5) +
       gem(72, 53, 5);
     body = `<g transform="rotate(23 48 48)">${body}</g>`;

@@ -167,3 +167,95 @@ test("Lightning arcs on ordinary swings, even with no targets, and clears afterw
   draw(scene, { hit: 0, facing: 0, time: 1.3 }, 0.016);
   assert.equal(rays.count, 0);
 });
+
+import { counters, counterAt } from "../src/gear/sites.js";
+import { echo } from "../src/gear/places.js";
+import { clearVillage } from "../src/village/layout.js";
+import { makeOrders } from "../src/orders.js";
+test("All eight stands can be approached, and each echo resets on mistakes", () => {
+  const gear = new Armory();
+  for (const c of counters) {
+    const p = c.room ? { x: 0, z: 1.9 } : { x: c.x, z: c.z };
+    if (!c.room) {
+      clearVillage(p);
+      assert.ok(Math.hypot(p.x - c.x, p.z - c.z) > 1);
+    }
+    assert.equal(counterAt(p, c.room, gear), c);
+    if (c.code) {
+      const lock = echo(c.code);
+      assert.equal(lock.press(c.code[0]), false);
+      assert.equal(lock.press(9), false);
+      assert.equal(lock.step, 0);
+      assert.deepEqual(
+        c.code.map((n) => lock.press(n)),
+        c.code.map((_, i) => i === c.code.length - 1),
+      );
+      assert.equal(lock.press(0), false);
+    }
+    gear.add(c.id);
+    assert.equal(counterAt(p, c.room, gear), undefined);
+  }
+  for (const slot of slots)
+    assert.equal(all.filter((i) => i.slot === slot).length, 6);
+});
+test("Shops spend the delivery purse once, never sell a puzzle or boss prize", () => {
+  const gear = new Armory(),
+    orders = makeOrders();
+  assert.equal(gear.buy("ash", orders), false);
+  orders.earn(600);
+  for (const id of ["gust", "sword", "toString"])
+    assert.equal(gear.buy(id, orders), false);
+  for (const { id, price, slot } of all.filter((i) => i.price)) {
+    const before = orders.coins;
+    assert.ok(gear.buy(id, orders));
+    assert.equal(gear.current[slot].id, id);
+    assert.equal(gear.buy(id, orders), false);
+    assert.equal(orders.coins, before - price);
+  }
+  assert.equal(orders.snapshot().coins, 45);
+});
+test("Thunder Loop strikes each foe once per roll and Cinder Coil persists behind the player", () => {
+  const { tick, crew, positions, combat, gear } = encounter("shock");
+  tick({ roll: 0.1 });
+  const hp = crew[0].health;
+  assert.ok(hp < 6);
+  assert.equal(crew[0].act, "stunned");
+  positions();
+  tick({ roll: 0.6 });
+  assert.equal(crew[0].health, hp);
+  tick({ roll: 0 });
+  gear.add("ash");
+  gear.equip("ash");
+  tick({ roll: 0.1 });
+  assert.equal(combat.fields[0].piece.id, "ash");
+});
+test("Void Lantern pulls in, Starfall throws back, Cinderbrand splashes a second foe", () => {
+  for (const id of ["well", "flare", "cinder"]) {
+    const { tick, crew, p, positions } = encounter(id);
+    if (id === "cinder") {
+      crew[1].x = p.x + 3;
+      tick({ attack: "lunge", lunge: 0.3, power: 1, facing: Math.PI / 2 });
+      assert.ok(crew[1].health < 6);
+    } else {
+      tick({ attack: "slam" });
+      if (id === "flare") assert.ok(crew[0].pushX > 10);
+      else {
+        for (let i = 0; i < 11; i++) {
+          positions();
+          tick({}, 0.05);
+        }
+        assert.ok(crew[0].pushX < 0);
+      }
+    }
+  }
+});
+test("Moonwalkers allow three jumps without repeated airtime resets", () => {
+  const p = new Vector3(),
+    motion = makeMotion(p, null, () => {});
+  motion.outfit = { boots: catalog.leap };
+  for (let i = 0; i < 4; i++) {
+    motion.action("jump");
+    for (let j = 0; j < 10; j++) motion.advance(1 / 60, 0, 0, 0);
+  }
+  assert.equal(motion.state.flap, 2);
+});

@@ -189,3 +189,9 @@ The production build and all 210 tests passed, including held course at 20, 60 a
 2. Next add eight more pieces, merchants in town and the Reach, and hidden puzzles across the regions. Verify transaction safety, puzzle access and each new effect.
 
 Production build and 218 tests passed, including the complete boss and voyage routes. Chromium touch emulation showed the gear rack in landscape and portrait and Stormcaller on an empty street. Swiping, using arrows, restoring the selected staff offline, simultaneous touch movement and camera input, rotation and background/resume passed. Physical iPad and signed-in play remain unchecked.
+
+### Shops and echo locks
+
+All 24 pieces are available. Copper’s Forge, Glass Garden, Meadow Outfitters and Frostspire sell gear. The Star Tower, Lantern Marsh, Crystal Hall and Rosewood hide echo locks with patterns of three to six runes. Their signs disappear after collection. The attack button shows the current blade or the airborne slam staff. Inspect a slot for controls, stats and location clues.
+
+The production build and 223 tests passed. Moving two shrines and one stall kept all cave mouths, marsh paths and Reach roads clear for loaded carts. Chromium touch emulation confirmed buying Race Boots, solving the relocated Crystal Hall lock, swiping to equip, offline guest restoration, simultaneous touches, rotation, background/resume and the molten pool. Next check physical tablet performance, especially during stacked fields, and signed-in saves. Check final balance against the Bone King with different loadouts.

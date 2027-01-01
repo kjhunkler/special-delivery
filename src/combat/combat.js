@@ -1,11 +1,11 @@
-import { equipped, affinity } from "../gear/catalog.js";
+import { equipped, affinity, catalog } from "../gear/catalog.js";
 import { MathUtils } from "three";
 import * as forest from "../forest/trails.js";
 import * as peaks from "../peaks/trails.js";
 import * as caves from "../caves/map.js";
 import { kinds, acts } from "./foes.js";
 
-export const staffRadius = 5;
+export const staffRadius = catalog.staff.radius;
 const { damp, clamp } = MathUtils;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -377,6 +377,7 @@ export function makeCombat({
     return true;
   }
 
+  let lastBurst = -1;
   const fields = [];
   let rolling = false,
     dodge,
@@ -393,27 +394,43 @@ export function makeCombat({
     visual?.(piece, area);
     return area;
   }
-  function pulse(piece, origin, periodic = false) {
+  function pulse(piece, origin, periodic = false, skip) {
     for (const g of goblins) {
       if (
         down(g) ||
+        skip?.has(g) ||
         apart(g, origin) > piece.radius + kinds[g.kind].radius ||
         blocked(origin.x, origin.z, g.x, g.z)
       )
         continue;
       const factor = affinity(piece.element, g);
+      if (piece.id === "well") {
+        const d = apart(g, origin) || 1;
+        const pull = Math.min(d * 4, 12);
+        g.pushX = ((origin.x - g.x) * pull) / d;
+        g.pushZ = ((origin.z - g.z) * pull) / d;
+        continue;
+      }
+      skip?.add(g);
       if (piece.power) damage(g, piece.power * factor, origin, true, periodic);
+      if (!periodic)
+        visual?.(piece, g, factor, piece.id === "shock" ? origin : null);
       if (piece.stun) {
         notice(g);
         stun(g, piece.stun * factor);
       }
     }
   }
+  const crossed = new Set();
   function spells(dt, p, state) {
     if (!rolling && state.roll) {
       dodge = equipped(gear, "ring");
+      crossed.clear();
+      if (dodge?.id === "ash") cast(dodge, p);
+      if (dodge?.id === "shock") visual?.(dodge, p);
       if (dodge?.id === "nova") pulse(dodge, cast(dodge, p));
     }
+    if (state.roll && dodge?.id === "shock") pulse(dodge, p, false, crossed);
     if (rolling && !state.roll && dodge?.id === "snow")
       pulse(dodge, cast(dodge, p));
     rolling = !!state.roll;
@@ -426,7 +443,7 @@ export function makeCombat({
         continue;
       }
       if (f.tick <= 0) {
-        f.tick += 0.65;
+        f.tick += f.piece.id === "well" ? 0.16 : 0.65;
         pulse({ ...f.piece, power: 1, stun: 0 }, f, true);
       }
     }
@@ -467,7 +484,8 @@ export function makeCombat({
       const { radius } = kinds[g.kind];
       const gap = apart(g, p) - radius;
       const flame = piece?.id === "staff" && slam;
-      if (slam ? gap > (piece?.radius ?? 2.2) : gap > 1.65) continue;
+      if (slam ? gap > (piece?.radius ?? 2.2) : gap > (piece?.reach ?? 1.65))
+        continue;
       if (slam && piece && blocked(p.x, p.z, g.x, g.z)) continue;
       const off = Math.abs(wrap(Math.atan2(g.x - p.x, g.z - p.z) - facing));
       if (attack !== "slam" && gap > 0.2 && off > 1.25) continue;
@@ -475,6 +493,19 @@ export function makeCombat({
       const factor = affinity(piece?.element, g);
       const landed = damage(g, amount * factor, p, heavy);
       if (landed && piece) visual?.(piece, g, factor);
+      if (landed && piece?.id === "flare") {
+        g.pushX *= 3;
+        g.pushZ *= 3;
+      }
+      if (
+        landed &&
+        piece?.id === "cinder" &&
+        attack === "lunge" &&
+        lastBurst !== swing
+      ) {
+        lastBurst = swing;
+        pulse({ ...piece, power: 2 }, cast(piece, g), false, new Set([g]));
+      }
       if (landed && piece?.id === "rime" && state.combo === 2)
         stun(g, 1.7 * factor);
       // Only a direct player strike (including a shield block) can pick a

@@ -1,3 +1,7 @@
+import {
+  swingSeconds as hitTime,
+  chargeSeconds as chargeTime,
+} from "./gear/catalog.js";
 import { MathUtils } from "three";
 import { ground, constrainWalls } from "./terrain.js";
 import { clearVillage } from "./village/layout.js";
@@ -24,9 +28,7 @@ const runSpeed = 4.6,
   jumpSpeed = 6.6,
   greetingDuration = 2.35,
   rollTime = 0.48,
-  hitTime = 0.36,
-  lungeTime = 0.3,
-  chargeTime = 0.85;
+  lungeTime = 0.3;
 // Holding an aim this long turns the release into a lunge.
 export const minCharge = 0.3;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -78,7 +80,7 @@ export function makeMotion(p, cart, clear = clearVillage) {
     pushZ = 0,
     target = null,
     pace = 1;
-  let airJump = false,
+  let airJump = 0,
     blade,
     feet,
     band,
@@ -123,12 +125,12 @@ export function makeMotion(p, cart, clear = clearVillage) {
   }
   return {
     state,
-    // The foe that blows home in on, as { x, z, radius }.
     set outfit(value) {
       blade = value.sword;
       feet = value.boots;
       band = value.ring;
     },
+    // The foe that blows home in on, as { x, z, radius }.
     set target(foe) {
       target = foe;
     },
@@ -228,8 +230,8 @@ export function makeMotion(p, cart, clear = clearVillage) {
         state.aiming = buffered = false;
         return;
       }
-      if (name === "jump" && (p.y === 0 || (feet?.jumps === 2 && !airJump))) {
-        airJump = p.y > 0;
+      if (name === "jump" && (p.y === 0 || airJump + 1 < (feet?.jumps ?? 1))) {
+        airJump = p.y > 0 ? airJump + 1 : 0;
         if (airJump) state.flap = (state.flap ?? 0) + 1;
         vy = jumpSpeed;
         state.landing = 0;
@@ -312,6 +314,7 @@ export function makeMotion(p, cart, clear = clearVillage) {
         const distance =
           4.15 *
           (band?.stride ?? 1) *
+          (feet?.stride ?? 1) *
           (a * a * (3 - 2 * a) - b * b * (3 - 2 * b));
         slide(
           distance * Math.sin(state.facing),

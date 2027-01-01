@@ -1,5 +1,8 @@
+import { kinds } from "../combat/foes.js";
 // The four short ids remain the keys to the voyage. Owning a variant never
 // completes a trial. Slots and item ids are also used by local saves.
+export const swingSeconds = 0.36,
+  chargeSeconds = 0.85;
 export const slots = ["sword", "staff", "ring", "boots"];
 export const catalog = {};
 function item(slot, id, name, color, tip, hint, stats = {}) {
@@ -153,6 +156,87 @@ item(
   { speed: 1.15, jumps: 2 },
 );
 
+item(
+  "sword",
+  "cinder",
+  "Cinderbrand",
+  "#ff7246",
+  "Charged lunges erupt on contact",
+  "Copper’s forge · west side of town",
+  {
+    power: 1,
+    rate: 1.12,
+    charge: 0.82,
+    charged: 4,
+    element: "fire",
+    radius: 2.5,
+    price: 90,
+  },
+);
+item(
+  "sword",
+  "gust",
+  "Gale Saber",
+  "#6fffd5",
+  "Very fast charge • long reach • light cuts",
+  "Echo lock inside the Star tower",
+  { power: 0.8, rate: 1.48, charge: 0.49, charged: 3, reach: 2.3 },
+);
+item(
+  "staff",
+  "well",
+  "Void Lantern",
+  "#d78bff",
+  "Draws foes inward for 3s",
+  "Frostspire · southeast stall",
+  { power: 2, radius: 5, field: 3, stun: 0.5, price: 280 },
+);
+item(
+  "staff",
+  "flare",
+  "Starfall",
+  "#fff376",
+  "Searing close-range blast throws foes back",
+  "Echo lock southwest of Rosewood square",
+  { power: 6, radius: 2.8, element: "light" },
+);
+item(
+  "ring",
+  "ash",
+  "Cinder Coil",
+  "#ff853a",
+  "Leave a burning patch for 3s",
+  "Glass garden · east side of town",
+  { power: 1, radius: 1.85, field: 3, element: "fire", price: 65 },
+);
+item(
+  "ring",
+  "shock",
+  "Thunder Loop",
+  "#71ffe6",
+  "Zap foes along the roll",
+  "Echo lock southwest of the Deep Roads crystal",
+  { power: 1.5, radius: 1.75, element: "spark", stun: 0.75 },
+);
+item(
+  "boots",
+  "rush",
+  "Race Boots",
+  "#73ff9f",
+  "Run 44% faster • short rolls",
+  "Farmland · west of the carrot field",
+  { speed: 1.44, stride: 0.72, price: 120 },
+);
+item(
+  "boots",
+  "leap",
+  "Moonwalkers",
+  "#ffeeb6",
+  "Triple jump • run 10% slower",
+  "Echo lock on the first marsh island by the town gate",
+  { speed: 0.9, jumps: 3 },
+);
+
 export const all = Object.values(catalog);
 export function equipped(gear, slot) {
   return gear?.current?.[slot] ?? (gear?.has(slot) ? catalog[slot] : undefined);
@@ -173,8 +257,23 @@ export class Armory extends Set {
     this.current[piece.slot] = piece;
     return true;
   }
+  buy(id, wallet) {
+    const i = Object.hasOwn(catalog, id) && catalog[id];
+    if (
+      !i?.price ||
+      this.has(id) ||
+      !Number.isSafeInteger(wallet.coins) ||
+      wallet.coins < i.price
+    )
+      return false;
+    wallet.earn(-i.price);
+    this.add(id);
+    this.equip(id);
+    return true;
+  }
   restore(ids, selected) {
-    if (Array.isArray(ids)) for (const id of ids) this.add(id);
+    if (Array.isArray(ids))
+      for (const id of ids) if (typeof id === "string") this.add(id);
     if (Array.isArray(selected)) for (const id of selected) this.equip(id);
   }
   selected() {
@@ -207,12 +306,7 @@ export const matchups = {
   light: ["bone", "goblin"],
 };
 export function affinity(element, g) {
-  const family =
-    g.breed === "bone"
-      ? "bone"
-      : ["roller", "crystal", "hurler", "colossus"].includes(g.kind)
-        ? "golem"
-        : "goblin";
+  const family = g.breed === "bone" ? "bone" : kinds[g.kind]?.family;
   const pair = matchups[element];
   return !pair ? 1 : family === pair[0] ? 1.6 : family === pair[1] ? 0.75 : 1;
 }

@@ -18,6 +18,8 @@ import { direction, makeMotion } from "./motion.js";
 import { followCamera, views } from "./camera.js";
 import { Armory } from "./gear/catalog.js";
 import { makeWardrobe } from "./gear/wardrobe.js";
+import { counterAt } from "./gear/sites.js";
+import { makeCounters } from "./gear/places.js";
 import { makeMagic } from "./gear/magic.js";
 import { save as checkpoint, start } from "./save.js";
 import { ground } from "./terrain.js";
@@ -180,6 +182,22 @@ const insideMotion = makeMotion(lobby, null, (q) =>
 const gear = new Armory();
 outside.outfit = insideMotion.outfit = gear.current;
 const wardrobe = makeWardrobe(gear, sound, save);
+const markets = makeCounters(scene, gear, orders, sound, save, closePack);
+function offer() {
+  if (
+    cart.held ||
+    voyage.flights.up ||
+    position.y ||
+    motion.state.roll ||
+    motion.state.hit ||
+    motion.state.lunge ||
+    motion.state.aiming ||
+    fighting() ||
+    (inside && !visit)
+  )
+    return;
+  return counterAt(position, visit?.door.id, gear);
+}
 function save() {
   gear.awards({ orders, quest, voyage, collection });
   checkpoint();
@@ -307,7 +325,7 @@ let inside = false,
   position = p,
   motion = outside;
 function primary() {
-  if (voyage.near) return "discover";
+  if (voyage.near || offer()) return "discover";
   if (voyage.reach) {
     if (!cart.held && (fighting() || !voyage.mail.load)) return "attack";
     return motion.primary;
@@ -535,7 +553,16 @@ function use(mode) {
     return mode === "attack" ? strike() : motion.action(mode);
   }
   if (mode !== primary()) return;
-  if (mode === "discover") return voyage.near ? voyage.use() : discoverItem();
+  if (mode === "discover") {
+    if (voyage.near) return voyage.use();
+    const site = offer();
+    if (site) {
+      reset();
+      markets.open(site);
+      return;
+    }
+    return discoverItem();
+  }
   if (["collect", "hand", "load", "unload"].includes(mode)) return trade(mode);
   if (mode === "accept" || mode === "reward") return enlist(mode);
   if (mode === "enter" || mode === "exit")
@@ -705,6 +732,8 @@ function closePack() {
   if (!dialog.open) return;
   closedAt = performance.now();
   dialog.close();
+  motion.outfit = gear.current;
+  hud.refresh();
   sound.play("close");
 }
 $("#close").onpointerup = $("#close").onclick = closePack;
@@ -864,13 +893,14 @@ function frame(t) {
   for (const v of pointers.values())
     if (v.type === "camera" && v.distance >= 6) orbit.holdOrbit();
   motion.target = inside ? null : combat.target;
-  if (voyage.away)
-    outside.pace = voyage.reach ? voyage.mail.pace : voyage.sea ? 2.75 : 1.28;
-  if (voyage.away && !cart.held && !voyage.sea)
-    outside.pace =
-      ((voyage.reach ? voyage.mail.pace : 1.28) *
-        (gear.current.boots?.speed ?? 1)) /
-      1.28;
+  if (voyage.away) {
+    const pace = voyage.reach ? voyage.mail.pace : 1.28;
+    outside.pace = voyage.sea
+      ? 2.75
+      : cart.held
+        ? pace
+        : (pace * (gear.current.boots?.speed ?? 1)) / 1.28;
+  }
   motion.outfit = gear.current;
   const swing = motion.state.swing;
   const flights = voyage.flights;
@@ -965,6 +995,8 @@ function frame(t) {
     flights.glide,
   );
   discoveries.update(dt, position, camera, visit, inside);
+  markets.update(p, motion.state.time, voyage.near ? null : offer());
+  wardrobe.combatIcon(position.y > 0);
   updatePrimary();
   showSeals();
   if (inside) {

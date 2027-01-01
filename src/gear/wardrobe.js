@@ -1,5 +1,11 @@
 import { art } from "./art.js";
-import { slots, all, matchups } from "./catalog.js";
+import {
+  slots,
+  all,
+  matchups,
+  swingSeconds,
+  chargeSeconds,
+} from "./catalog.js";
 import "./wardrobe.css";
 export function makeWardrobe(gear, sound, save) {
   const panel = document.createElement("section"),
@@ -33,31 +39,35 @@ export function makeWardrobe(gear, sound, save) {
       "</div>";
     if (selected) {
       const pair = (i) => matchups[i.element];
+      const label = (id) => (id === "bone" ? "skeletons" : id + "s");
       const stats = (i) =>
         [
           i.slot === "sword"
-            ? `${i.power} dmg · ${(0.36 / (i.rate ?? 1)).toFixed(2)}s swing · ${(0.85 * (i.charge ?? 1)).toFixed(2)}s charge`
+            ? `${i.power} dmg · ${(swingSeconds / (i.rate ?? 1)).toFixed(2)}s swing · ${(chargeSeconds * (i.charge ?? 1)).toFixed(2)}s charge`
             : i.slot === "staff"
               ? i.power + " dmg · " + i.radius + " range"
               : "",
           pair(i)
-            ? "+ " +
-              pair(i)[0] +
-              "s   /   − " +
-              (pair(i)[1] === "bone" ? "skeletons" : pair(i)[1] + "s")
+            ? "+60% " + label(pair(i)[0]) + " / −25% " + label(pair(i)[1])
             : "",
         ]
           .filter(Boolean)
-          .join("<br>")
-          .replace("+ bones", "+ skeletons");
+          .join("<br>");
       panel.insertAdjacentHTML(
         "beforeend",
-        '<div class="rack">' +
+        '<div class="gear-action">' +
+          {
+            sword: "Tap to swing · Hold and release to lunge",
+            staff: "Jump, then attack before landing",
+            ring: "Roll to trigger your ring",
+            boots: "Run or jump to use your boots",
+          }[selected] +
+          '</div><div class="rack">' +
           group(selected)
             .map((i) => {
               const have = gear.has(i.id),
                 wear = gear.current[selected] === i;
-              return `<button data-id="${i.id}" style="--tone:${i.color}" aria-pressed="${wear}" ${!have ? "disabled" : ""}>${art(i)}<span><strong>${i.name}</strong><br>${i.tip}<small>${stats(i)}</small>${have ? "" : "<em>◆ " + i.hint + "</em>"}</span><b>${wear ? "✓" : have ? "＋" : ""}</b></button>`;
+              return `<button data-id="${i.id}" style="--tone:${i.color}" aria-pressed="${wear}" ${!have ? "disabled" : ""}>${art(i)}<span><strong>${i.name}</strong><br>${i.tip}<small>${stats(i)}</small>${have ? "" : "<em>◆ " + i.hint + (i.price ? " · " + i.price + " coins" : "") + "</em>"}</span><b>${wear ? "✓" : have ? "＋" : ""}</b></button>`;
             })
             .join("") +
           "</div>",
@@ -126,7 +136,22 @@ export function makeWardrobe(gear, sound, save) {
     );
     sound.play("medal");
   }
+  const attack = document.querySelector("#attack");
+  const emblem = document.createElement("span");
+  emblem.className = "weapon";
+  attack.append(emblem);
+  let shown;
   return {
+    combatIcon(airborne) {
+      const item = airborne
+        ? (gear.current.staff ?? gear.current.sword)
+        : gear.current.sword;
+      if (item === shown) return;
+      shown = item;
+      emblem.innerHTML = item ? art(item) : "";
+      attack.classList.toggle("armed", !!item);
+      attack.style.setProperty("--edge", item?.color ?? "");
+    },
     refresh() {
       selected = null;
       render();

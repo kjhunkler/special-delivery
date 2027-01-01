@@ -103,7 +103,24 @@ export function makeMagic(gear, combat, rig) {
         h = 0.85 + 0.38 * sin(17 * k),
         q = point(p, a, r, 0);
       q.y = ground(q.x, q.z);
-      if (piece.element === "ice") {
+      if (piece.id === "flare") {
+        line(
+          k % 2 ? c : 0xffffff,
+          point(q, a, 0.1, 0.18),
+          point(q, a, 0.1, 0.2 + 5 * h * fade),
+          0.059 * fade,
+        );
+        put(
+          shard,
+          0xffc63b,
+          q.x,
+          q.y + 2 * h * fade,
+          q.z,
+          0.18 * fade,
+          1.4 * fade,
+          0.18 * fade,
+        );
+      } else if (piece.element === "ice") {
         const size = h * fade * (piece.slot === "ring" ? 0.58 : 1);
         put(
           shard,
@@ -150,20 +167,24 @@ export function makeMagic(gear, combat, rig) {
     }
   }
   function molten(f, time) {
-    const s = 0.43,
-      shrink = Math.min(1, f.life * 3, (f.piece.field - f.life) * 4);
+    const s = f.piece.radius / 8.4,
+      shrink = Math.min(1, f.life * 3);
     for (let j = -6; j <= 6; j++)
       for (let k = -5; k <= 5; k++) {
         const dx = (k + (j % 2) * 0.5) * s * 1.732,
           dz = j * s * 1.5;
-        if (Math.hypot(dx, dz) > f.piece.radius) continue;
+        if (
+          Math.hypot(dx, dz) >
+          f.piece.radius * Math.min(1, 0.42 + (f.piece.field - f.life) * 3)
+        )
+          continue;
         const x = f.x + dx,
           z = f.z + dz,
           y = ground(x, z),
-          phase = j * 31 + k * 23 + time * 3;
+          phase = sin(j * 57 + k * 18) * 4 + time * 2;
         put(
           tile,
-          0xffb312,
+          0xffab12,
           x,
           y + 0.026,
           z,
@@ -174,7 +195,7 @@ export function makeMagic(gear, combat, rig) {
         const w = s * (0.82 + 0.13 * sin(phase)) * shrink;
         put(
           tile,
-          cos(phase) > 0.5 ? 0xff4a13 : sin(phase) > 0.2 ? 0x70253a : 0xc62318,
+          cos(phase) > 0.5 ? 0xff4a13 : sin(phase) > 0.2 ? 0x602137 : 0xc62318,
           x,
           y + 0.06,
           z,
@@ -211,7 +232,15 @@ export function makeMagic(gear, combat, rig) {
       const c = sword.color;
       for (let j = 0; j < 3; j++) {
         const b = a + (j - 1) * 0.78;
-        if (sword.element === "spark")
+        if (sword.id === "gust") {
+          for (let k = 0; k < 8; k++)
+            line(
+              k % 2 ? c : 0xeeffff,
+              point(p, b + k * 0.11, 2, 0.58 + 0.42 * j),
+              point(p, b + (k + 1) * 0.11, 2, 0.58 + 0.42 * j),
+              0.025,
+            );
+        } else if (sword.element === "spark")
           arc(
             point(p, b - 0.46, 0.86, 0.8),
             point(p, b + 0.43, 1.96, 1.15),
@@ -281,11 +310,50 @@ export function makeMagic(gear, combat, rig) {
       if (b.age >= 0.82) bursts.splice(i, 1);
       else erupt(b);
     }
-    for (const f of combat.fields) molten(f, time);
-    for (const m of root.children)
-      if ((m.visible = m.count > 0)) {
+    for (const f of combat.fields) {
+      if (f.piece.id !== "well") {
+        molten(f, time);
+        continue;
+      }
+      const life = Math.min(1, f.life * 2);
+      for (let k = 0; k < 48; k++) {
+        const a = k * 2.4 - time * 4,
+          t = (k / 48 + time * 0.76) % 1,
+          r = f.piece.radius * (1 - t);
+        const x = f.x + r * sin(a),
+          z = f.z + r * cos(a);
+        put(
+          shard,
+          k % 3 ? 0xb964ff : 0x75ffee,
+          x,
+          ground(x, z) + 0.14 + t * t * 1.7,
+          z,
+          0.09 * life,
+          0.18 * life,
+          0.09 * life,
+        );
+      }
+      for (let k = 0; k < 4; k++) {
+        const t = (time * 0.94 + k * 0.25) % 1,
+          r = 5 * (1 - t);
+        put(
+          halo,
+          k % 2 ? 0xd590ff : 0x9d64ff,
+          f.x,
+          ground(f.x, f.z) + 0.12 + t * t,
+          f.z,
+          r,
+          life,
+          r,
+        );
+      }
+    }
+    for (const m of root.children) {
+      m.visible = m.count > 0;
+      if (m.visible) {
         m.instanceMatrix.needsUpdate = true;
         m.instanceColor.needsUpdate = true;
       }
+    }
   };
 }

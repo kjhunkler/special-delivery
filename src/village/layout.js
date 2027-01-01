@@ -1,3 +1,4 @@
+import { avoidCounters } from "../gear/sites.js";
 import { clearRoad } from "../road/map.js";
 import { ground, constrainWalls } from "../terrain.js";
 import { clearForest } from "../forest/woods.js";
@@ -156,6 +157,7 @@ const outward = (site, p) =>
 
 import { clearFrontier } from "../frontier/map.js";
 export function clearVillage(p, radius = 0.4) {
+  avoidCounters(p, radius);
   if (
     (p.x > 450 || p.x * p.x + p.z * p.z > 128 ** 2) &&
     clearFrontier(p, radius)
